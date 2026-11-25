@@ -7,6 +7,8 @@ export default defineConfig({
 			wrangler: { configPath: "./wrangler.jsonc" },
 			miniflare: {
 				bindings: {
+					BETTER_AUTH_SECRET: "test-only-secret-not-used-anywhere-real",
+					BETTER_AUTH_URL: "http://localhost:3000",
 					STRIPE_SECRET_KEY: "sk_test_placeholder",
 					STRIPE_WEBHOOK_SECRET: "whsec_placeholder",
 				},

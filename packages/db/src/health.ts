@@ -1,11 +1,7 @@
 import { sql } from "drizzle-orm";
 import type { Database } from "./client";
 
-export async function readServerVersion(db: Database): Promise<string> {
-	const result = await db.execute<{ server_version: string }>(sql`show server_version`);
-	const row = result.rows[0];
-	if (!row) {
-		throw new Error("database returned no server version");
-	}
-	return row.server_version;
+export async function isReachable(db: Database): Promise<boolean> {
+	const result = await db.execute(sql`select 1`);
+	return result.rows.length === 1;
 }
