@@ -10,6 +10,7 @@ import {
   FieldLabel,
 } from '#/components/ui/field'
 import { Input } from '#/components/ui/input'
+import { fieldNameProps } from '#/lib/forms/focus-field'
 import { cn } from '#/lib/utils'
 
 type InputMode = HTMLAttributes<HTMLInputElement>['inputMode']
@@ -27,6 +28,8 @@ interface TextFieldProps {
   error: string | undefined
   hint?: string
   inputMode?: InputMode
+  required?: boolean
+  maxLength?: number
 }
 
 export function TextField({
@@ -40,6 +43,8 @@ export function TextField({
   error,
   hint,
   inputMode,
+  required = true,
+  maxLength,
 }: TextFieldProps) {
   const id = useId()
   const hintId = `${id}-hint`
@@ -49,7 +54,7 @@ export function TextField({
   const describedBy = hasError ? errorId : hasHint ? hintId : undefined
 
   return (
-    <Field data-invalid={hasError}>
+    <Field data-invalid={hasError} {...fieldNameProps(name)}>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
       <Input
         id={id}
@@ -60,7 +65,8 @@ export function TextField({
         value={value}
         onChange={(event) => onChange(event.target.value)}
         disabled={disabled}
-        required
+        required={required}
+        maxLength={maxLength}
         aria-invalid={hasError}
         aria-describedby={describedBy}
         className={cn(

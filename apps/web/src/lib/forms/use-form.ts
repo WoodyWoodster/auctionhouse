@@ -1,13 +1,19 @@
 import { type FormEvent, useState } from 'react'
+import { focusNamedField } from './focus-field'
 
 export type FieldValidator = (value: string) => string | null
 
 type Values<Field extends string> = Record<Field, string>
+type CrossFieldValidator<Field extends string> = (
+  value: string,
+  values: Values<Field>,
+) => string | null
 type Errors<Field extends string> = Partial<Record<Field, string>>
 
 interface FormOptions<Field extends string> {
   initialValues: Values<Field>
-  validators: Record<Field, FieldValidator>
+  validators: Record<Field, CrossFieldValidator<Field>>
+  validateExtra?: () => string | null
   submit: (values: Values<Field>) => Promise<string | null>
   onSuccess: () => Promise<void> | void
 }
@@ -18,19 +24,10 @@ function fieldNames<Field extends string>(values: Values<Field>): Field[] {
   )
 }
 
-function focusField(form: HTMLFormElement, name: string) {
-  const element = form.elements.namedItem(name)
-  if (
-    element instanceof HTMLInputElement ||
-    element instanceof HTMLTextAreaElement
-  ) {
-    element.focus()
-  }
-}
-
 export function useForm<Field extends string>({
   initialValues,
   validators,
+  validateExtra,
   submit,
   onSuccess,
 }: FormOptions<Field>) {
@@ -47,7 +44,7 @@ export function useForm<Field extends string>({
   function validate(): Errors<Field> {
     const found: Errors<Field> = {}
     for (const field of fieldNames(values)) {
-      const message = validators[field](values[field])
+      const message = validators[field](values[field], values)
       if (message !== null) {
         found[field] = message
       }
@@ -58,14 +55,15 @@ export function useForm<Field extends string>({
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = event.currentTarget
+    const firstInvalidExtra = validateExtra?.() ?? null
     const found = validate()
     setErrors(found)
     setFormError(null)
-    const firstInvalid = fieldNames(values).find(
-      (field) => found[field] !== undefined,
-    )
+    const firstInvalid =
+      firstInvalidExtra ??
+      fieldNames(values).find((field) => found[field] !== undefined)
     if (firstInvalid !== undefined) {
-      focusField(form, firstInvalid)
+      focusNamedField(form, firstInvalid)
       return
     }
     setIsSubmitting(true)

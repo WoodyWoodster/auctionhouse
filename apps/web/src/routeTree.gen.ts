@@ -11,14 +11,18 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as CartRouteImport } from './routes/cart'
+import { Route as SearchRouteImport } from './routes/search'
 import { Route as SellRouteImport } from './routes/sell'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as SignUpRouteImport } from './routes/sign-up'
+import { Route as CSplatRouteImport } from './routes/c.$'
+import { Route as CartAddRouteImport } from './routes/cart_.add'
 import { Route as ListingsIdRouteImport } from './routes/listings.$id'
 import { Route as OrdersIndexRouteImport } from './routes/orders.index'
 import { Route as OrdersIdRouteImport } from './routes/orders.$id'
 import { Route as SellIndexRouteImport } from './routes/sell.index'
 import { Route as SellOrdersRouteImport } from './routes/sell.orders'
+import { Route as ShopIdRouteImport } from './routes/shop.$id'
 import { Route as SellOnboardingIndexRouteImport } from './routes/sell.onboarding.index'
 import { Route as SellOnboardingCompleteRouteImport } from './routes/sell.onboarding.complete'
 
@@ -30,6 +34,11 @@ const IndexRoute = IndexRouteImport.update({
 const CartRoute = CartRouteImport.update({
   id: '/cart',
   path: '/cart',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SearchRoute = SearchRouteImport.update({
+  id: '/search',
+  path: '/search',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SellRoute = SellRouteImport.update({
@@ -45,6 +54,16 @@ const SignInRoute = SignInRouteImport.update({
 const SignUpRoute = SignUpRouteImport.update({
   id: '/sign-up',
   path: '/sign-up',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CSplatRoute = CSplatRouteImport.update({
+  id: '/c/$',
+  path: '/c/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CartAddRoute = CartAddRouteImport.update({
+  id: '/cart_/add',
+  path: '/cart/add',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ListingsIdRoute = ListingsIdRouteImport.update({
@@ -72,6 +91,11 @@ const SellOrdersRoute = SellOrdersRouteImport.update({
   path: '/orders',
   getParentRoute: () => SellRoute,
 } as any)
+const ShopIdRoute = ShopIdRouteImport.update({
+  id: '/shop/$id',
+  path: '/shop/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SellOnboardingIndexRoute = SellOnboardingIndexRouteImport.update({
   id: '/onboarding/',
   path: '/onboarding/',
@@ -86,12 +110,16 @@ const SellOnboardingCompleteRoute = SellOnboardingCompleteRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/cart': typeof CartRoute
+  '/search': typeof SearchRoute
   '/sell': typeof SellRouteWithChildren
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
+  '/c/$': typeof CSplatRoute
+  '/cart/add': typeof CartAddRoute
   '/listings/$id': typeof ListingsIdRoute
   '/orders/$id': typeof OrdersIdRoute
   '/sell/orders': typeof SellOrdersRoute
+  '/shop/$id': typeof ShopIdRoute
   '/orders/': typeof OrdersIndexRoute
   '/sell/': typeof SellIndexRoute
   '/sell/onboarding/complete': typeof SellOnboardingCompleteRoute
@@ -100,11 +128,15 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/cart': typeof CartRoute
+  '/search': typeof SearchRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
+  '/c/$': typeof CSplatRoute
+  '/cart/add': typeof CartAddRoute
   '/listings/$id': typeof ListingsIdRoute
   '/orders/$id': typeof OrdersIdRoute
   '/sell/orders': typeof SellOrdersRoute
+  '/shop/$id': typeof ShopIdRoute
   '/orders': typeof OrdersIndexRoute
   '/sell': typeof SellIndexRoute
   '/sell/onboarding/complete': typeof SellOnboardingCompleteRoute
@@ -114,12 +146,16 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/cart': typeof CartRoute
+  '/search': typeof SearchRoute
   '/sell': typeof SellRouteWithChildren
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
+  '/c/$': typeof CSplatRoute
+  '/cart_/add': typeof CartAddRoute
   '/listings/$id': typeof ListingsIdRoute
   '/orders/$id': typeof OrdersIdRoute
   '/sell/orders': typeof SellOrdersRoute
+  '/shop/$id': typeof ShopIdRoute
   '/orders/': typeof OrdersIndexRoute
   '/sell/': typeof SellIndexRoute
   '/sell/onboarding/complete': typeof SellOnboardingCompleteRoute
@@ -130,12 +166,16 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/cart'
+    | '/search'
     | '/sell'
     | '/sign-in'
     | '/sign-up'
+    | '/c/$'
+    | '/cart/add'
     | '/listings/$id'
     | '/orders/$id'
     | '/sell/orders'
+    | '/shop/$id'
     | '/orders/'
     | '/sell/'
     | '/sell/onboarding/complete'
@@ -144,11 +184,15 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/cart'
+    | '/search'
     | '/sign-in'
     | '/sign-up'
+    | '/c/$'
+    | '/cart/add'
     | '/listings/$id'
     | '/orders/$id'
     | '/sell/orders'
+    | '/shop/$id'
     | '/orders'
     | '/sell'
     | '/sell/onboarding/complete'
@@ -157,12 +201,16 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/cart'
+    | '/search'
     | '/sell'
     | '/sign-in'
     | '/sign-up'
+    | '/c/$'
+    | '/cart_/add'
     | '/listings/$id'
     | '/orders/$id'
     | '/sell/orders'
+    | '/shop/$id'
     | '/orders/'
     | '/sell/'
     | '/sell/onboarding/complete'
@@ -172,11 +220,15 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   CartRoute: typeof CartRoute
+  SearchRoute: typeof SearchRoute
   SellRoute: typeof SellRouteWithChildren
   SignInRoute: typeof SignInRoute
   SignUpRoute: typeof SignUpRoute
+  CSplatRoute: typeof CSplatRoute
+  CartAddRoute: typeof CartAddRoute
   ListingsIdRoute: typeof ListingsIdRoute
   OrdersIdRoute: typeof OrdersIdRoute
+  ShopIdRoute: typeof ShopIdRoute
   OrdersIndexRoute: typeof OrdersIndexRoute
 }
 
@@ -194,6 +246,13 @@ declare module '@tanstack/react-router' {
       path: '/cart'
       fullPath: '/cart'
       preLoaderRoute: typeof CartRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/search': {
+      id: '/search'
+      path: '/search'
+      fullPath: '/search'
+      preLoaderRoute: typeof SearchRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sell': {
@@ -215,6 +274,20 @@ declare module '@tanstack/react-router' {
       path: '/sign-up'
       fullPath: '/sign-up'
       preLoaderRoute: typeof SignUpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/c/$': {
+      id: '/c/$'
+      path: '/c/$'
+      fullPath: '/c/$'
+      preLoaderRoute: typeof CSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cart_/add': {
+      id: '/cart_/add'
+      path: '/cart/add'
+      fullPath: '/cart/add'
+      preLoaderRoute: typeof CartAddRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/listings/$id': {
@@ -252,6 +325,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SellOrdersRouteImport
       parentRoute: typeof SellRoute
     }
+    '/shop/$id': {
+      id: '/shop/$id'
+      path: '/shop/$id'
+      fullPath: '/shop/$id'
+      preLoaderRoute: typeof ShopIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/sell/onboarding/': {
       id: '/sell/onboarding/'
       path: '/onboarding'
@@ -288,11 +368,15 @@ const SellRouteWithChildren = SellRoute._addFileChildren(SellRouteChildren)
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   CartRoute: CartRoute,
+  SearchRoute: SearchRoute,
   SellRoute: SellRouteWithChildren,
   SignInRoute: SignInRoute,
   SignUpRoute: SignUpRoute,
+  CSplatRoute: CSplatRoute,
+  CartAddRoute: CartAddRoute,
   ListingsIdRoute: ListingsIdRoute,
   OrdersIdRoute: OrdersIdRoute,
+  ShopIdRoute: ShopIdRoute,
   OrdersIndexRoute: OrdersIndexRoute,
 }
 export const routeTree = rootRouteImport

@@ -1,11 +1,17 @@
 import type {
+  AttributeDefinition,
+  AttributeIssue,
+  AttributeType,
+  AttributeValues,
   Currency,
   ListingCondition,
   ListingStatus,
   OrderStatus,
+  Region,
   SubOrderStatus,
   TraderStatus,
 } from '@auctionhouse/domain'
+import type { ListingSort } from './browse'
 
 export interface ListingImage {
   url: string
@@ -14,9 +20,14 @@ export interface ListingImage {
 
 export interface ListingSummary {
   id: string
+  sellerId: string
   title: string
   description: string
+  verticalId: string
+  categoryId: string
   condition: ListingCondition
+  conditionGrade: string
+  attributes: AttributeValues
   status: ListingStatus
   currency: Currency
   priceMinorUnits: number
@@ -28,9 +39,159 @@ export interface Listing extends ListingSummary {
   images: ListingImage[]
 }
 
+export interface GradedListing extends Listing {
+  conditionLabel: string
+}
+
+export interface Vertical {
+  id: string
+  name: string
+  description: string
+  declaration: string | null
+  minPhotos: number
+}
+
+export interface Category {
+  id: string
+  verticalId: string
+  parentId: string | null
+  name: string
+}
+
+export interface ConditionGrade {
+  id: string
+  verticalId: string
+  label: string
+  description: string
+  condition: ListingCondition
+}
+
+export interface CatalogueAttribute extends AttributeDefinition {
+  verticalId: string
+}
+
+export interface Catalogue {
+  verticals: Vertical[]
+  categories: Category[]
+  conditionGrades: ConditionGrade[]
+  attributes: CatalogueAttribute[]
+}
+
+export interface NavVertical {
+  id: string
+  name: string
+}
+
+export interface FacetOption {
+  value: string
+  count: number
+}
+
+export interface Facet {
+  key: string
+  label: string
+  type: AttributeType
+  unit: string | null
+  options: FacetOption[]
+}
+
+export interface BrowseResult {
+  listings: Listing[]
+  total: number
+  page: number
+  pageSize: number
+  sort: ListingSort
+  facets: Facet[]
+}
+
+export interface BrowsePage {
+  listings: GradedListing[]
+  total: number
+  page: number
+  pageSize: number
+  sort: ListingSort
+}
+
+export interface FilterGroup {
+  key: string
+  label: string
+  unit: string | null
+  options: FacetOption[]
+}
+
+export interface CategoryPage {
+  vertical: Vertical
+  category: Category | null
+  trail: Category[]
+  subcategories: Category[]
+  grades: ConditionGrade[]
+  filterGroups: FilterGroup[]
+  page: BrowsePage
+}
+
+export interface SearchPage {
+  verticals: NavVertical[]
+  page: BrowsePage
+}
+
+export interface HomePage {
+  verticals: Vertical[]
+  listings: GradedListing[]
+}
+
+export interface Shop {
+  id: string
+  displayName: string
+  region: Region
+  traderStatus: TraderStatus
+  createdAt: string
+}
+
+export interface ShopPage {
+  shop: Shop
+  page: BrowsePage
+}
+
+export interface ListingDetail {
+  key: string
+  label: string
+  value: string
+}
+
+export interface ProductStructuredData {
+  '@context': string
+  '@type': string
+  name: string
+  description: string
+  url: string
+  image: string[]
+  category: string | null
+  brand: { '@type': string; name: string } | null
+  offers: {
+    '@type': string
+    url: string
+    price: string
+    priceCurrency: string
+    availability: string
+    itemCondition: string
+    seller: { '@type': string; name: string } | null
+  }
+}
+
 export interface ListingPage {
-  listing: Listing
+  listing: GradedListing
   shareImageUrl: string | null
+  vertical: Vertical | null
+  trail: Category[]
+  conditionDescription: string | null
+  details: ListingDetail[]
+  shop: Shop | null
+  structuredData: ProductStructuredData
+}
+
+export interface AttributeProblem {
+  key: string
+  issue: AttributeIssue
 }
 
 export interface CartItem {
@@ -66,6 +227,12 @@ export interface Seller {
   traderStatus: TraderStatus
   hasStartedPayoutSetup: boolean
   payoutsActive: boolean
+}
+
+export interface ShippingProfile {
+  id: string
+  name: string
+  priceMinorUnits: number
 }
 
 export interface Order {
@@ -110,7 +277,9 @@ export interface Sale {
 
 export interface SellerDashboard {
   seller: Seller | null
-  listings: Listing[]
+  listings: GradedListing[]
+  catalogue: Catalogue
+  shippingProfiles: ShippingProfile[]
 }
 
 export interface SellerSales {

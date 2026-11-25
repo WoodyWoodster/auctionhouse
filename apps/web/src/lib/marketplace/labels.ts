@@ -2,6 +2,7 @@ import {
   ListingCondition,
   ListingStatus,
   OrderStatus,
+  Region,
   SubOrderStatus,
   TraderStatus,
 } from '@auctionhouse/domain'
@@ -15,6 +16,12 @@ export const CONDITION_LABEL: Record<ListingCondition, string> = {
 export const TRADER_STATUS_LABEL: Record<TraderStatus, string> = {
   [TraderStatus.Private]: 'Private individual',
   [TraderStatus.Trader]: 'Business',
+}
+
+export const REGION_LABEL: Record<Region, string> = {
+  [Region.US]: 'United States',
+  [Region.UK]: 'United Kingdom',
+  [Region.EU]: 'European Union',
 }
 
 export const LISTING_STATUS_LABEL: Record<ListingStatus, string> = {

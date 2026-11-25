@@ -57,11 +57,15 @@ function RootDocument({ children }: { children: ReactNode }) {
 }
 
 function RootLayout() {
-  const { user, cart } = Route.useLoaderData()
+  const { user, cart, verticals } = Route.useLoaderData()
 
   return (
     <>
-      <SiteHeader user={user} cartItemCount={cart?.itemCount ?? null} />
+      <SiteHeader
+        user={user}
+        cartItemCount={cart?.itemCount ?? null}
+        verticals={verticals}
+      />
       <Outlet />
       <SiteFooter />
     </>

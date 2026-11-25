@@ -11,12 +11,26 @@ import { PhotoUploadList } from './PhotoUploadList'
 
 const NEW_LISTING_TARGET = 'this new listing'
 
+function legendFor(minPhotos: number): string {
+  if (minPhotos < 1) {
+    return 'Photos (optional)'
+  }
+  return minPhotos === 1
+    ? 'Photos (at least 1 needed to publish)'
+    : `Photos (at least ${minPhotos} needed to publish)`
+}
+
 interface NewListingPhotosProps {
   picker: PhotoPicker
   disabled: boolean
+  minPhotos: number
 }
 
-export function NewListingPhotos({ picker, disabled }: NewListingPhotosProps) {
+export function NewListingPhotos({
+  picker,
+  disabled,
+  minPhotos,
+}: NewListingPhotosProps) {
   const addInput = useFocusRequest<HTMLInputElement>()
 
   function remove(photo: ChosenPhoto) {
@@ -26,7 +40,7 @@ export function NewListingPhotos({ picker, disabled }: NewListingPhotosProps) {
 
   return (
     <FieldSet className="gap-3">
-      <FieldLegend variant="label">Photos (optional)</FieldLegend>
+      <FieldLegend variant="label">{legendFor(minPhotos)}</FieldLegend>
       {picker.chosen.length > 0 ? (
         <ul className="flex flex-wrap gap-3">
           {picker.chosen.map((photo, index) => (

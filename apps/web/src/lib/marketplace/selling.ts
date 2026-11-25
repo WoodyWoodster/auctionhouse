@@ -1,5 +1,5 @@
-import type { ListingCondition, TraderStatus } from '@auctionhouse/domain'
-import { ignoreBody, postApi } from './api-client'
+import type { AttributeValues, TraderStatus } from '@auctionhouse/domain'
+import { ignoreBody, patchApi, postApi } from './api-client'
 import {
   API_ERROR,
   type ApiFailure,
@@ -9,8 +9,10 @@ import {
 import { API_PATH } from './api-paths'
 import {
   readCreatedListingIdBody,
+  readMinPhotos,
   readPayableBody,
   readRedirectUrlBody,
+  readShippingProfileBody,
 } from './read'
 
 export interface NewSeller {
@@ -18,13 +20,24 @@ export interface NewSeller {
   traderStatus: TraderStatus
 }
 
-export interface NewListing {
+export type ListingShipping =
+  | { shippingMinorUnits: number }
+  | { shippingProfileId: string }
+
+export type NewListing = ListingShipping & {
   title: string
   description: string
-  condition: ListingCondition
+  categoryId: string
+  conditionGrade: string
+  attributes: AttributeValues
+  declarationAccepted: boolean
   priceMinorUnits: number
-  shippingMinorUnits: number
   quantity: number
+}
+
+export interface NewShippingProfile {
+  name: string
+  priceMinorUnits: number
 }
 
 const SELLER_REQUIRED_MESSAGE =
@@ -45,9 +58,33 @@ const ONBOARDING_FALLBACK =
 const PAYOUT_CHECK_FALLBACK =
   'We could not check your payout setup with Stripe. Try again in a moment.'
 
+const CATALOGUE_CHANGED_MESSAGE =
+  'The choices for this kind of item have changed. Reload the page, then fill in the listing again.'
+
 const LISTING_MESSAGES: ApiMessages = {
   [API_ERROR.sellerRequired]: SELLER_REQUIRED_MESSAGE,
+  [API_ERROR.categoryNotFound]: CATALOGUE_CHANGED_MESSAGE,
+  [API_ERROR.conditionGradeInvalid]: CATALOGUE_CHANGED_MESSAGE,
+  [API_ERROR.attributesInvalid]:
+    'Some item details were not accepted. Fix the fields marked below, then save again.',
+  [API_ERROR.declarationRequired]:
+    'Tick the declaration to list an item in this part of the marketplace.',
+  [API_ERROR.shippingProfileNotFound]:
+    'That shipping profile no longer exists. Reload the page and choose another.',
 }
+
+const SHIPPING_PROFILE_MESSAGES: ApiMessages = {
+  [API_ERROR.sellerRequired]: SELLER_REQUIRED_MESSAGE,
+  [API_ERROR.shippingProfileExists]:
+    'You already have a shipping profile with that name. Use a different name.',
+  [API_ERROR.shippingProfileNotFound]:
+    'That shipping profile no longer exists. Reload the page to see your profiles.',
+}
+
+const SHIPPING_PROFILE_FALLBACK =
+  'The shipping profile could not be saved. Try again in a moment.'
+
+const PHOTOS_REQUIRED_FALLBACK_COUNT = 1
 
 const PUBLISH_MESSAGES: ApiMessages = {
   [API_ERROR.sellerNotReady]:
@@ -84,6 +121,21 @@ export function publishListing(listingId: string) {
   return postApi(API_PATH.publishListing(listingId), undefined, ignoreBody)
 }
 
+export function createShippingProfile(profile: NewShippingProfile) {
+  return postApi(API_PATH.shippingProfiles, profile, readShippingProfileBody)
+}
+
+export function changeShippingProfilePrice(
+  profileId: string,
+  priceMinorUnits: number,
+) {
+  return patchApi(
+    API_PATH.shippingProfile(profileId),
+    { priceMinorUnits },
+    readShippingProfileBody,
+  )
+}
+
 export function shipSale(subOrderId: string, trackingNumber: string) {
   return postApi(
     API_PATH.shipSubOrder(subOrderId),
@@ -108,8 +160,24 @@ export function describeListingFailure(failure: ApiFailure): string {
   return describeApiFailure(failure, LISTING_MESSAGES)
 }
 
+function describePhotosRequired(details: unknown): string {
+  const minPhotos = readMinPhotos(details) ?? PHOTOS_REQUIRED_FALLBACK_COUNT
+  const needed = minPhotos === 1 ? 'at least 1 photo' : `at least ${minPhotos} photos`
+  return `This listing needs ${needed} before it can be published. Add photos above, then publish again.`
+}
+
 export function describePublishFailure(failure: ApiFailure): string {
-  return describeApiFailure(failure, PUBLISH_MESSAGES)
+  return failure.code === API_ERROR.photosRequired
+    ? describePhotosRequired(failure.details)
+    : describeApiFailure(failure, PUBLISH_MESSAGES)
+}
+
+export function describeShippingProfileFailure(failure: ApiFailure): string {
+  return describeApiFailure(
+    failure,
+    SHIPPING_PROFILE_MESSAGES,
+    SHIPPING_PROFILE_FALLBACK,
+  )
 }
 
 export function describeShipFailure(failure: ApiFailure): string {

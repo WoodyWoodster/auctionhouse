@@ -6,6 +6,13 @@ export const API_ERROR = {
   listingNotFound: 'listing_not_found',
   listingNotDraft: 'listing_not_draft',
   listingUnavailable: 'listing_unavailable',
+  categoryNotFound: 'category_not_found',
+  conditionGradeInvalid: 'condition_grade_invalid',
+  attributesInvalid: 'attributes_invalid',
+  declarationRequired: 'declaration_required',
+  photosRequired: 'photos_required',
+  shippingProfileNotFound: 'shipping_profile_not_found',
+  shippingProfileExists: 'shipping_profile_exists',
   ownListing: 'own_listing',
   imageTooLarge: 'image_too_large',
   imageTypeUnsupported: 'image_type_unsupported',
@@ -36,6 +43,7 @@ export const API_MESSAGE = {
 export interface ApiFailure {
   status: number | null
   code: string | null
+  details: unknown
 }
 
 export type ApiMessages = Partial<Record<ApiErrorCode, string>>

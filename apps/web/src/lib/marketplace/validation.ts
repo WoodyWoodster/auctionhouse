@@ -1,7 +1,12 @@
 import type { Currency } from '@auctionhouse/domain'
 import type { FieldValidator } from '#/lib/forms/use-form'
 import { formatMoney, parseDollars } from '#/lib/money'
-import { LISTING_LIMITS, SELLER_LIMITS, TRACKING_LIMITS } from './limits'
+import {
+  LISTING_LIMITS,
+  SELLER_LIMITS,
+  SHIPPING_PROFILE_LIMITS,
+  TRACKING_LIMITS,
+} from './limits'
 
 const WHOLE_NUMBER_PATTERN = /^\d+$/
 const AMOUNT_FORMAT_MESSAGE =
@@ -66,6 +71,15 @@ export const validateTrackingNumber = lengthBetween(
   TRACKING_LIMITS.maxLength,
   'Enter the tracking number from your carrier.',
 )
+
+export const validateShippingProfileName = lengthBetween(
+  SHIPPING_PROFILE_LIMITS.nameMinLength,
+  SHIPPING_PROFILE_LIMITS.nameMaxLength,
+  'Enter a name for this shipping price, like Small parcel.',
+)
+
+export const validateOptionalShippingProfileName: FieldValidator = (value) =>
+  value.trim() === '' ? null : validateShippingProfileName(value)
 
 export function priceValidator(currency: Currency): FieldValidator {
   return amountValidator(currency, 1, 'Enter a price above zero.')

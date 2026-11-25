@@ -6,6 +6,7 @@ import {
   FieldLabel,
 } from '#/components/ui/field'
 import { Textarea } from '#/components/ui/textarea'
+import { fieldNameProps } from '#/lib/forms/focus-field'
 
 interface TextAreaFieldProps {
   label: string
@@ -36,7 +37,7 @@ export function TextAreaField({
   const describedBy = hasError ? errorId : hasHint ? hintId : undefined
 
   return (
-    <Field data-invalid={hasError}>
+    <Field data-invalid={hasError} {...fieldNameProps(name)}>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
       <Textarea
         id={id}

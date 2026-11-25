@@ -1,18 +1,26 @@
 import { Link } from '@tanstack/react-router'
 import type { SessionUser } from '#/lib/auth/session'
+import type { NavVertical } from '#/lib/marketplace/types'
 import { CONTAINER_CLASS } from '#/lib/layout'
 import { ROUTES, SITE } from '#/lib/site'
 import { cn } from '#/lib/utils'
 import { AccountMenu } from './AccountMenu'
 import { GuestActions } from './GuestActions'
+import { HeaderSearch } from './HeaderSearch'
 import { MainNav } from './MainNav'
+import { VerticalNav } from './VerticalNav'
 
 interface SiteHeaderProps {
   user: SessionUser | null
   cartItemCount: number | null
+  verticals: readonly NavVertical[]
 }
 
-export function SiteHeader({ user, cartItemCount }: SiteHeaderProps) {
+export function SiteHeader({
+  user,
+  cartItemCount,
+  verticals,
+}: SiteHeaderProps) {
   return (
     <header className="border-b">
       <div className={cn(
@@ -25,6 +33,7 @@ export function SiteHeader({ user, cartItemCount }: SiteHeaderProps) {
         >
           {SITE.name}
         </Link>
+        <HeaderSearch />
         <MainNav isSignedIn={user !== null} cartItemCount={cartItemCount} />
         <nav
           aria-label="Account"
@@ -33,6 +42,7 @@ export function SiteHeader({ user, cartItemCount }: SiteHeaderProps) {
           {user === null ? <GuestActions /> : <AccountMenu user={user} />}
         </nav>
       </div>
+      <VerticalNav verticals={verticals} />
     </header>
   )
 }

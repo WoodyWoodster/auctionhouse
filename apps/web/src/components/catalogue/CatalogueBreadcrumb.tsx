@@ -1,0 +1,57 @@
+import { Link } from '@tanstack/react-router'
+import { Fragment } from 'react'
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from '#/components/ui/breadcrumb'
+import type { Category, NavVertical } from '#/lib/marketplace/types'
+import { ROUTES } from '#/lib/site'
+
+const LINK_CLASS =
+  'rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50'
+
+interface CatalogueBreadcrumbProps {
+  vertical: NavVertical
+  trail: readonly Category[]
+  endsOnCurrentPage: boolean
+}
+
+export function CatalogueBreadcrumb({
+  vertical,
+  trail,
+  endsOnCurrentPage,
+}: CatalogueBreadcrumbProps) {
+  const steps = [vertical, ...trail]
+
+  return (
+    <Breadcrumb aria-label="Breadcrumb">
+      <BreadcrumbList className="text-base">
+        <BreadcrumbItem>
+          <BreadcrumbLink asChild className={LINK_CLASS}>
+            <Link to={ROUTES.home}>Home</Link>
+          </BreadcrumbLink>
+        </BreadcrumbItem>
+        {steps.map((step, index) => (
+          <Fragment key={step.id}>
+            <BreadcrumbSeparator />
+            <BreadcrumbItem>
+            {endsOnCurrentPage && index === steps.length - 1 ? (
+              <BreadcrumbPage>{step.name}</BreadcrumbPage>
+            ) : (
+              <BreadcrumbLink asChild className={LINK_CLASS}>
+                <Link to={ROUTES.category} params={{ _splat: step.id }}>
+                  {step.name}
+                </Link>
+              </BreadcrumbLink>
+            )}
+            </BreadcrumbItem>
+          </Fragment>
+        ))}
+      </BreadcrumbList>
+    </Breadcrumb>
+  )
+}

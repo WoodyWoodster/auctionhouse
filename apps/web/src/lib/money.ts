@@ -24,6 +24,12 @@ export function formatMoney(minorUnits: number, currency: Currency): string {
   return formatter.format(minorUnits / DECIMAL_BASE ** fractionDigits)
 }
 
+export function toDecimalAmount(minorUnits: number, currency: Currency): string {
+  const fractionDigits =
+    formatterFor(currency).resolvedOptions().maximumFractionDigits ?? 0
+  return (minorUnits / DECIMAL_BASE ** fractionDigits).toFixed(fractionDigits)
+}
+
 export function parseDollars(input: string): number | null {
   const match = DOLLAR_PATTERN.exec(input.trim())
   if (match === null) {

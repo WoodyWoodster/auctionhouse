@@ -3,6 +3,7 @@ import { BecomeSellerForm } from '#/components/sell/BecomeSellerForm'
 import { NewListingForm } from '#/components/sell/NewListingForm'
 import { PayoutStatus } from '#/components/sell/PayoutStatus'
 import { SellerListings } from '#/components/sell/SellerListings'
+import { ShippingProfiles } from '#/components/sell/ShippingProfiles'
 import { requireSignedIn } from '#/lib/auth/redirect'
 import { getSellerDashboard } from '#/lib/marketplace/sellers.functions'
 import { pageTitle } from '#/lib/site'
@@ -15,7 +16,8 @@ export const Route = createFileRoute('/sell/')({
 })
 
 function SellPage() {
-  const { seller, listings } = Route.useLoaderData()
+  const { seller, listings, catalogue, shippingProfiles } =
+    Route.useLoaderData()
 
   if (seller === null) {
     return <BecomeSellerForm />
@@ -28,8 +30,14 @@ function SellPage() {
       </h1>
       <PayoutStatus seller={seller} />
       <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,32rem)] lg:items-start lg:gap-12">
-        <SellerListings listings={listings} />
-        <NewListingForm />
+        <div className="flex flex-col gap-12">
+          <SellerListings listings={listings} />
+          <ShippingProfiles profiles={shippingProfiles} />
+        </div>
+        <NewListingForm
+          catalogue={catalogue}
+          shippingProfiles={shippingProfiles}
+        />
       </div>
     </>
   )

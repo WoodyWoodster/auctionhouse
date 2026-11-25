@@ -1,106 +1,165 @@
-import { Currency, ListingCondition } from '@auctionhouse/domain'
+import { Currency } from '@auctionhouse/domain'
 import { useRouter } from '@tanstack/react-router'
 import { useState } from 'react'
-import { ChoiceField } from '#/components/forms/ChoiceField'
+import { CheckboxField } from '#/components/forms/CheckboxField'
 import { FormAlert } from '#/components/forms/FormAlert'
 import { TextAreaField } from '#/components/forms/TextAreaField'
 import { TextField } from '#/components/forms/TextField'
 import { Button } from '#/components/ui/button'
 import { FieldGroup } from '#/components/ui/field'
 import { useForm } from '#/lib/forms/use-form'
-import { API_MESSAGE } from '#/lib/marketplace/api-errors'
-import { CONDITION_LABEL } from '#/lib/marketplace/labels'
+import { API_ERROR, API_MESSAGE } from '#/lib/marketplace/api-errors'
 import { LISTING_LIMITS } from '#/lib/marketplace/limits'
+import { describeUploadOutcome } from '#/lib/marketplace/photos'
+import { readAttributeProblems } from '#/lib/marketplace/read'
 import {
   createListing,
+  createShippingProfile,
   describeListingFailure,
-  type NewListing,
+  describeShippingProfileFailure,
+  type ListingShipping,
 } from '#/lib/marketplace/selling'
+import type { Catalogue, ShippingProfile } from '#/lib/marketplace/types'
+import {
+  CLASSIFICATION_FIELD,
+  useListingClassification,
+} from '#/lib/marketplace/use-listing-classification'
+import { usePhotoPicker } from '#/lib/marketplace/use-photo-picker'
+import type { PhotoFailure } from '#/lib/marketplace/use-photo-uploads'
 import {
   alwaysValid,
   priceValidator,
   shippingValidator,
   validateDescription,
+  validateOptionalShippingProfileName,
   validateQuantity,
   validateTitle,
 } from '#/lib/marketplace/validation'
-import { describeUploadOutcome } from '#/lib/marketplace/photos'
-import { usePhotoPicker } from '#/lib/marketplace/use-photo-picker'
-import type { PhotoFailure } from '#/lib/marketplace/use-photo-uploads'
 import { parseDollars } from '#/lib/money'
+import { AttributeFields } from './AttributeFields'
+import { ClassificationFields } from './ClassificationFields'
 import { NewListingPhotos } from './NewListingPhotos'
 import { PhotoFailureAlert } from './PhotoFailureAlert'
+import {
+  ONE_OFF_SHIPPING,
+  SHIPPING_FIELD,
+  ShippingFields,
+} from './ShippingFields'
 
 const LISTING_CURRENCY = Currency.USD
 const AMOUNT_HINT = 'US dollars, like 24 or 24.50.'
 const DRAFT_SAVED = 'Draft saved. It is in your listings, ready to publish.'
 const NO_PHOTO_FAILURES: readonly PhotoFailure[] = []
-
-const CONDITION_CHOICES = Object.values(ListingCondition).map((value) => ({
-  value,
-  label: CONDITION_LABEL[value],
-}))
+const NO_SAVED_PROFILES: readonly ShippingProfile[] = []
 
 const INITIAL_VALUES = {
   title: '',
   description: '',
-  condition: ListingCondition.New,
   price: '',
-  shipping: '0',
+  [SHIPPING_FIELD.profile]: ONE_OFF_SHIPPING,
+  [SHIPPING_FIELD.price]: '0',
+  [SHIPPING_FIELD.profileName]: '',
   quantity: '1',
+}
+type Values = Record<keyof typeof INITIAL_VALUES, string>
+
+const validateShipping = shippingValidator(LISTING_CURRENCY)
+
+function isOneOff(values: Values): boolean {
+  return values[SHIPPING_FIELD.profile] === ONE_OFF_SHIPPING
 }
 
 const VALIDATORS = {
   title: validateTitle,
   description: validateDescription,
-  condition: alwaysValid,
   price: priceValidator(LISTING_CURRENCY),
-  shipping: shippingValidator(LISTING_CURRENCY),
+  [SHIPPING_FIELD.profile]: alwaysValid,
+  [SHIPPING_FIELD.price]: (value: string, values: Values) =>
+    isOneOff(values) ? validateShipping(value) : null,
+  [SHIPPING_FIELD.profileName]: (value: string, values: Values) =>
+    isOneOff(values) ? validateOptionalShippingProfileName(value) : null,
   quantity: validateQuantity,
 }
 
-function conditionFrom(value: string): ListingCondition {
-  return (
-    Object.values(ListingCondition).find((condition) => condition === value) ??
-    ListingCondition.New
-  )
+interface NewListingFormProps {
+  catalogue: Catalogue
+  shippingProfiles: readonly ShippingProfile[]
 }
 
-function toNewListing(
-  values: Record<keyof typeof INITIAL_VALUES, string>,
-): NewListing | null {
-  const priceMinorUnits = parseDollars(values.price)
-  const shippingMinorUnits = parseDollars(values.shipping)
-  if (priceMinorUnits === null || shippingMinorUnits === null) {
-    return null
-  }
-  return {
-    title: values.title.trim(),
-    description: values.description.trim(),
-    condition: conditionFrom(values.condition),
-    priceMinorUnits,
-    shippingMinorUnits,
-    quantity: Number(values.quantity.trim()),
-  }
-}
-
-export function NewListingForm() {
+export function NewListingForm({
+  catalogue,
+  shippingProfiles,
+}: NewListingFormProps) {
   const router = useRouter()
   const [savedNotice, setSavedNotice] = useState<string | null>(null)
   const [photoFailures, setPhotoFailures] = useState(NO_PHOTO_FAILURES)
+  const [savedProfiles, setSavedProfiles] = useState(NO_SAVED_PROFILES)
   const picker = usePhotoPicker()
+  const classification = useListingClassification(catalogue)
+  const profiles = [
+    ...shippingProfiles,
+    ...savedProfiles.filter(
+      (saved) => !shippingProfiles.some((profile) => profile.id === saved.id),
+    ),
+  ]
+
+  async function resolveShipping(
+    values: Values,
+  ): Promise<ListingShipping | string> {
+    if (!isOneOff(values)) {
+      return { shippingProfileId: values[SHIPPING_FIELD.profile] }
+    }
+    const shippingMinorUnits = parseDollars(values[SHIPPING_FIELD.price])
+    if (shippingMinorUnits === null) {
+      return API_MESSAGE.invalid
+    }
+    const name = values[SHIPPING_FIELD.profileName].trim()
+    if (name === '') {
+      return { shippingMinorUnits }
+    }
+    const saved = await createShippingProfile({
+      name,
+      priceMinorUnits: shippingMinorUnits,
+    })
+    if (!saved.ok) {
+      return describeShippingProfileFailure(saved.failure)
+    }
+    setSavedProfiles((current) => [...current, saved.value])
+    form.setValue(SHIPPING_FIELD.profile, saved.value.id)
+    form.setValue(SHIPPING_FIELD.profileName, '')
+    return { shippingProfileId: saved.value.id }
+  }
+
   const form = useForm({
     initialValues: INITIAL_VALUES,
     validators: VALIDATORS,
+    validateExtra: classification.validate,
     submit: async (values) => {
       setSavedNotice(null)
       setPhotoFailures(NO_PHOTO_FAILURES)
-      const listing = toNewListing(values)
-      if (listing === null) {
+      const classified = classification.toClassification()
+      const priceMinorUnits = parseDollars(values.price)
+      if (classified === null || priceMinorUnits === null) {
         return API_MESSAGE.invalid
       }
-      const result = await createListing(listing)
+      const shipping = await resolveShipping(values)
+      if (typeof shipping === 'string') {
+        return shipping
+      }
+      const result = await createListing({
+        ...classified,
+        ...shipping,
+        title: values.title.trim(),
+        description: values.description.trim(),
+        priceMinorUnits,
+        quantity: Number(values.quantity.trim()),
+      })
       if (!result.ok) {
+        if (result.failure.code === API_ERROR.attributesInvalid) {
+          classification.applyProblems(
+            readAttributeProblems(result.failure.details),
+          )
+        }
         return describeListingFailure(result.failure)
       }
       if (picker.chosen.length === 0) {
@@ -116,7 +175,10 @@ export function NewListingForm() {
       )
       return null
     },
-    onSuccess: () => router.invalidate(),
+    onSuccess: async () => {
+      classification.reset()
+      await router.invalidate()
+    },
   })
 
   return (
@@ -138,6 +200,26 @@ export function NewListingForm() {
       >
         <FieldGroup>
           <FormAlert message={form.formError} />
+          <ClassificationFields
+            verticals={catalogue.verticals}
+            classification={classification}
+            disabled={form.isSubmitting}
+          />
+          <AttributeFields
+            classification={classification}
+            disabled={form.isSubmitting}
+          />
+          {classification.declaration === null ? null : (
+            <CheckboxField
+              label={classification.declaration}
+              name={CLASSIFICATION_FIELD.declaration}
+              checked={classification.selection.declarationAccepted}
+              onChange={classification.setDeclarationAccepted}
+              disabled={form.isSubmitting}
+              error={classification.errors[CLASSIFICATION_FIELD.declaration]}
+              required
+            />
+          )}
           <TextField
             label="Title"
             name="title"
@@ -157,16 +239,12 @@ export function NewListingForm() {
             error={form.errors.description}
             maxLength={LISTING_LIMITS.descriptionMaxLength}
           />
-          <NewListingPhotos picker={picker} disabled={form.isSubmitting} />
-          <ChoiceField
-            legend="Condition"
-            name="condition"
-            choices={CONDITION_CHOICES}
-            value={form.values.condition}
-            onChange={(value) => form.setValue('condition', value)}
+          <NewListingPhotos
+            picker={picker}
             disabled={form.isSubmitting}
+            minPhotos={classification.vertical?.minPhotos ?? 0}
           />
-          <div className="grid gap-5 sm:grid-cols-3">
+          <div className="grid gap-5 sm:grid-cols-2">
             <TextField
               label="Price"
               name="price"
@@ -180,18 +258,6 @@ export function NewListingForm() {
               hint={AMOUNT_HINT}
             />
             <TextField
-              label="Shipping"
-              name="shipping"
-              type="text"
-              inputMode="decimal"
-              autoComplete="off"
-              value={form.values.shipping}
-              onChange={(value) => form.setValue('shipping', value)}
-              disabled={form.isSubmitting}
-              error={form.errors.shipping}
-              hint="Enter 0 for free shipping."
-            />
-            <TextField
               label="Quantity"
               name="quantity"
               type="text"
@@ -203,6 +269,13 @@ export function NewListingForm() {
               error={form.errors.quantity}
             />
           </div>
+          <ShippingFields
+            profiles={profiles}
+            values={form.values}
+            errors={form.errors}
+            onChange={form.setValue}
+            disabled={form.isSubmitting}
+          />
           <Button
             type="submit"
             size="lg"

@@ -1,16 +1,30 @@
 import {
+  AttributeIssue,
+  AttributeType,
+  type AttributeValue,
+  type AttributeValues,
   Currency,
   ListingCondition,
   ListingStatus,
   OrderStatus,
+  Region,
   SubOrderStatus,
   TraderStatus,
 } from '@auctionhouse/domain'
 import { API_PATH } from './api-paths'
+import { LISTING_SORT } from './browse'
 import type {
+  AttributeProblem,
+  BrowseResult,
   Cart,
   CartGroup,
   CartItem,
+  Catalogue,
+  CatalogueAttribute,
+  Category,
+  ConditionGrade,
+  Facet,
+  FacetOption,
   Listing,
   ListingImage,
   ListingSummary,
@@ -19,7 +33,10 @@ import type {
   OrderLine,
   Sale,
   Seller,
+  ShippingProfile,
+  Shop,
   SubOrder,
+  Vertical,
 } from './types'
 
 const SECURE_PROTOCOL = 'https:'
@@ -66,6 +83,12 @@ function integer(source: Fields, key: string): number {
   return value
 }
 
+function optionalInteger(source: Fields, key: string): number | null {
+  return source[key] === null || source[key] === undefined
+    ? null
+    : integer(source, key)
+}
+
 function flag(source: Fields, key: string): boolean {
   const value = source[key]
   if (typeof value !== 'boolean') {
@@ -99,6 +122,31 @@ function list<Item>(
   return value.map(readItem)
 }
 
+function isAttributeValue(value: unknown): value is AttributeValue {
+  return (
+    typeof value === 'string' ||
+    (typeof value === 'number' && Number.isFinite(value))
+  )
+}
+
+function attributeValues(source: Fields, key: string): AttributeValues {
+  const values: Record<string, AttributeValue> = {}
+  for (const [name, value] of Object.entries(fields(source[key], key))) {
+    if (!isAttributeValue(value)) {
+      throw new MalformedResponseError(key)
+    }
+    values[name] = value
+  }
+  return values
+}
+
+function textItem(value: unknown): string {
+  if (typeof value !== 'string') {
+    throw new MalformedResponseError('option')
+  }
+  return value
+}
+
 function imagePath(url: string, key: string): string {
   if (!url.startsWith(IMAGE_PATH_PREFIX)) {
     throw new MalformedResponseError(key)
@@ -117,9 +165,14 @@ function readListingImage(value: unknown): ListingImage {
 function readListingSummary(source: Fields): ListingSummary {
   return {
     id: text(source, 'id'),
+    sellerId: text(source, 'sellerId'),
     title: text(source, 'title'),
     description: text(source, 'description'),
+    verticalId: text(source, 'verticalId'),
+    categoryId: text(source, 'categoryId'),
     condition: oneOf(ListingCondition, source, 'condition'),
+    conditionGrade: text(source, 'conditionGrade'),
+    attributes: attributeValues(source, 'attributes'),
     status: oneOf(ListingStatus, source, 'status'),
     currency: oneOf(Currency, source, 'currency'),
     priceMinorUnits: integer(source, 'priceMinorUnits'),
@@ -215,6 +268,132 @@ function readSale(value: unknown): Sale {
   }
 }
 
+function readVertical(value: unknown): Vertical {
+  const source = fields(value, 'vertical')
+  return {
+    id: text(source, 'id'),
+    name: text(source, 'name'),
+    description: text(source, 'description'),
+    declaration: optionalText(source, 'declaration'),
+    minPhotos: integer(source, 'minPhotos'),
+  }
+}
+
+function readCategory(value: unknown): Category {
+  const source = fields(value, 'category')
+  return {
+    id: text(source, 'id'),
+    verticalId: text(source, 'verticalId'),
+    parentId: optionalText(source, 'parentId'),
+    name: text(source, 'name'),
+  }
+}
+
+function readConditionGrade(value: unknown): ConditionGrade {
+  const source = fields(value, 'conditionGrade')
+  return {
+    id: text(source, 'id'),
+    verticalId: text(source, 'verticalId'),
+    label: text(source, 'label'),
+    description: text(source, 'description'),
+    condition: oneOf(ListingCondition, source, 'condition'),
+  }
+}
+
+function readCatalogueAttribute(value: unknown): CatalogueAttribute {
+  const source = fields(value, 'attribute')
+  return {
+    verticalId: text(source, 'verticalId'),
+    categoryId: optionalText(source, 'categoryId'),
+    key: text(source, 'key'),
+    label: text(source, 'label'),
+    type: oneOf(AttributeType, source, 'type'),
+    required: flag(source, 'required'),
+    facetable: flag(source, 'facetable'),
+    options:
+      source.options === null || source.options === undefined
+        ? null
+        : list(source, 'options', textItem),
+    unit: optionalText(source, 'unit'),
+    min: optionalInteger(source, 'min'),
+    max: optionalInteger(source, 'max'),
+  }
+}
+
+function readFacetOption(value: unknown): FacetOption {
+  const source = fields(value, 'option')
+  return { value: text(source, 'value'), count: integer(source, 'count') }
+}
+
+function readFacet(value: unknown): Facet {
+  const source = fields(value, 'facet')
+  return {
+    key: text(source, 'key'),
+    label: text(source, 'label'),
+    type: oneOf(AttributeType, source, 'type'),
+    unit: optionalText(source, 'unit'),
+    options: list(source, 'options', readFacetOption),
+  }
+}
+
+function readAttributeProblem(value: unknown): AttributeProblem {
+  const source = fields(value, 'problem')
+  return {
+    key: text(source, 'key'),
+    issue: oneOf(AttributeIssue, source, 'issue'),
+  }
+}
+
+function readShippingProfile(value: unknown): ShippingProfile {
+  const source = fields(value, 'shippingProfile')
+  return {
+    id: text(source, 'id'),
+    name: text(source, 'name'),
+    priceMinorUnits: integer(source, 'priceMinorUnits'),
+  }
+}
+
+export function readShippingProfilesBody(body: unknown): ShippingProfile[] {
+  return list(fields(body, 'body'), 'shippingProfiles', readShippingProfile)
+}
+
+export function readShippingProfileBody(body: unknown): ShippingProfile {
+  return readShippingProfile(fields(body, 'body').shippingProfile)
+}
+
+export function readCatalogueBody(body: unknown): Catalogue {
+  const source = fields(fields(body, 'body').catalogue, 'catalogue')
+  return {
+    verticals: list(source, 'verticals', readVertical),
+    categories: list(source, 'categories', readCategory),
+    conditionGrades: list(source, 'conditionGrades', readConditionGrade),
+    attributes: list(source, 'attributes', readCatalogueAttribute),
+  }
+}
+
+export function readBrowseBody(body: unknown): BrowseResult {
+  const source = fields(body, 'body')
+  return {
+    listings: list(source, 'listings', readListing),
+    total: integer(source, 'total'),
+    page: integer(source, 'page'),
+    pageSize: integer(source, 'pageSize'),
+    sort: oneOf(LISTING_SORT, source, 'sort'),
+    facets: list(source, 'facets', readFacet),
+  }
+}
+
+export function readShopBody(body: unknown): Shop {
+  const source = fields(fields(body, 'body').shop, 'shop')
+  return {
+    id: text(source, 'id'),
+    displayName: text(source, 'displayName'),
+    region: oneOf(Region, source, 'region'),
+    traderStatus: oneOf(TraderStatus, source, 'traderStatus'),
+    createdAt: text(source, 'createdAt'),
+  }
+}
+
 export function readListingBody(body: unknown): Listing {
   return readListing(fields(body, 'body').listing)
 }
@@ -277,4 +456,26 @@ export function readPayableBody(body: unknown): boolean {
 
 export function readErrorCode(body: unknown): string | null {
   return isFields(body) && typeof body.error === 'string' ? body.error : null
+}
+
+export function readErrorDetails(body: unknown): unknown {
+  return isFields(body) ? (body.details ?? null) : null
+}
+
+export function readAttributeProblems(details: unknown): AttributeProblem[] {
+  try {
+    return list(fields(details, 'details'), 'problems', readAttributeProblem)
+  } catch {
+    return []
+  }
+}
+
+export function readMinPhotos(details: unknown): number | null {
+  if (!isFields(details)) {
+    return null
+  }
+  const { minPhotos } = details
+  return typeof minPhotos === 'number' && Number.isSafeInteger(minPhotos)
+    ? minPhotos
+    : null
 }

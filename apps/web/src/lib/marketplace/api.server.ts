@@ -4,6 +4,8 @@ import { HTTP_STATUS } from './api-errors'
 import type { Authed } from './types'
 
 const COOKIE_HEADER = 'cookie'
+const JSON_CONTENT_TYPE = { 'content-type': 'application/json' } as const
+const POST_METHOD = 'POST'
 
 export class ApiRequestError extends Error {
   constructor(path: string, status: number) {
@@ -49,6 +51,31 @@ export async function findPublic<Value>(
     return null
   }
   return readOk(path, response, read)
+}
+
+export interface ApiPostOutcome {
+  status: number
+  body: unknown
+}
+
+export async function postAsVisitor(
+  path: string,
+  payload: unknown,
+): Promise<ApiPostOutcome> {
+  const request = getRequest()
+  const cookie = request.headers.get(COOKIE_HEADER)
+  const response = await env.API.fetch(new URL(path, request.url), {
+    method: POST_METHOD,
+    headers: {
+      ...JSON_CONTENT_TYPE,
+      ...(cookie === null ? {} : { [COOKIE_HEADER]: cookie }),
+    },
+    body: JSON.stringify(payload),
+  })
+  return {
+    status: response.status,
+    body: await response.json().catch(() => null),
+  }
 }
 
 export function absoluteUrl(path: string): string {

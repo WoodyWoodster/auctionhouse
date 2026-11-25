@@ -1,13 +1,12 @@
 import { Link } from '@tanstack/react-router'
 import { PriceTag } from '#/components/marketplace/PriceTag'
 import { ShippingCost } from '#/components/marketplace/ShippingCost'
-import { CONDITION_LABEL } from '#/lib/marketplace/labels'
-import type { Listing } from '#/lib/marketplace/types'
+import type { GradedListing } from '#/lib/marketplace/types'
 import { ROUTES } from '#/lib/site'
 import { ListingCardPhoto } from './ListingCardPhoto'
 
 interface ListingCardProps {
-  listing: Listing
+  listing: GradedListing
   reservePhotoSpace: boolean
 }
 
@@ -29,7 +28,7 @@ export function ListingCard({ listing, reservePhotoSpace }: ListingCardProps) {
               {listing.title}
             </h3>
             <p className="mt-1 text-sm text-muted-foreground">
-              {CONDITION_LABEL[listing.condition]}
+              {listing.conditionLabel}
             </p>
           </div>
           <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-2">

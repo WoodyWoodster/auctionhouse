@@ -4,16 +4,13 @@ import { FormAlert } from '#/components/forms/FormAlert'
 import { ShippingCost } from '#/components/marketplace/ShippingCost'
 import { StatusBadge } from '#/components/marketplace/StatusBadge'
 import { Button } from '#/components/ui/button'
-import {
-  CONDITION_LABEL,
-  LISTING_STATUS_LABEL,
-} from '#/lib/marketplace/labels'
+import { LISTING_STATUS_LABEL } from '#/lib/marketplace/labels'
 import { canEditPhotos } from '#/lib/marketplace/photos'
 import {
   describePublishFailure,
   publishListing,
 } from '#/lib/marketplace/selling'
-import type { Listing } from '#/lib/marketplace/types'
+import type { GradedListing } from '#/lib/marketplace/types'
 import { useApiAction } from '#/lib/marketplace/use-api-action'
 import { formatMoney } from '#/lib/money'
 import { ROUTES } from '#/lib/site'
@@ -23,7 +20,7 @@ import { PhotoManager } from './PhotoManager'
 const TITLE_LINK_CLASS =
   'rounded-sm underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50'
 
-export function SellerListingRow({ listing }: { listing: Listing }) {
+export function SellerListingRow({ listing }: { listing: GradedListing }) {
   const router = useRouter()
   const publish = useApiAction({
     request: () => publishListing(listing.id),
@@ -55,7 +52,7 @@ export function SellerListingRow({ listing }: { listing: Listing }) {
               minorUnits={listing.shippingMinorUnits}
               currency={listing.currency}
             />
-            , {CONDITION_LABEL[listing.condition]}, {listing.quantity} in
+            , {listing.conditionLabel}, {listing.quantity} in
             stock
           </p>
         </div>

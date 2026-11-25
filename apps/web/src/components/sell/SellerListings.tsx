@@ -1,7 +1,7 @@
-import type { Listing } from '#/lib/marketplace/types'
+import type { GradedListing } from '#/lib/marketplace/types'
 import { SellerListingRow } from './SellerListingRow'
 
-export function SellerListings({ listings }: { listings: readonly Listing[] }) {
+export function SellerListings({ listings }: { listings: readonly GradedListing[] }) {
   return (
     <section aria-labelledby="your-listings-heading">
       <h2

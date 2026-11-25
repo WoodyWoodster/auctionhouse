@@ -1,9 +1,9 @@
 import type { ApiFailure } from './api-errors'
-import { readErrorCode } from './read'
+import { readErrorCode, readErrorDetails } from './read'
 
 const CONTENT_TYPE_HEADER = 'content-type'
 const JSON_HEADERS = { [CONTENT_TYPE_HEADER]: 'application/json' } as const
-const METHOD = { post: 'POST', delete: 'DELETE' } as const
+const METHOD = { post: 'POST', patch: 'PATCH', delete: 'DELETE' } as const
 
 export type ApiResult<Value> =
   | { ok: true; value: Value }
@@ -36,16 +36,20 @@ async function callApi<Value>(
 ): Promise<ApiResult<Value>> {
   const response = await send(path, init)
   if (response === null) {
-    return failed({ status: null, code: null })
+    return failed({ status: null, code: null, details: null })
   }
   const body = await readBody(response)
   if (!response.ok) {
-    return failed({ status: response.status, code: readErrorCode(body) })
+    return failed({
+      status: response.status,
+      code: readErrorCode(body),
+      details: readErrorDetails(body),
+    })
   }
   try {
     return { ok: true, value: read(body) }
   } catch {
-    return failed({ status: response.status, code: null })
+    return failed({ status: response.status, code: null, details: null })
   }
 }
 
@@ -63,6 +67,22 @@ export function postApi<Value>(
           headers: JSON_HEADERS,
           body: JSON.stringify(payload),
         },
+    read,
+  )
+}
+
+export function patchApi<Value>(
+  path: string,
+  payload: unknown,
+  read: (body: unknown) => Value,
+): Promise<ApiResult<Value>> {
+  return callApi(
+    path,
+    {
+      method: METHOD.patch,
+      headers: JSON_HEADERS,
+      body: JSON.stringify(payload),
+    },
     read,
   )
 }

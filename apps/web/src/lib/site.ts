@@ -9,7 +9,11 @@ export const ROUTES = {
   signIn: '/sign-in',
   signUp: '/sign-up',
   listing: '/listings/$id',
+  category: '/c/$',
+  search: '/search',
+  shop: '/shop/$id',
   cart: '/cart',
+  cartAdd: '/cart/add',
   sell: '/sell',
   sellOrders: '/sell/orders',
   sellOnboarding: '/sell/onboarding',
@@ -17,6 +21,10 @@ export const ROUTES = {
   orders: '/orders',
   order: '/orders/$id',
 } as const
+
+export function listingPath(id: string): string {
+  return `/listings/${encodeURIComponent(id)}`
+}
 
 export function pageTitle(page: string) {
   return `${page} | ${SITE.name}`
