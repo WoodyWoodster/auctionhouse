@@ -8,9 +8,6 @@ import {
 } from '@auctionhouse/domain'
 import { API_PATH } from './api-paths'
 import type {
-  Cart,
-  CartGroup,
-  CartItem,
   Listing,
   ListingImage,
   ListingSummary,
@@ -99,19 +96,13 @@ function list<Item>(
   return value.map(readItem)
 }
 
-function imagePath(url: string, key: string): string {
-  if (!url.startsWith(IMAGE_PATH_PREFIX)) {
-    throw new MalformedResponseError(key)
-  }
-  return url
-}
-
 function readListingImage(value: unknown): ListingImage {
   const source = fields(value, 'image')
-  return {
-    url: imagePath(text(source, 'url'), 'url'),
-    position: integer(source, 'position'),
+  const url = text(source, 'url')
+  if (!url.startsWith(IMAGE_PATH_PREFIX)) {
+    throw new MalformedResponseError('url')
   }
+  return { url, position: integer(source, 'position') }
 }
 
 function readListingSummary(source: Fields): ListingSummary {
@@ -133,27 +124,6 @@ function readListing(value: unknown): Listing {
   return {
     ...readListingSummary(source),
     images: list(source, 'images', readListingImage),
-  }
-}
-
-function readCartItem(value: unknown): CartItem {
-  const source = fields(value, 'item')
-  const imageUrl = optionalText(source, 'imageUrl')
-  return {
-    listing: readListingSummary(fields(source.listing, 'listing')),
-    imageUrl: imageUrl === null ? null : imagePath(imageUrl, 'imageUrl'),
-    purchasable: flag(source, 'purchasable'),
-  }
-}
-
-function readCartGroup(value: unknown): CartGroup {
-  const source = fields(value, 'group')
-  return {
-    sellerId: text(source, 'sellerId'),
-    sellerName: text(source, 'sellerName'),
-    items: list(source, 'items', readCartItem),
-    itemsMinorUnits: integer(source, 'itemsMinorUnits'),
-    shippingMinorUnits: integer(source, 'shippingMinorUnits'),
   }
 }
 
@@ -250,16 +220,6 @@ export function readOrderDetailsBody(body: unknown): OrderDetails {
 
 export function readSalesBody(body: unknown): Sale[] {
   return list(fields(body, 'body'), 'subOrders', readSale)
-}
-
-export function readCartBody(body: unknown): Cart {
-  const source = fields(fields(body, 'body').cart, 'cart')
-  return {
-    groups: list(source, 'groups', readCartGroup),
-    itemCount: integer(source, 'itemCount'),
-    purchasableCount: integer(source, 'purchasableCount'),
-    totalMinorUnits: integer(source, 'totalMinorUnits'),
-  }
 }
 
 export function readRedirectUrlBody(body: unknown): string {

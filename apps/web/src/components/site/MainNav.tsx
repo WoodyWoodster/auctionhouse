@@ -1,14 +1,8 @@
 import { Link } from '@tanstack/react-router'
 import { Button } from '#/components/ui/button'
 import { ROUTES } from '#/lib/site'
-import { CartLink } from './CartLink'
 
-interface MainNavProps {
-  isSignedIn: boolean
-  cartItemCount: number | null
-}
-
-export function MainNav({ isSignedIn, cartItemCount }: MainNavProps) {
+export function MainNav({ isSignedIn }: { isSignedIn: boolean }) {
   return (
     <nav aria-label="Main" className="flex items-center">
       <Button asChild variant="ghost" size="lg">
@@ -19,7 +13,6 @@ export function MainNav({ isSignedIn, cartItemCount }: MainNavProps) {
           <Link to={ROUTES.orders}>Orders</Link>
         </Button>
       ) : null}
-      <CartLink itemCount={cartItemCount} />
     </nav>
   )
 }

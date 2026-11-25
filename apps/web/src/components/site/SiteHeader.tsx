@@ -7,12 +7,7 @@ import { AccountMenu } from './AccountMenu'
 import { GuestActions } from './GuestActions'
 import { MainNav } from './MainNav'
 
-interface SiteHeaderProps {
-  user: SessionUser | null
-  cartItemCount: number | null
-}
-
-export function SiteHeader({ user, cartItemCount }: SiteHeaderProps) {
+export function SiteHeader({ user }: { user: SessionUser | null }) {
   return (
     <header className="border-b">
       <div className={cn(
@@ -25,7 +20,7 @@ export function SiteHeader({ user, cartItemCount }: SiteHeaderProps) {
         >
           {SITE.name}
         </Link>
-        <MainNav isSignedIn={user !== null} cartItemCount={cartItemCount} />
+        <MainNav isSignedIn={user !== null} />
         <nav
           aria-label="Account"
           className="ml-auto flex min-w-0 items-center gap-1"

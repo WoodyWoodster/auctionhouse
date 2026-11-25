@@ -9,7 +9,6 @@ export const ROUTES = {
   signIn: '/sign-in',
   signUp: '/sign-up',
   listing: '/listings/$id',
-  cart: '/cart',
   sell: '/sell',
   sellOrders: '/sell/orders',
   sellOnboarding: '/sell/onboarding',

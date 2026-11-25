@@ -33,32 +33,6 @@ export interface ListingPage {
   shareImageUrl: string | null
 }
 
-export interface CartItem {
-  listing: ListingSummary
-  imageUrl: string | null
-  purchasable: boolean
-}
-
-export interface CartGroup {
-  sellerId: string
-  sellerName: string
-  items: CartItem[]
-  itemsMinorUnits: number
-  shippingMinorUnits: number
-}
-
-export interface Cart {
-  groups: CartGroup[]
-  itemCount: number
-  purchasableCount: number
-  totalMinorUnits: number
-}
-
-export interface CartSnapshot {
-  itemCount: number
-  listingIds: string[]
-}
-
 export interface Seller {
   id: string
   displayName: string

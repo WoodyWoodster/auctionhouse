@@ -15,8 +15,6 @@ export const API_ERROR = {
   subOrderWrongState: 'sub_order_wrong_state',
   checkoutInProgress: 'checkout_in_progress',
   tooManyPendingCheckouts: 'too_many_pending_checkouts',
-  cartEmpty: 'cart_empty',
-  cartFull: 'cart_full',
 } as const
 export type ApiErrorCode = (typeof API_ERROR)[keyof typeof API_ERROR]
 
