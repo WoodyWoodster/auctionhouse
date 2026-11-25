@@ -1,16 +1,22 @@
 import { createServerFn } from '@tanstack/react-start'
 import type { SessionUser } from '#/lib/auth/session'
 import { loadSessionUser } from '#/lib/auth/session.server'
+import { loadAccount } from '#/lib/marketplace/account.server'
 import { API_PATH } from '#/lib/marketplace/api-paths'
 import { getAuthed } from '#/lib/marketplace/api.server'
 import { cartListingIds } from '#/lib/marketplace/cart'
 import { loadCatalogue } from '#/lib/marketplace/catalogue.server'
 import { readCartBody } from '#/lib/marketplace/read'
-import type { CartSnapshot, NavVertical } from '#/lib/marketplace/types'
+import type {
+  Account,
+  CartSnapshot,
+  NavVertical,
+} from '#/lib/marketplace/types'
 
 export interface Shell {
   user: SessionUser | null
   cart: CartSnapshot | null
+  account: Account | null
   verticals: NavVertical[]
 }
 
@@ -43,10 +49,10 @@ export const getShell = createServerFn({ method: 'GET' }).handler(
       loadSessionUser(),
       loadNavVerticals(),
     ])
-    return {
-      user,
-      cart: user === null ? null : await loadCartSnapshot(),
-      verticals,
-    }
+    const [cart, account] =
+      user === null
+        ? [null, null]
+        : await Promise.all([loadCartSnapshot(), loadAccount()])
+    return { user, cart, account, verticals }
   },
 )

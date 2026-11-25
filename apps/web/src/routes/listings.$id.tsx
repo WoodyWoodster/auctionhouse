@@ -1,6 +1,7 @@
-import { createFileRoute, getRouteApi, notFound } from '@tanstack/react-router'
+import { createFileRoute, notFound } from '@tanstack/react-router'
 import { CatalogueBreadcrumb } from '#/components/catalogue/CatalogueBreadcrumb'
 import { BuyPanel } from '#/components/listings/BuyPanel'
+import { ListingContact } from '#/components/listings/ListingContact'
 import { ListingDetails } from '#/components/listings/ListingDetails'
 import { ListingGallery } from '#/components/listings/ListingGallery'
 import { SellerLink } from '#/components/listings/SellerLink'
@@ -8,14 +9,13 @@ import { getListingPage } from '#/lib/marketplace/listings.functions'
 import { serializeStructuredData } from '#/lib/marketplace/structured-data'
 import { CONTAINER_CLASS } from '#/lib/layout'
 import { pageTitle } from '#/lib/site'
+import { useShell } from '#/lib/use-shell'
 import { cn } from '#/lib/utils'
 
 const META_DESCRIPTION_MAX_LENGTH = 160
 const FALLBACK_TITLE = 'Listing'
 const SHARE_IMAGE_PROPERTY = 'og:image'
 const STRUCTURED_DATA_TYPE = 'application/ld+json'
-
-const rootRoute = getRouteApi('__root__')
 
 export const Route = createFileRoute('/listings/$id')({
   loader: async ({ params }) => {
@@ -61,16 +61,28 @@ export const Route = createFileRoute('/listings/$id')({
 })
 
 function ListingPage() {
-  const { listing, vertical, trail, conditionDescription, details, shop } =
-    Route.useLoaderData()
-  const { user, cart } = rootRoute.useLoaderData()
+  const {
+    listing,
+    vertical,
+    trail,
+    conditionDescription,
+    details,
+    shop,
+    isOwnListing,
+  } = Route.useLoaderData()
+  const { user, cart } = useShell()
   const hasPhotos = listing.images.length > 0
   const buyPanel = (
-    <BuyPanel
-      listing={listing}
-      isSignedIn={user !== null}
-      isInCart={cart?.listingIds.includes(listing.id) ?? false}
-    />
+    <div className="flex flex-col gap-4">
+      <BuyPanel
+        listing={listing}
+        isSignedIn={user !== null}
+        isInCart={cart?.listingIds.includes(listing.id) ?? false}
+      />
+      {isOwnListing ? null : (
+        <ListingContact listing={listing} isSignedIn={user !== null} />
+      )}
+    </div>
   )
 
   return (

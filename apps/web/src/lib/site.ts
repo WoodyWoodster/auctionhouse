@@ -20,6 +20,9 @@ export const ROUTES = {
   sellOnboardingComplete: '/sell/onboarding/complete',
   orders: '/orders',
   order: '/orders/$id',
+  messages: '/messages',
+  conversation: '/messages/$id',
+  admin: '/admin',
 } as const
 
 export function listingPath(id: string): string {

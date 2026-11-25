@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import type { SessionUser } from '#/lib/auth/session'
-import type { NavVertical } from '#/lib/marketplace/types'
+import type { Account, NavVertical } from '#/lib/marketplace/types'
 import { CONTAINER_CLASS } from '#/lib/layout'
 import { ROUTES, SITE } from '#/lib/site'
 import { cn } from '#/lib/utils'
@@ -12,12 +12,14 @@ import { VerticalNav } from './VerticalNav'
 
 interface SiteHeaderProps {
   user: SessionUser | null
+  account: Account | null
   cartItemCount: number | null
   verticals: readonly NavVertical[]
 }
 
 export function SiteHeader({
   user,
+  account,
   cartItemCount,
   verticals,
 }: SiteHeaderProps) {
@@ -34,7 +36,11 @@ export function SiteHeader({
           {SITE.name}
         </Link>
         <HeaderSearch />
-        <MainNav isSignedIn={user !== null} cartItemCount={cartItemCount} />
+        <MainNav
+          isSignedIn={user !== null}
+          account={account}
+          cartItemCount={cartItemCount}
+        />
         <nav
           aria-label="Account"
           className="ml-auto flex min-w-0 items-center gap-1"

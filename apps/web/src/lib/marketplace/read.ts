@@ -5,16 +5,21 @@ import {
   type AttributeValues,
   Currency,
   DeliverySource,
+  DriftReason,
   ListingCondition,
   ListingStatus,
   OrderStatus,
   Region,
+  ReportReason,
+  ReportSource,
   SubOrderStatus,
   TraderStatus,
 } from '@auctionhouse/domain'
 import { API_PATH } from './api-paths'
 import { LISTING_SORT } from './browse'
+import { CONVERSATION_SIDE } from './conversations'
 import type {
+  Account,
   AttributeProblem,
   BrowseResult,
   Cart,
@@ -24,20 +29,31 @@ import type {
   CatalogueAttribute,
   Category,
   ConditionGrade,
+  Conversation,
+  ConversationMessage,
+  ConversationSummary,
   Facet,
   FacetOption,
+  HeldPayout,
+  LedgerDrift,
   Listing,
   ListingImage,
+  ListingReport,
   ListingSummary,
   Order,
   OrderDetails,
   OrderLine,
   PostalAddress,
+  ReconciliationRun,
+  ReviewSummary,
   Sale,
   Seller,
+  SellerListing,
   ShippingProfile,
   Shop,
+  ShopReview,
   SubOrder,
+  TaxJurisdiction,
   Vertical,
 } from './types'
 
@@ -89,6 +105,20 @@ function optionalInteger(source: Fields, key: string): number | null {
   return source[key] === null || source[key] === undefined
     ? null
     : integer(source, key)
+}
+
+function decimal(source: Fields, key: string): number {
+  const value = source[key]
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    throw new MalformedResponseError(key)
+  }
+  return value
+}
+
+function optionalDecimal(source: Fields, key: string): number | null {
+  return source[key] === null || source[key] === undefined
+    ? null
+    : decimal(source, key)
 }
 
 function flag(source: Fields, key: string): boolean {
@@ -438,6 +468,25 @@ export function readBrowseBody(body: unknown): BrowseResult {
   }
 }
 
+function readReviewSummary(value: unknown): ReviewSummary {
+  const source = fields(value, 'reviews')
+  return {
+    count: integer(source, 'count'),
+    average: optionalDecimal(source, 'average'),
+  }
+}
+
+function readShopReview(value: unknown): ShopReview {
+  const source = fields(value, 'review')
+  return {
+    id: text(source, 'id'),
+    rating: integer(source, 'rating'),
+    body: text(source, 'body'),
+    buyerName: text(source, 'buyerName'),
+    createdAt: text(source, 'createdAt'),
+  }
+}
+
 export function readShopBody(body: unknown): Shop {
   const source = fields(fields(body, 'body').shop, 'shop')
   return {
@@ -446,7 +495,157 @@ export function readShopBody(body: unknown): Shop {
     region: oneOf(Region, source, 'region'),
     traderStatus: oneOf(TraderStatus, source, 'traderStatus'),
     createdAt: text(source, 'createdAt'),
+    reviews: readReviewSummary(source.reviews),
   }
+}
+
+export function readShopReviewsBody(body: unknown): ShopReview[] {
+  return list(fields(body, 'body'), 'reviews', readShopReview)
+}
+
+export function readReviewedSubOrderIdsBody(body: unknown): string[] {
+  return list(fields(body, 'body'), 'reviewedSubOrderIds', textItem)
+}
+
+export function readAccountBody(body: unknown): Account {
+  const source = fields(body, 'body')
+  return {
+    admin: flag(source, 'admin'),
+    unreadConversations: integer(source, 'unreadConversations'),
+  }
+}
+
+function readConversationSummary(value: unknown): ConversationSummary {
+  const source = fields(value, 'conversation')
+  const conversation = fields(source.conversation, 'conversation')
+  const side = oneOf(CONVERSATION_SIDE, source, 'side')
+  return {
+    id: text(conversation, 'id'),
+    listingId: text(conversation, 'listingId'),
+    listingTitle: text(source, 'listingTitle'),
+    otherPartyName:
+      side === CONVERSATION_SIDE.buyer
+        ? text(source, 'sellerName')
+        : text(source, 'buyerName'),
+    lastMessage: optionalText(source, 'lastMessage'),
+    lastMessageAt: text(conversation, 'lastMessageAt'),
+    side,
+    unread: flag(source, 'unread'),
+  }
+}
+
+export function readConversationsBody(body: unknown): ConversationSummary[] {
+  return list(fields(body, 'body'), 'conversations', readConversationSummary)
+}
+
+export function readConversationIdBody(body: unknown): string {
+  return text(fields(fields(body, 'body').conversation, 'conversation'), 'id')
+}
+
+export function readConversationBody(body: unknown): Conversation {
+  const source = fields(body, 'body')
+  const conversation = fields(source.conversation, 'conversation')
+  const buyerId = text(conversation, 'buyerId')
+  return {
+    id: text(conversation, 'id'),
+    listingId: text(conversation, 'listingId'),
+    sellerId: text(conversation, 'sellerId'),
+    side: oneOf(CONVERSATION_SIDE, source, 'side'),
+    messages: list(source, 'messages', (value): ConversationMessage => {
+      const message = fields(value, 'message')
+      return {
+        id: text(message, 'id'),
+        sentBy:
+          text(message, 'senderId') === buyerId
+            ? CONVERSATION_SIDE.buyer
+            : CONVERSATION_SIDE.seller,
+        body: text(message, 'body'),
+        createdAt: text(message, 'createdAt'),
+      }
+    }),
+  }
+}
+
+function readListingReport(value: unknown): ListingReport {
+  const source = fields(value, 'report')
+  const report = fields(source.report, 'report')
+  return {
+    id: text(report, 'id'),
+    listingId: text(report, 'listingId'),
+    listingTitle: text(source, 'listingTitle'),
+    listingStatus: oneOf(ListingStatus, source, 'listingStatus'),
+    sellerName: text(source, 'sellerName'),
+    source: oneOf(ReportSource, report, 'source'),
+    reason: oneOf(ReportReason, report, 'reason'),
+    details: text(report, 'details'),
+    createdAt: text(report, 'createdAt'),
+  }
+}
+
+export function readListingReportsBody(body: unknown): ListingReport[] {
+  return list(fields(body, 'body'), 'reports', readListingReport)
+}
+
+function readHeldPayout(value: unknown): HeldPayout {
+  const source = fields(value, 'subOrder')
+  return {
+    subOrderId: text(source, 'subOrderId'),
+    sellerName: text(source, 'sellerName'),
+    buyerName: text(source, 'buyerName'),
+    amountMinorUnits: integer(source, 'amountMinorUnits'),
+    currency: oneOf(Currency, source, 'currency'),
+    problemDescription: optionalText(source, 'problemDescription'),
+    problemReportedAt: optionalText(source, 'problemReportedAt'),
+  }
+}
+
+export function readHeldPayoutsBody(body: unknown): HeldPayout[] {
+  return list(fields(body, 'body'), 'subOrders', readHeldPayout)
+}
+
+function readTaxJurisdiction(value: unknown): TaxJurisdiction {
+  const source = fields(value, 'jurisdiction')
+  return {
+    country: text(source, 'country'),
+    state: optionalText(source, 'state'),
+    orderCount: integer(source, 'orderCount'),
+    salesMinorUnits: integer(source, 'salesMinorUnits'),
+    share: decimal(source, 'share'),
+    nearingThreshold: flag(source, 'nearingThreshold'),
+  }
+}
+
+export function readTaxJurisdictionsBody(body: unknown): TaxJurisdiction[] {
+  return list(fields(body, 'body'), 'jurisdictions', readTaxJurisdiction)
+}
+
+function readLedgerDrift(value: unknown): LedgerDrift {
+  const source = fields(value, 'drift')
+  return {
+    sourceId: text(source, 'sourceId'),
+    reason: oneOf(DriftReason, source, 'reason'),
+    providerMinorUnits: integer(source, 'providerMinorUnits'),
+    ledgerMinorUnits: integer(source, 'ledgerMinorUnits'),
+  }
+}
+
+function readReconciliationRun(value: unknown): ReconciliationRun {
+  const source = fields(value, 'run')
+  return {
+    id: text(source, 'id'),
+    windowStart: text(source, 'windowStart'),
+    windowEnd: text(source, 'windowEnd'),
+    transactionCount: integer(source, 'transactionCount'),
+    driftCount: integer(source, 'driftCount'),
+    drift: list(source, 'drift', readLedgerDrift),
+    feesMinorUnits: integer(source, 'feesMinorUnits'),
+    unattributedFeesMinorUnits: integer(source, 'unattributedFeesMinorUnits'),
+    createdAt: text(source, 'createdAt'),
+  }
+}
+
+export function readReconciliationRunsBody(body: unknown): ReconciliationRun[] {
+  return list(fields(body, 'body'), 'runs', readReconciliationRun)
 }
 
 export function readListingBody(body: unknown): Listing {
@@ -457,8 +656,11 @@ export function readCreatedListingIdBody(body: unknown): string {
   return text(fields(fields(body, 'body').listing, 'listing'), 'id')
 }
 
-export function readListingsBody(body: unknown): Listing[] {
-  return list(fields(body, 'body'), 'listings', readListing)
+export function readSellerListingsBody(body: unknown): SellerListing[] {
+  return list(fields(body, 'body'), 'listings', (value) => ({
+    ...readListing(value),
+    removalReason: optionalText(fields(value, 'listing'), 'removalReason'),
+  }))
 }
 
 export function readListingImageBody(body: unknown): ListingImage {

@@ -24,6 +24,15 @@ export const API_ERROR = {
   tooManyPendingCheckouts: 'too_many_pending_checkouts',
   cartEmpty: 'cart_empty',
   cartFull: 'cart_full',
+  conversationNotFound: 'conversation_not_found',
+  ownListingConversation: 'own_listing_conversation',
+  reviewNotAllowed: 'review_not_allowed',
+  reviewExists: 'review_exists',
+  reportExists: 'report_exists',
+  reportNotFound: 'report_not_found',
+  reportAlreadyResolved: 'report_already_resolved',
+  orderDisputed: 'order_disputed',
+  tooManyAttempts: 'too_many_attempts',
 } as const
 export type ApiErrorCode = (typeof API_ERROR)[keyof typeof API_ERROR]
 

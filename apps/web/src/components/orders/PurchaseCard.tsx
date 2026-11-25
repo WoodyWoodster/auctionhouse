@@ -3,6 +3,7 @@ import { AmountList } from '#/components/marketplace/AmountList'
 import { HoldNotice } from '#/components/marketplace/HoldNotice'
 import { LineItems } from '#/components/marketplace/LineItems'
 import { StatusBadge } from '#/components/marketplace/StatusBadge'
+import { LeaveReview } from '#/components/reviews/LeaveReview'
 import { useFocusRequest } from '#/lib/forms/use-focus-request'
 import {
   canConfirmDelivery,
@@ -11,6 +12,7 @@ import {
   purchaseHold,
 } from '#/lib/marketplace/fulfilment'
 import { PURCHASE_STATUS_LABEL } from '#/lib/marketplace/labels'
+import { REVIEW_STATE, type ReviewState } from '#/lib/marketplace/reviews'
 import type { OrderLine, SubOrder } from '#/lib/marketplace/types'
 import { ConfirmDelivery } from './ConfirmDelivery'
 import { ReportProblem } from './ReportProblem'
@@ -19,9 +21,15 @@ interface PurchaseCardProps {
   subOrder: SubOrder
   lines: readonly OrderLine[]
   currency: Currency
+  review: ReviewState
 }
 
-export function PurchaseCard({ subOrder, lines, currency }: PurchaseCardProps) {
+export function PurchaseCard({
+  subOrder,
+  lines,
+  currency,
+  review,
+}: PurchaseCardProps) {
   const progress = useFocusRequest<HTMLDivElement>()
   const hold = purchaseHold(subOrder)
 
@@ -76,6 +84,12 @@ export function PurchaseCard({ subOrder, lines, currency }: PurchaseCardProps) {
           onReported={progress.requestFocus}
         />
       ) : null}
+      {review === REVIEW_STATE.unavailable ? null : (
+        <LeaveReview
+          subOrderId={subOrder.id}
+          isReviewed={review === REVIEW_STATE.reviewed}
+        />
+      )}
     </li>
   )
 }

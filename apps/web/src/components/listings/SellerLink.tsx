@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router'
+import { RatingSummary } from '#/components/marketplace/RatingSummary'
 import type { Shop } from '#/lib/marketplace/types'
 import { ROUTES } from '#/lib/site'
 
@@ -13,6 +14,7 @@ export function SellerLink({ shop }: { shop: Shop }) {
       >
         {shop.displayName}
       </Link>
+      . <RatingSummary summary={shop.reviews} />
     </p>
   )
 }

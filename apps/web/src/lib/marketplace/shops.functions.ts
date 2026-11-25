@@ -4,12 +4,24 @@ import { findPublic } from './api.server'
 import { type BrowseSearch, readBrowseFilters } from './browse'
 import { loadBrowse, toBrowsePage } from './browse.server'
 import { loadCatalogue } from './catalogue.server'
-import { readShopBody } from './read'
-import type { ShopPage } from './types'
+import { readShopBody, readShopReviewsBody } from './read'
+import type { ShopPage, ShopReview } from './types'
 
 interface ShopPageInput {
   id: string
   search: BrowseSearch
+}
+
+async function loadShopReviews(shopId: string): Promise<ShopReview[]> {
+  try {
+    const reviews = await findPublic(
+      API_PATH.shopReviews(shopId),
+      readShopReviewsBody,
+    )
+    return reviews ?? []
+  } catch {
+    return []
+  }
 }
 
 export const getShopPage = createServerFn({ method: 'GET' })
@@ -18,8 +30,9 @@ export const getShopPage = createServerFn({ method: 'GET' })
     filters: readBrowseFilters({ ...input.search }),
   }))
   .handler(async ({ data }): Promise<ShopPage | null> => {
-    const [shop, catalogue, result] = await Promise.all([
+    const [shop, reviews, catalogue, result] = await Promise.all([
       findPublic(API_PATH.shop(data.id), readShopBody),
+      loadShopReviews(data.id),
       loadCatalogue(),
       loadBrowse(
         { sellerId: data.id },
@@ -29,5 +42,5 @@ export const getShopPage = createServerFn({ method: 'GET' })
     if (shop === null || result === null) {
       return null
     }
-    return { shop, page: toBrowsePage(catalogue, result) }
+    return { shop, reviews, page: toBrowsePage(catalogue, result) }
   })

@@ -5,14 +5,18 @@ import type {
   AttributeValues,
   Currency,
   DeliverySource,
+  DriftReason,
   ListingCondition,
   ListingStatus,
   OrderStatus,
   Region,
+  ReportReason,
+  ReportSource,
   SubOrderStatus,
   TraderStatus,
 } from '@auctionhouse/domain'
 import type { ListingSort } from './browse'
+import type { ConversationSide } from './conversations'
 
 export interface ListingImage {
   url: string
@@ -140,16 +144,31 @@ export interface HomePage {
   listings: GradedListing[]
 }
 
+export interface ReviewSummary {
+  count: number
+  average: number | null
+}
+
 export interface Shop {
   id: string
   displayName: string
   region: Region
   traderStatus: TraderStatus
   createdAt: string
+  reviews: ReviewSummary
+}
+
+export interface ShopReview {
+  id: string
+  rating: number
+  body: string
+  buyerName: string
+  createdAt: string
 }
 
 export interface ShopPage {
   shop: Shop
+  reviews: ShopReview[]
   page: BrowsePage
 }
 
@@ -187,6 +206,7 @@ export interface ListingPage {
   conditionDescription: string | null
   details: ListingDetail[]
   shop: Shop | null
+  isOwnListing: boolean
   structuredData: ProductStructuredData
 }
 
@@ -287,15 +307,25 @@ export interface OrderDetails {
   lines: OrderLine[]
 }
 
+export interface OrderPage extends OrderDetails {
+  reviewedSubOrderIds: string[]
+}
+
 export interface Sale {
   subOrder: SubOrder
   lines: OrderLine[]
   shipTo: PostalAddress | null
 }
 
+export interface SellerListing extends Listing {
+  removalReason: string | null
+}
+
+export type GradedSellerListing = SellerListing & GradedListing
+
 export interface SellerDashboard {
   seller: Seller | null
-  listings: GradedListing[]
+  listings: GradedSellerListing[]
   catalogue: Catalogue
   shippingProfiles: ShippingProfile[]
 }
@@ -308,3 +338,96 @@ export interface SellerSales {
 export type Authed<Value> =
   | { signedIn: true; value: Value }
   | { signedIn: false }
+
+export interface Account {
+  admin: boolean
+  unreadConversations: number
+}
+
+export interface ConversationSummary {
+  id: string
+  listingId: string
+  listingTitle: string
+  otherPartyName: string
+  lastMessage: string | null
+  lastMessageAt: string
+  side: ConversationSide
+  unread: boolean
+}
+
+export interface ConversationMessage {
+  id: string
+  sentBy: ConversationSide
+  body: string
+  createdAt: string
+}
+
+export interface Conversation {
+  id: string
+  listingId: string
+  sellerId: string
+  side: ConversationSide
+  messages: ConversationMessage[]
+}
+
+export interface ConversationPage extends Conversation {
+  listingTitle: string | null
+  otherPartyName: string | null
+}
+
+export interface ListingReport {
+  id: string
+  listingId: string
+  listingTitle: string
+  listingStatus: ListingStatus
+  sellerName: string
+  source: ReportSource
+  reason: ReportReason
+  details: string
+  createdAt: string
+}
+
+export interface HeldPayout {
+  subOrderId: string
+  sellerName: string
+  buyerName: string
+  amountMinorUnits: number
+  currency: Currency
+  problemDescription: string | null
+  problemReportedAt: string | null
+}
+
+export interface TaxJurisdiction {
+  country: string
+  state: string | null
+  orderCount: number
+  salesMinorUnits: number
+  share: number
+  nearingThreshold: boolean
+}
+
+export interface LedgerDrift {
+  sourceId: string
+  reason: DriftReason
+  providerMinorUnits: number
+  ledgerMinorUnits: number
+}
+
+export interface ReconciliationRun {
+  id: string
+  windowStart: string
+  windowEnd: string
+  transactionCount: number
+  driftCount: number
+  drift: LedgerDrift[]
+  feesMinorUnits: number
+  unattributedFeesMinorUnits: number
+  createdAt: string
+}
+
+export interface AdminConsole {
+  reports: ListingReport[]
+  heldPayouts: HeldPayout[]
+  taxJurisdictions: TaxJurisdiction[]
+  reconciliationRuns: ReconciliationRun[]
+}

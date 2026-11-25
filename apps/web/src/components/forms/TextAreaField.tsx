@@ -17,6 +17,8 @@ interface TextAreaFieldProps {
   error: string | undefined
   maxLength: number
   hint?: string
+  required?: boolean
+  readOnly?: boolean
 }
 
 export function TextAreaField({
@@ -28,6 +30,8 @@ export function TextAreaField({
   error,
   maxLength,
   hint,
+  required = true,
+  readOnly = false,
 }: TextAreaFieldProps) {
   const id = useId()
   const hintId = `${id}-hint`
@@ -45,7 +49,8 @@ export function TextAreaField({
         value={value}
         onChange={(event) => onChange(event.target.value)}
         disabled={disabled}
-        required
+        readOnly={readOnly}
+        required={required}
         maxLength={maxLength}
         aria-invalid={hasError}
         aria-describedby={describedBy}

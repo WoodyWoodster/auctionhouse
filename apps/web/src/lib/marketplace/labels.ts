@@ -1,8 +1,11 @@
 import {
+  DriftReason,
   ListingCondition,
   ListingStatus,
   OrderStatus,
   Region,
+  ReportReason,
+  ReportSource,
   SubOrderStatus,
   TraderStatus,
 } from '@auctionhouse/domain'
@@ -61,4 +64,22 @@ export const SALE_STATUS_LABEL: Record<SubOrderStatus, string> = {
   [SubOrderStatus.Refunding]: 'Refund in progress',
   [SubOrderStatus.Refunded]: 'Refunded',
   [SubOrderStatus.Cancelled]: 'Cancelled',
+}
+
+export const REPORT_REASON_LABEL: Record<ReportReason, string> = {
+  [ReportReason.Counterfeit]: 'Counterfeit or fake',
+  [ReportReason.Prohibited]: 'Prohibited or unsafe item',
+  [ReportReason.Misleading]: 'Misleading description or photos',
+  [ReportReason.IntellectualProperty]: 'Copyright or trademark problem',
+  [ReportReason.Other]: 'Something else',
+}
+
+export const REPORT_SOURCE_LABEL: Record<ReportSource, string> = {
+  [ReportSource.User]: 'Reported by a user',
+  [ReportSource.Automated]: 'Flagged automatically',
+}
+
+export const DRIFT_REASON_LABEL: Record<DriftReason, string> = {
+  [DriftReason.MissingFromLedger]: 'Missing from ledger',
+  [DriftReason.AmountMismatch]: 'Amounts differ',
 }

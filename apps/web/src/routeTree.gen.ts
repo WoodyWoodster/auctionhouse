@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AdminRouteImport } from './routes/admin'
 import { Route as CartRouteImport } from './routes/cart'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as SellRouteImport } from './routes/sell'
@@ -18,6 +19,8 @@ import { Route as SignUpRouteImport } from './routes/sign-up'
 import { Route as CSplatRouteImport } from './routes/c.$'
 import { Route as CartAddRouteImport } from './routes/cart_.add'
 import { Route as ListingsIdRouteImport } from './routes/listings.$id'
+import { Route as MessagesIndexRouteImport } from './routes/messages.index'
+import { Route as MessagesIdRouteImport } from './routes/messages.$id'
 import { Route as OrdersIndexRouteImport } from './routes/orders.index'
 import { Route as OrdersIdRouteImport } from './routes/orders.$id'
 import { Route as SellIndexRouteImport } from './routes/sell.index'
@@ -29,6 +32,11 @@ import { Route as SellOnboardingCompleteRouteImport } from './routes/sell.onboar
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminRoute = AdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CartRoute = CartRouteImport.update({
@@ -71,6 +79,16 @@ const ListingsIdRoute = ListingsIdRouteImport.update({
   path: '/listings/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MessagesIndexRoute = MessagesIndexRouteImport.update({
+  id: '/messages/',
+  path: '/messages/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MessagesIdRoute = MessagesIdRouteImport.update({
+  id: '/messages/$id',
+  path: '/messages/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const OrdersIndexRoute = OrdersIndexRouteImport.update({
   id: '/orders/',
   path: '/orders/',
@@ -109,6 +127,7 @@ const SellOnboardingCompleteRoute = SellOnboardingCompleteRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/admin': typeof AdminRoute
   '/cart': typeof CartRoute
   '/search': typeof SearchRoute
   '/sell': typeof SellRouteWithChildren
@@ -117,9 +136,11 @@ export interface FileRoutesByFullPath {
   '/c/$': typeof CSplatRoute
   '/cart/add': typeof CartAddRoute
   '/listings/$id': typeof ListingsIdRoute
+  '/messages/$id': typeof MessagesIdRoute
   '/orders/$id': typeof OrdersIdRoute
   '/sell/orders': typeof SellOrdersRoute
   '/shop/$id': typeof ShopIdRoute
+  '/messages/': typeof MessagesIndexRoute
   '/orders/': typeof OrdersIndexRoute
   '/sell/': typeof SellIndexRoute
   '/sell/onboarding/complete': typeof SellOnboardingCompleteRoute
@@ -127,6 +148,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/admin': typeof AdminRoute
   '/cart': typeof CartRoute
   '/search': typeof SearchRoute
   '/sign-in': typeof SignInRoute
@@ -134,9 +156,11 @@ export interface FileRoutesByTo {
   '/c/$': typeof CSplatRoute
   '/cart/add': typeof CartAddRoute
   '/listings/$id': typeof ListingsIdRoute
+  '/messages/$id': typeof MessagesIdRoute
   '/orders/$id': typeof OrdersIdRoute
   '/sell/orders': typeof SellOrdersRoute
   '/shop/$id': typeof ShopIdRoute
+  '/messages': typeof MessagesIndexRoute
   '/orders': typeof OrdersIndexRoute
   '/sell': typeof SellIndexRoute
   '/sell/onboarding/complete': typeof SellOnboardingCompleteRoute
@@ -145,6 +169,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/admin': typeof AdminRoute
   '/cart': typeof CartRoute
   '/search': typeof SearchRoute
   '/sell': typeof SellRouteWithChildren
@@ -153,9 +178,11 @@ export interface FileRoutesById {
   '/c/$': typeof CSplatRoute
   '/cart_/add': typeof CartAddRoute
   '/listings/$id': typeof ListingsIdRoute
+  '/messages/$id': typeof MessagesIdRoute
   '/orders/$id': typeof OrdersIdRoute
   '/sell/orders': typeof SellOrdersRoute
   '/shop/$id': typeof ShopIdRoute
+  '/messages/': typeof MessagesIndexRoute
   '/orders/': typeof OrdersIndexRoute
   '/sell/': typeof SellIndexRoute
   '/sell/onboarding/complete': typeof SellOnboardingCompleteRoute
@@ -165,6 +192,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/admin'
     | '/cart'
     | '/search'
     | '/sell'
@@ -173,9 +201,11 @@ export interface FileRouteTypes {
     | '/c/$'
     | '/cart/add'
     | '/listings/$id'
+    | '/messages/$id'
     | '/orders/$id'
     | '/sell/orders'
     | '/shop/$id'
+    | '/messages/'
     | '/orders/'
     | '/sell/'
     | '/sell/onboarding/complete'
@@ -183,6 +213,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/admin'
     | '/cart'
     | '/search'
     | '/sign-in'
@@ -190,9 +221,11 @@ export interface FileRouteTypes {
     | '/c/$'
     | '/cart/add'
     | '/listings/$id'
+    | '/messages/$id'
     | '/orders/$id'
     | '/sell/orders'
     | '/shop/$id'
+    | '/messages'
     | '/orders'
     | '/sell'
     | '/sell/onboarding/complete'
@@ -200,6 +233,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/admin'
     | '/cart'
     | '/search'
     | '/sell'
@@ -208,9 +242,11 @@ export interface FileRouteTypes {
     | '/c/$'
     | '/cart_/add'
     | '/listings/$id'
+    | '/messages/$id'
     | '/orders/$id'
     | '/sell/orders'
     | '/shop/$id'
+    | '/messages/'
     | '/orders/'
     | '/sell/'
     | '/sell/onboarding/complete'
@@ -219,6 +255,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AdminRoute: typeof AdminRoute
   CartRoute: typeof CartRoute
   SearchRoute: typeof SearchRoute
   SellRoute: typeof SellRouteWithChildren
@@ -227,8 +264,10 @@ export interface RootRouteChildren {
   CSplatRoute: typeof CSplatRoute
   CartAddRoute: typeof CartAddRoute
   ListingsIdRoute: typeof ListingsIdRoute
+  MessagesIdRoute: typeof MessagesIdRoute
   OrdersIdRoute: typeof OrdersIdRoute
   ShopIdRoute: typeof ShopIdRoute
+  MessagesIndexRoute: typeof MessagesIndexRoute
   OrdersIndexRoute: typeof OrdersIndexRoute
 }
 
@@ -239,6 +278,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin': {
+      id: '/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/cart': {
@@ -295,6 +341,20 @@ declare module '@tanstack/react-router' {
       path: '/listings/$id'
       fullPath: '/listings/$id'
       preLoaderRoute: typeof ListingsIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/messages/': {
+      id: '/messages/'
+      path: '/messages'
+      fullPath: '/messages/'
+      preLoaderRoute: typeof MessagesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/messages/$id': {
+      id: '/messages/$id'
+      path: '/messages/$id'
+      fullPath: '/messages/$id'
+      preLoaderRoute: typeof MessagesIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/orders/': {
@@ -367,6 +427,7 @@ const SellRouteWithChildren = SellRoute._addFileChildren(SellRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AdminRoute: AdminRoute,
   CartRoute: CartRoute,
   SearchRoute: SearchRoute,
   SellRoute: SellRouteWithChildren,
@@ -375,8 +436,10 @@ const rootRouteChildren: RootRouteChildren = {
   CSplatRoute: CSplatRoute,
   CartAddRoute: CartAddRoute,
   ListingsIdRoute: ListingsIdRoute,
+  MessagesIdRoute: MessagesIdRoute,
   OrdersIdRoute: OrdersIdRoute,
   ShopIdRoute: ShopIdRoute,
+  MessagesIndexRoute: MessagesIndexRoute,
   OrdersIndexRoute: OrdersIndexRoute,
 }
 export const routeTree = rootRouteImport

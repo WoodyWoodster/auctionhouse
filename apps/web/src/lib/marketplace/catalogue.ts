@@ -139,10 +139,10 @@ export function attributesInCategory(
   )
 }
 
-export function gradeListing(
+export function gradeListing<Item extends Listing>(
   catalogue: Catalogue,
-  listing: Listing,
-): GradedListing {
+  listing: Item,
+): Item & GradedListing {
   const grade = findGrade(catalogue, listing.verticalId, listing.conditionGrade)
   return {
     ...listing,
@@ -150,9 +150,9 @@ export function gradeListing(
   }
 }
 
-export function gradeListings(
+export function gradeListings<Item extends Listing>(
   catalogue: Catalogue,
-  listings: readonly Listing[],
-): GradedListing[] {
+  listings: readonly Item[],
+): (Item & GradedListing)[] {
   return listings.map((listing) => gradeListing(catalogue, listing))
 }

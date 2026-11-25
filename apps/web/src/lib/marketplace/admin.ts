@@ -1,0 +1,90 @@
+import { Currency, TAX_EXPOSURE_ALERT_SHARE } from '@auctionhouse/domain'
+import { ignoreBody, postApi } from './api-client'
+import {
+  API_ERROR,
+  type ApiFailure,
+  type ApiMessages,
+  describeApiFailure,
+} from './api-errors'
+import { API_PATH } from './api-paths'
+import type { TaxJurisdiction } from './types'
+
+export const LEDGER_CURRENCY = Currency.USD
+
+const THRESHOLD_REACHED_SHARE = 1
+
+const PERCENT_FORMATTER = new Intl.NumberFormat('en-US', {
+  style: 'percent',
+  maximumFractionDigits: 0,
+})
+
+const REPORT_GONE_MESSAGE =
+  'This report was already resolved, possibly by another member of staff. The list has been refreshed.'
+
+const RESOLVE_MESSAGES: ApiMessages = {
+  [API_ERROR.reportAlreadyResolved]: REPORT_GONE_MESSAGE,
+  [API_ERROR.reportNotFound]: REPORT_GONE_MESSAGE,
+  [API_ERROR.listingNotFound]:
+    'The listing for this report no longer exists, so it cannot be removed.',
+}
+
+const PAYOUT_MESSAGES: ApiMessages = {
+  [API_ERROR.orderDisputed]:
+    'The buyer has opened a dispute with their bank for this order, so it cannot be refunded or released here. Resolve the dispute in Stripe first.',
+  [API_ERROR.subOrderWrongState]:
+    'This payout is no longer on hold. The list has been refreshed.',
+  [API_ERROR.sellerNotReady]:
+    'The seller cannot receive payouts right now, so nothing was released. They need to finish payout setup first.',
+  [API_ERROR.subOrderNotFound]: 'This sale could not be found.',
+}
+
+const RESOLVE_FALLBACK =
+  'The report could not be updated right now. Nothing was changed. Try again in a moment.'
+
+const PAYOUT_FALLBACK =
+  'That did not go through and we could not confirm whether any money moved. Check the payment in Stripe before trying again.'
+
+export function dismissReport(reportId: string, note: string) {
+  return postApi(API_PATH.dismissReport(reportId), { note }, ignoreBody)
+}
+
+export function takeDownListing(reportId: string, statementOfReasons: string) {
+  return postApi(
+    API_PATH.takeDownReport(reportId),
+    { statementOfReasons },
+    ignoreBody,
+  )
+}
+
+export function refundHeldPayout(subOrderId: string) {
+  return postApi(API_PATH.refundSubOrder(subOrderId), undefined, ignoreBody)
+}
+
+export function releaseHeldPayout(subOrderId: string) {
+  return postApi(API_PATH.releaseSubOrder(subOrderId), undefined, ignoreBody)
+}
+
+export function describeResolveReportFailure(failure: ApiFailure): string {
+  return describeApiFailure(failure, RESOLVE_MESSAGES, RESOLVE_FALLBACK)
+}
+
+export function describeHeldPayoutFailure(failure: ApiFailure): string {
+  return failure.status === null
+    ? PAYOUT_FALLBACK
+    : describeApiFailure(failure, PAYOUT_MESSAGES, PAYOUT_FALLBACK)
+}
+
+export function formatShare(share: number): string {
+  return PERCENT_FORMATTER.format(share)
+}
+
+export const TAX_ALERT_SHARE_LABEL = formatShare(TAX_EXPOSURE_ALERT_SHARE)
+
+export function taxStatusLabel(jurisdiction: TaxJurisdiction): string {
+  if (jurisdiction.share >= THRESHOLD_REACHED_SHARE) {
+    return 'Threshold reached'
+  }
+  return jurisdiction.nearingThreshold
+    ? 'Nearing threshold'
+    : 'Below alert level'
+}

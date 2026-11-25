@@ -10,17 +10,22 @@ import {
   describePublishFailure,
   publishListing,
 } from '#/lib/marketplace/selling'
-import type { GradedListing } from '#/lib/marketplace/types'
+import type { GradedSellerListing } from '#/lib/marketplace/types'
 import { useApiAction } from '#/lib/marketplace/use-api-action'
 import { formatMoney } from '#/lib/money'
 import { ROUTES } from '#/lib/site'
 import { ListingPhotos } from './ListingPhotos'
 import { PhotoManager } from './PhotoManager'
+import { RemovalNotice } from './RemovalNotice'
 
 const TITLE_LINK_CLASS =
   'rounded-sm underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50'
 
-export function SellerListingRow({ listing }: { listing: GradedListing }) {
+export function SellerListingRow({
+  listing,
+}: {
+  listing: GradedSellerListing
+}) {
   const router = useRouter()
   const publish = useApiAction({
     request: () => publishListing(listing.id),
@@ -58,6 +63,9 @@ export function SellerListingRow({ listing }: { listing: GradedListing }) {
         </div>
         <StatusBadge label={LISTING_STATUS_LABEL[listing.status]} />
       </div>
+      {listing.removalReason === null ? null : (
+        <RemovalNotice reason={listing.removalReason} />
+      )}
       {canEditPhotos(listing.status) ? (
         <PhotoManager listing={listing} />
       ) : (

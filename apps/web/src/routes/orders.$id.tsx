@@ -12,6 +12,7 @@ import { PurchaseCard } from '#/components/orders/PurchaseCard'
 import { requireSignedIn } from '#/lib/auth/redirect'
 import { formatDate } from '#/lib/dates'
 import { getOrder } from '#/lib/marketplace/orders.functions'
+import { reviewState } from '#/lib/marketplace/reviews'
 import { formatMoney } from '#/lib/money'
 import { ROUTES, pageTitle } from '#/lib/site'
 
@@ -34,7 +35,8 @@ export const Route = createFileRoute('/orders/$id')({
 })
 
 function OrderPage() {
-  const { order, subOrders, lines } = Route.useLoaderData()
+  const { order, subOrders, lines, reviewedSubOrderIds } =
+    Route.useLoaderData()
   const router = useRouter()
   const recheck = useCallback(
     () => router.invalidate({ filter: (match) => match.routeId === Route.id }),
@@ -81,6 +83,7 @@ function OrderPage() {
             subOrder={subOrder}
             lines={lines.filter((line) => line.subOrderId === subOrder.id)}
             currency={order.currency}
+            review={reviewState(subOrder, reviewedSubOrderIds)}
           />
         ))}
       </ul>

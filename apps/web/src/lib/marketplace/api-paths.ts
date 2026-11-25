@@ -1,5 +1,9 @@
 const API_ROOT = '/api'
 
+function withQuery(base: string, query: URLSearchParams): string {
+  return `${base}?${query}`
+}
+
 function path(...segments: string[]): string {
   return [API_ROOT, ...segments.map(encodeURIComponent)].join('/')
 }
@@ -8,7 +12,7 @@ export const API_PATH = {
   catalogue: path('catalogue'),
   shop: (id: string) => path('shops', id),
   listings: path('listings'),
-  browse: (query: URLSearchParams) => `${path('listings')}?${query}`,
+  browse: (query: URLSearchParams) => withQuery(path('listings'), query),
   listing: (id: string) => path('listings', id),
   publishListing: (id: string) => path('listings', id, 'publish'),
   listingImages: (id: string) => path('listings', id, 'images'),
@@ -35,4 +39,22 @@ export const API_PATH = {
   shipSubOrder: (id: string) => path('sub-orders', id, 'ship'),
   confirmDelivery: (id: string) => path('sub-orders', id, 'confirm-delivery'),
   reportProblem: (id: string) => path('sub-orders', id, 'report-problem'),
+  account: path('me'),
+  conversations: path('conversations'),
+  conversation: (id: string) => path('conversations', id),
+  conversationMessages: (id: string) => path('conversations', id, 'messages'),
+  reviewSubOrder: (id: string) => path('sub-orders', id, 'review'),
+  reviewsMine: (query: URLSearchParams) =>
+    withQuery(path('reviews', 'mine'), query),
+  shopReviews: (id: string) => path('shops', id, 'reviews'),
+  listingReports: (id: string) => path('listings', id, 'reports'),
+  adminReports: (query: URLSearchParams) =>
+    withQuery(path('admin', 'reports'), query),
+  dismissReport: (id: string) => path('admin', 'reports', id, 'dismiss'),
+  takeDownReport: (id: string) => path('admin', 'reports', id, 'takedown'),
+  heldSubOrders: path('admin', 'held-sub-orders'),
+  refundSubOrder: (id: string) => path('admin', 'sub-orders', id, 'refund'),
+  releaseSubOrder: (id: string) => path('admin', 'sub-orders', id, 'release'),
+  taxExposure: path('admin', 'tax-exposure'),
+  reconciliation: path('admin', 'reconciliation'),
 } as const

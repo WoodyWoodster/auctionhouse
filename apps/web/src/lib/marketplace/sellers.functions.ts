@@ -4,9 +4,9 @@ import { getAuthed } from './api.server'
 import { gradeListings } from './catalogue'
 import { loadCatalogue } from './catalogue.server'
 import {
-  readListingsBody,
   readSalesBody,
   readSellerBody,
+  readSellerListingsBody,
   readShippingProfilesBody,
 } from './read'
 import type { Authed, SellerDashboard, SellerSales } from './types'
@@ -15,7 +15,7 @@ export const getSellerDashboard = createServerFn({ method: 'GET' }).handler(
   async (): Promise<Authed<SellerDashboard>> => {
     const [seller, listings, shippingProfiles, catalogue] = await Promise.all([
       getAuthed(API_PATH.seller, readSellerBody),
-      getAuthed(API_PATH.sellerListings, readListingsBody),
+      getAuthed(API_PATH.sellerListings, readSellerListingsBody),
       getAuthed(API_PATH.shippingProfiles, readShippingProfilesBody),
       loadCatalogue(),
     ])

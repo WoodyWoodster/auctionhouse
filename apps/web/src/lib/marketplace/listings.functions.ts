@@ -1,5 +1,6 @@
 import { createServerFn } from '@tanstack/react-start'
 import { listingPath } from '#/lib/site'
+import { loadOwnSellerId } from './account.server'
 import { API_PATH } from './api-paths'
 import { absoluteUrl, findPublic } from './api.server'
 import { BRAND_ATTRIBUTE_KEY, listingDetails } from './attributes'
@@ -23,9 +24,10 @@ export const getListingPage = createServerFn({ method: 'GET' })
     if (found === null) {
       return null
     }
-    const [catalogue, shop] = await Promise.all([
+    const [catalogue, shop, ownSellerId] = await Promise.all([
       loadCatalogue(),
       findPublic(API_PATH.shop(found.sellerId), readShopBody),
+      loadOwnSellerId(),
     ])
     const listing = gradeListing(catalogue, found)
     const category = findCategory(catalogue, listing.categoryId)
@@ -47,6 +49,7 @@ export const getListingPage = createServerFn({ method: 'GET' })
               listing.attributes,
             ),
       shop,
+      isOwnListing: ownSellerId === found.sellerId,
       structuredData: productStructuredData({
         listing,
         url: absoluteUrl(listingPath(listing.id)),

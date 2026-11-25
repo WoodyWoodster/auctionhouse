@@ -7,12 +7,14 @@ import {
 } from '@tanstack/react-router'
 import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools'
 import type { ReactNode } from 'react'
-import { NotFoundPage } from '#/components/site/PageMessage'
+import { ErrorPage, NotFoundPage } from '#/components/site/PageMessage'
 import { SiteFooter } from '#/components/site/SiteFooter'
 import { SiteHeader } from '#/components/site/SiteHeader'
 import { useLiveCart } from '#/lib/marketplace/use-live-cart'
+import { keepOnFailedRefresh, useLastLoaded } from '#/lib/refresh'
 import { getShell } from '#/lib/shell.functions'
 import { SITE } from '#/lib/site'
+import { ShellProvider } from '#/lib/use-shell'
 import appCss from '../styles.css?url'
 
 export const Route = createRootRoute({
@@ -25,7 +27,7 @@ export const Route = createRootRoute({
     ],
     links: [{ rel: 'stylesheet', href: appCss }],
   }),
-  loader: () => getShell(),
+  loader: ({ cause }) => keepOnFailedRefresh(cause, () => getShell()),
   staleTime: Number.POSITIVE_INFINITY,
   shellComponent: RootDocument,
   component: RootLayout,
@@ -58,18 +60,24 @@ function RootDocument({ children }: { children: ReactNode }) {
 }
 
 function RootLayout() {
-  const { user, cart, verticals } = Route.useLoaderData()
-  useLiveCart(user !== null)
+  const loaded = Route.useLoaderData()
+  const shell = useLastLoaded(loaded, Route.id).value
+  useLiveCart(shell !== null && shell.user !== null)
+
+  if (shell === null) {
+    return <ErrorPage />
+  }
 
   return (
-    <>
+    <ShellProvider value={shell}>
       <SiteHeader
-        user={user}
-        cartItemCount={cart?.itemCount ?? null}
-        verticals={verticals}
+        user={shell.user}
+        account={shell.account}
+        cartItemCount={shell.cart?.itemCount ?? null}
+        verticals={shell.verticals}
       />
       <Outlet />
       <SiteFooter />
-    </>
+    </ShellProvider>
   )
 }

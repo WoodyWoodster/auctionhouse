@@ -1,0 +1,50 @@
+import { ReportStatus } from '@auctionhouse/domain'
+import { createServerFn } from '@tanstack/react-start'
+import { findAccount } from './account.server'
+import { API_PATH } from './api-paths'
+import { findAuthed } from './api.server'
+import {
+  readHeldPayoutsBody,
+  readListingReportsBody,
+  readReconciliationRunsBody,
+  readTaxJurisdictionsBody,
+} from './read'
+import type { AdminConsole } from './types'
+
+const REPORT_STATUS_PARAM = 'status'
+
+async function loadSection<Value>(
+  path: string,
+  read: (body: unknown) => Value,
+): Promise<Value | null> {
+  const section = await findAuthed(path, read)
+  return section.signedIn ? section.value : null
+}
+
+export const getAdminConsole = createServerFn({ method: 'GET' }).handler(
+  async (): Promise<AdminConsole | null> => {
+    const account = await findAccount()
+    if (account === null || !account.admin) {
+      return null
+    }
+    const openReports = new URLSearchParams({
+      [REPORT_STATUS_PARAM]: ReportStatus.Open,
+    })
+    const [reports, heldPayouts, taxJurisdictions, reconciliationRuns] =
+      await Promise.all([
+        loadSection(API_PATH.adminReports(openReports), readListingReportsBody),
+        loadSection(API_PATH.heldSubOrders, readHeldPayoutsBody),
+        loadSection(API_PATH.taxExposure, readTaxJurisdictionsBody),
+        loadSection(API_PATH.reconciliation, readReconciliationRunsBody),
+      ])
+    if (
+      reports === null ||
+      heldPayouts === null ||
+      taxJurisdictions === null ||
+      reconciliationRuns === null
+    ) {
+      return null
+    }
+    return { reports, heldPayouts, taxJurisdictions, reconciliationRuns }
+  },
+)

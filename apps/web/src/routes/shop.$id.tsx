@@ -1,6 +1,7 @@
 import { createFileRoute, notFound } from '@tanstack/react-router'
 import { BrowseResults } from '#/components/browse/BrowseResults'
 import { ShopHeader } from '#/components/shop/ShopHeader'
+import { ShopReviews } from '#/components/shop/ShopReviews'
 import { CONTAINER_CLASS } from '#/lib/layout'
 import {
   type BrowseFilters,
@@ -35,7 +36,7 @@ export const Route = createFileRoute('/shop/$id')({
 })
 
 function ShopPage() {
-  const { shop, page } = Route.useLoaderData()
+  const { shop, reviews, page } = Route.useLoaderData()
   const filters = readBrowseFilters(Route.useSearch())
   const navigate = Route.useNavigate()
 
@@ -54,6 +55,9 @@ function ShopPage() {
           onApply={apply}
           heading={`Listings from ${shop.displayName}`}
         />
+      </div>
+      <div className="mt-10 border-t pt-8">
+        <ShopReviews summary={shop.reviews} reviews={reviews} />
       </div>
     </main>
   )

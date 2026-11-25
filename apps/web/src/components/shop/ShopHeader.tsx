@@ -1,3 +1,4 @@
+import { RatingSummary } from '#/components/marketplace/RatingSummary'
 import { formatDate } from '#/lib/dates'
 import { REGION_LABEL, TRADER_STATUS_LABEL } from '#/lib/marketplace/labels'
 import type { Shop } from '#/lib/marketplace/types'
@@ -22,6 +23,12 @@ export function ShopHeader({ shop }: { shop: Shop }) {
         <div className="flex gap-2">
           <dt>Selling since</dt>
           <dd className="text-foreground">{formatDate(shop.createdAt)}</dd>
+        </div>
+        <div className="flex gap-2">
+          <dt>Reviews</dt>
+          <dd className="text-foreground">
+            <RatingSummary summary={shop.reviews} />
+          </dd>
         </div>
       </dl>
     </header>

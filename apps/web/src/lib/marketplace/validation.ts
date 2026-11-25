@@ -1,4 +1,10 @@
-import type { Currency } from '@auctionhouse/domain'
+import {
+  type Currency,
+  MAX_MESSAGE_LENGTH,
+  MAX_REPORT_DETAILS_LENGTH,
+  MAX_REVIEW_LENGTH,
+  MIN_STATEMENT_OF_REASONS_LENGTH,
+} from '@auctionhouse/domain'
 import type { FieldValidator } from '#/lib/forms/use-form'
 import { formatMoney, parseDollars } from '#/lib/money'
 import {
@@ -28,6 +34,15 @@ function lengthBetween(
     }
     return length > max ? `Use ${max} characters or fewer.` : null
   }
+}
+
+function atMost(max: number): FieldValidator {
+  return (value) =>
+    value.trim().length > max ? `Use ${max} characters or fewer.` : null
+}
+
+function chosen(emptyMessage: string): FieldValidator {
+  return (value) => (value === '' ? emptyMessage : null)
 }
 
 function amountValidator(
@@ -77,6 +92,32 @@ export const validateProblemDescription = lengthBetween(
   PROBLEM_REPORT_LIMITS.descriptionMinLength,
   PROBLEM_REPORT_LIMITS.descriptionMaxLength,
   'Describe what went wrong.',
+)
+
+export const validateMessage = lengthBetween(
+  1,
+  MAX_MESSAGE_LENGTH,
+  'Write a message before sending.',
+)
+
+export const validateRating = chosen('Choose a rating.')
+
+export const validateReviewBody = atMost(MAX_REVIEW_LENGTH)
+
+export const validateReportReason = chosen('Choose a reason.')
+
+export const validateReportDetails = atMost(MAX_REPORT_DETAILS_LENGTH)
+
+export const validateDismissNote = lengthBetween(
+  1,
+  MAX_REPORT_DETAILS_LENGTH,
+  'Enter a note saying why this report is being dismissed.',
+)
+
+export const validateStatementOfReasons = lengthBetween(
+  MIN_STATEMENT_OF_REASONS_LENGTH,
+  MAX_REPORT_DETAILS_LENGTH,
+  'Enter the statement of reasons the seller will see.',
 )
 
 export const validateShippingProfileName = lengthBetween(
