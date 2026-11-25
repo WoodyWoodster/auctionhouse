@@ -18,7 +18,8 @@ async function sellerOf(db: Database, userId: string): Promise<Seller> {
 }
 
 export async function viewShippingProfiles(db: Database, userId: string): Promise<ShippingProfile[]> {
-	return listShippingProfiles(db, (await sellerOf(db, userId)).id);
+	const seller = await findSellerByUserId(db, userId);
+	return seller ? listShippingProfiles(db, seller.id) : [];
 }
 
 export async function addShippingProfile(

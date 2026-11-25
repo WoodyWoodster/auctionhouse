@@ -281,6 +281,13 @@ describe("shipping profiles", () => {
 		]);
 	});
 
+	it("shows someone who is not a seller yet an empty list", async () => {
+		const visitor = await signUp("Quin");
+		const response = await visitor.request("/api/sellers/me/shipping-profiles");
+		expect(response.status).toBe(200);
+		expect(await response.json()).toEqual({ shippingProfiles: [] });
+	});
+
 	it("refuses another seller's profile and a listing with both or neither kind of shipping price", async () => {
 		const owner = await payableSeller("Ola");
 		const other = await payableSeller("Pim");
