@@ -98,3 +98,11 @@ export async function insertListingImage(
 		return rows[0];
 	});
 }
+
+export async function deleteListingImage(db: Database, listingId: string, storageKey: string): Promise<boolean> {
+	const rows = await db
+		.delete(listingImage)
+		.where(and(eq(listingImage.listingId, listingId), eq(listingImage.storageKey, storageKey)))
+		.returning({ id: listingImage.id });
+	return rows.length === 1;
+}

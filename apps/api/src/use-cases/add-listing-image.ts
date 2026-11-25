@@ -1,5 +1,6 @@
 import {
 	type Database,
+	deleteListingImage,
 	findListingById,
 	findSellerByUserId,
 	insertListingImage,
@@ -46,4 +47,21 @@ export async function addListingImage(
 		throw new UseCaseError(UseCaseErrorCode.TooManyImages);
 	}
 	return image;
+}
+
+export async function removeListingImage(
+	db: Database,
+	bucket: R2Bucket,
+	input: { readonly userId: string; readonly listingId: string; readonly fileName: string },
+): Promise<void> {
+	const seller = await findSellerByUserId(db, input.userId);
+	const listing = await findListingById(db, input.listingId);
+	if (!seller || !listing || listing.sellerId !== seller.id) {
+		throw new UseCaseError(UseCaseErrorCode.ListingNotFound);
+	}
+	const storageKey = imageStorageKey(listing.id, input.fileName);
+	if (!(await deleteListingImage(db, listing.id, storageKey))) {
+		throw new UseCaseError(UseCaseErrorCode.ImageNotFound);
+	}
+	await bucket.delete(storageKey);
 }

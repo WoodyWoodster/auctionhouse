@@ -93,4 +93,35 @@ describe("listing photos", () => {
 		expect((await anonymous(`/api/images/${crypto.randomUUID()}/${crypto.randomUUID()}.png`)).status).toBe(404);
 		expect((await anonymous(`/api/images/${crypto.randomUUID()}/..%2Fsecret.png`)).status).toBe(400);
 	});
+
+	it("lets the seller remove a photo, after which it is no longer served or listed", async () => {
+		const { client, listingId } = await sellerWithDraft("Pat");
+		const { image } = await (await client.upload(`/api/listings/${listingId}/images`, png())).json<ImageBody>();
+		const file = image.url.split("/").pop();
+
+		const mine = await client.request("/api/sellers/me/listings");
+		const before = await mine.json<{ listings: { id: string; images: { url: string }[] }[] }>();
+		expect(before.listings.find((listing) => listing.id === listingId)?.images).toHaveLength(1);
+
+		const removed = await client.request(`/api/listings/${listingId}/images/${file}`, { method: "DELETE" });
+		expect(removed.status).toBe(200);
+		expect((await anonymous(image.url)).status).toBe(404);
+
+		const after = await (await client.request("/api/sellers/me/listings")).json<typeof before>();
+		expect(after.listings.find((listing) => listing.id === listingId)?.images).toHaveLength(0);
+		const again = await client.request(`/api/listings/${listingId}/images/${file}`, { method: "DELETE" });
+		expect(again.status).toBe(404);
+	});
+
+	it("does not let another seller remove a photo", async () => {
+		const { client, listingId } = await sellerWithDraft("Quin");
+		const { image } = await (await client.upload(`/api/listings/${listingId}/images`, png())).json<ImageBody>();
+		const other = await sellerWithDraft("Rae");
+
+		const response = await other.client.request(`/api/listings/${listingId}/images/${image.url.split("/").pop()}`, {
+			method: "DELETE",
+		});
+		expect(response.status).toBe(404);
+		expect((await anonymous(image.url)).status).toBe(200);
+	});
 });

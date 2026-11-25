@@ -1,10 +1,4 @@
-import {
-	type Database,
-	findListingById,
-	type Listing,
-	listActiveListings,
-	listListingImages,
-} from "@auctionhouse/db";
+import { findListingById, listActiveListings } from "@auctionhouse/db";
 import { ListingCondition, ListingStatus, MAX_IMAGE_BYTES } from "@auctionhouse/domain";
 import { zValidator } from "@hono/zod-validator";
 import { Hono } from "hono";
@@ -12,11 +6,12 @@ import { z } from "zod";
 import type { AppEnv } from "../context";
 import { primaryDatabase, readDatabase } from "../middleware/database";
 import { requireUser } from "../middleware/session";
-import { addListingImage } from "../use-cases/add-listing-image";
+import { addListingImage, removeListingImage } from "../use-cases/add-listing-image";
 import { createListing } from "../use-cases/create-listing";
 import { UseCaseError, UseCaseErrorCode } from "../use-cases/errors";
 import { publishListing } from "../use-cases/publish-listing";
-import { imageUrl } from "./images";
+import { imageFileName, imageUrl } from "./images";
+import { withImages } from "./listing-view";
 
 const MAX_PRICE_MINOR_UNITS = 100_000_00;
 const BROWSE_PAGE_SIZE = 48;
@@ -31,20 +26,8 @@ const createBody = z.object({
 });
 
 const listingParam = z.object({ id: z.uuid() });
+const imageParam = z.object({ id: z.uuid(), file: imageFileName });
 const CONTENT_LENGTH_HEADER = "content-length";
-
-async function withImages(db: Database, listings: readonly Listing[]) {
-	const images = await listListingImages(
-		db,
-		listings.map((listing) => listing.id),
-	);
-	return listings.map((listing) => ({
-		...listing,
-		images: images
-			.filter((image) => image.listingId === listing.id)
-			.map((image) => ({ url: imageUrl(image.storageKey), position: image.position })),
-	}));
-}
 
 async function readLimited(request: Request, maxBytes: number): Promise<Uint8Array> {
 	const declared = Number(request.headers.get(CONTENT_LENGTH_HEADER));
@@ -88,6 +71,11 @@ export const listingRoutes = new Hono<AppEnv>()
 			bytes: await readLimited(c.req.raw, MAX_IMAGE_BYTES),
 		});
 		return c.json({ image: { url: imageUrl(image.storageKey), position: image.position } }, 201);
+	})
+	.delete("/:id/images/:file", primaryDatabase, requireUser, zValidator("param", imageParam), async (c) => {
+		const { id, file } = c.req.valid("param");
+		await removeListingImage(c.var.db, c.env.IMAGES, { userId: c.var.user.id, listingId: id, fileName: file });
+		return c.json({ deleted: true });
 	})
 	.post("/", primaryDatabase, requireUser, zValidator("json", createBody), async (c) => {
 		const listing = await createListing(c.var.db, { userId: c.var.user.id, ...c.req.valid("json") });

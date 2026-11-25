@@ -7,10 +7,9 @@ import { imageStorageKey } from "../use-cases/add-listing-image";
 const IMMUTABLE_CACHE = "public, max-age=31536000, immutable";
 const FALLBACK_CONTENT_TYPE = "application/octet-stream";
 
-const imageParam = z.object({
-	listingId: z.uuid(),
-	file: z.string().regex(/^[0-9a-f-]{36}\.(jpg|png|webp)$/),
-});
+export const imageFileName = z.string().regex(/^[0-9a-f-]{36}\.(jpg|png|webp)$/);
+
+const imageParam = z.object({ listingId: z.uuid(), file: imageFileName });
 
 export function imageUrl(storageKey: string): string {
 	const [, listingId, file] = storageKey.split("/");
