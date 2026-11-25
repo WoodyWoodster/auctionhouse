@@ -1,5 +1,5 @@
 import { createExecutionContext, env, waitOnExecutionContext } from "cloudflare:test";
-import app from "../src/index";
+import { app } from "../src/app";
 
 const ORIGIN = "http://localhost:3000";
 const JSON_HEADERS = { "content-type": "application/json", origin: ORIGIN };

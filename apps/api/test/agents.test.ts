@@ -2,7 +2,7 @@ import { attachStripeAccount, setTransfersActive, withDatabase } from "@auctionh
 import { TraderStatus } from "@auctionhouse/domain";
 import { createExecutionContext, env, waitOnExecutionContext } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
-import app from "../src/index";
+import { app } from "../src/app";
 import { png } from "./fixtures";
 import { anonymous, signUp } from "./helpers";
 

@@ -1,6 +1,6 @@
 import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
-import app from "../src/index";
+import { app } from "../src/app";
 import { createStripe } from "../src/stripe/client";
 
 const WEBHOOK_PATH = "/api/webhooks/stripe";

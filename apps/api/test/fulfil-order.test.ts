@@ -30,6 +30,8 @@ import {
 	releaseHeldPayout,
 	reportProblem,
 } from "../src/use-cases/fulfil-order";
+import { closeDispute, DisputeOutcome, ExternalRefundOutcome, openDispute, recordExternalRefund } from "../src/use-cases/disputes";
+import { payDueSubOrders } from "../src/use-cases/pay-due-sub-orders";
 import { settleCheckout } from "../src/use-cases/settle-checkout";
 import { startCheckout } from "../src/use-cases/start-checkout";
 import { type FakePayments, fakePayments } from "./fake-payments";
@@ -374,6 +376,161 @@ describe("refunds", () => {
 			await refundSubOrder(p.db, p.payments, p.subOrderId);
 			expect(p.payments.reversals).toHaveLength(1);
 			expect(await p.ledgerTotal()).toBe(0);
+		});
+	});
+});
+
+describe("card disputes", () => {
+	const deliver = async (p: PaidOrder) => {
+		await markShipped(p.db, p.scheduler, { sellerUserId: p.sellerUserId, subOrderId: p.subOrderId, trackingNumber: "1Z999" });
+		await confirmDelivery(p.db, p.payments, p.scheduler, { buyerId: p.buyerId, subOrderId: p.subOrderId });
+	};
+	const dispute = (p: PaidOrder) => ({
+		chargeId: `ch_fake_${p.orderId}`,
+		disputeId: `dp_fake_${p.orderId}`,
+		amountMinorUnits: TOTAL,
+	});
+
+	it("blocks the payout and refunds while a dispute is open", async () => {
+		await paidOrder(async (p) => {
+			await markShipped(p.db, p.scheduler, { sellerUserId: p.sellerUserId, subOrderId: p.subOrderId, trackingNumber: "1Z999" });
+			expect(await openDispute(p.db, p.payments, dispute(p))).toBe(DisputeOutcome.Recorded);
+
+			await expect(
+				confirmDelivery(p.db, p.payments, p.scheduler, { buyerId: p.buyerId, subOrderId: p.subOrderId }),
+			).rejects.toThrow("order_disputed");
+			await expect(refundSubOrder(p.db, p.payments, p.subOrderId)).rejects.toThrow("order_disputed");
+			expect(await payOutIfDue(p.db, p.payments, p.subOrderId)).toBe(DuePayoutOutcome.NotDue);
+			expect(p.payments.transfers).toHaveLength(0);
+		});
+	});
+
+	it("takes the seller's payout back when a dispute opens after payout, once", async () => {
+		await paidOrder(async (p) => {
+			await deliver(p);
+			await openDispute(p.db, p.payments, dispute(p));
+			await openDispute(p.db, p.payments, dispute(p));
+
+			expect(p.payments.reversals).toHaveLength(1);
+			expect(p.payments.reversals[0]?.amountMinorUnits).toBe(SELLER_SHARE);
+			expect(await p.ledgerTotal()).toBe(COMMISSION);
+		});
+	});
+
+	it("closes the order as refunded and gives up the commission when the dispute is lost", async () => {
+		await paidOrder(async (p) => {
+			await deliver(p);
+			await openDispute(p.db, p.payments, dispute(p));
+			await closeDispute(p.db, p.payments, { disputeId: dispute(p).disputeId, won: false, amountMinorUnits: TOTAL });
+
+			expect(await p.status()).toBe(SubOrderStatus.Refunded);
+			expect(await p.ledgerTotal()).toBe(0);
+			expect(p.payments.refunds).toHaveLength(0);
+		});
+	});
+
+	it("pays the seller again when the dispute is won", async () => {
+		await paidOrder(async (p) => {
+			await deliver(p);
+			await openDispute(p.db, p.payments, dispute(p));
+			await closeDispute(p.db, p.payments, { disputeId: dispute(p).disputeId, won: true, amountMinorUnits: TOTAL });
+
+			expect(await p.status()).toBe(SubOrderStatus.PaidOut);
+			expect(p.payments.transfers).toHaveLength(2);
+			expect(await p.ledgerTotal()).toBe(TOTAL + COMMISSION - SELLER_SHARE);
+			await refundSubOrder(p.db, p.payments, p.subOrderId);
+			expect(p.payments.reversals).toHaveLength(2);
+		});
+	});
+
+	it("ignores a dispute on a charge it does not know", async () => {
+		await paidOrder(async (p) => {
+			const outcome = await openDispute(p.db, p.payments, { chargeId: "ch_unknown", disputeId: "dp_unknown", amountMinorUnits: 1 });
+			expect(outcome).toBe(DisputeOutcome.UnknownCharge);
+		});
+	});
+});
+
+describe("refunds made outside the app", () => {
+	it("records a full refund made in the payment dashboard and takes the payout back", async () => {
+		await paidOrder(async (p) => {
+			await markShipped(p.db, p.scheduler, { sellerUserId: p.sellerUserId, subOrderId: p.subOrderId, trackingNumber: "1Z999" });
+			await confirmDelivery(p.db, p.payments, p.scheduler, { buyerId: p.buyerId, subOrderId: p.subOrderId });
+			const refund = { chargeId: `ch_fake_${p.orderId}`, amountRefundedMinorUnits: TOTAL, fullyRefunded: true };
+
+			expect(await recordExternalRefund(p.db, p.payments, refund)).toBe(ExternalRefundOutcome.Recorded);
+			expect(await p.status()).toBe(SubOrderStatus.Refunded);
+			expect(p.payments.reversals).toHaveLength(1);
+			expect(p.payments.refunds).toHaveLength(0);
+			expect(await p.ledgerTotal()).toBe(0);
+			expect(await recordExternalRefund(p.db, p.payments, refund)).toBe(ExternalRefundOutcome.AlreadyRecorded);
+		});
+	});
+
+	it("does nothing for a refund the app made itself, and flags a partial one for review", async () => {
+		await paidOrder(async (p) => {
+			const charge = `ch_fake_${p.orderId}`;
+			expect(
+				await recordExternalRefund(p.db, p.payments, { chargeId: charge, amountRefundedMinorUnits: 500, fullyRefunded: false }),
+			).toBe(ExternalRefundOutcome.NeedsReview);
+			expect(await p.status()).toBe(SubOrderStatus.Paid);
+
+			await refundSubOrder(p.db, p.payments, p.subOrderId);
+			expect(
+				await recordExternalRefund(p.db, p.payments, { chargeId: charge, amountRefundedMinorUnits: TOTAL, fullyRefunded: true }),
+			).toBe(ExternalRefundOutcome.AlreadyRecorded);
+		});
+	});
+});
+
+describe("a refund notice that arrives while the app's own refund is still in progress", () => {
+	it("is left to the app's refund to record", async () => {
+		await paidOrder(async (p) => {
+			p.payments.failNextRefund = true;
+			await expect(refundSubOrder(p.db, p.payments, p.subOrderId)).rejects.toThrow();
+			expect(await p.status()).toBe(SubOrderStatus.Refunding);
+
+			const notice = { chargeId: `ch_fake_${p.orderId}`, amountRefundedMinorUnits: TOTAL, fullyRefunded: true };
+			expect(await recordExternalRefund(p.db, p.payments, notice)).toBe(ExternalRefundOutcome.AlreadyRecorded);
+
+			await refundSubOrder(p.db, p.payments, p.subOrderId);
+			expect(await p.ledgerTotal()).toBe(0);
+		});
+	});
+});
+
+describe("hourly payout sweep", () => {
+	const DAY = 86_400_000;
+
+	it("pays deliveries whose problem window has ended and leaves the rest", async () => {
+		await paidOrder(async (p) => {
+			await markShipped(p.db, p.scheduler, { sellerUserId: p.sellerUserId, subOrderId: p.subOrderId, trackingNumber: "1Z999" });
+			await recordDelivery(p.db, p.subOrderId, DeliverySource.Carrier);
+
+			await payDueSubOrders(p.db, p.payments, new Date(Date.now() + DAY));
+			expect(await p.status()).toBe(SubOrderStatus.Delivered);
+
+			await payDueSubOrders(p.db, p.payments, new Date(Date.now() + 4 * DAY));
+			expect(await p.status()).toBe(SubOrderStatus.PaidOut);
+			expect(p.payments.transfers.filter((transfer) => transfer.orderId === p.orderId)).toHaveLength(1);
+		});
+	});
+
+	it("retries a payout that failed and skips disputed orders", async () => {
+		await paidOrder(async (p) => {
+			await markShipped(p.db, p.scheduler, { sellerUserId: p.sellerUserId, subOrderId: p.subOrderId, trackingNumber: "1Z999" });
+			await recordDelivery(p.db, p.subOrderId, DeliverySource.Timeout);
+			const later = new Date(Date.now() + 4 * DAY);
+
+			await openDispute(p.db, p.payments, { chargeId: `ch_fake_${p.orderId}`, disputeId: `dp_fake_${p.orderId}`, amountMinorUnits: TOTAL });
+			await payDueSubOrders(p.db, p.payments, later);
+			expect(await p.status()).toBe(SubOrderStatus.Delivered);
+
+			await closeDispute(p.db, p.payments, { disputeId: `dp_fake_${p.orderId}`, won: true, amountMinorUnits: TOTAL });
+			p.payments.failNextTransfer = true;
+			await payDueSubOrders(p.db, p.payments, later);
+			await payDueSubOrders(p.db, p.payments, later);
+			expect(await p.status()).toBe(SubOrderStatus.PaidOut);
 		});
 	});
 });

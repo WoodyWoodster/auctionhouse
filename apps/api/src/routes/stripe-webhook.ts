@@ -3,14 +3,23 @@ import { Hono } from "hono";
 import Stripe from "stripe";
 import { createStripe } from "../stripe/client";
 import { createStripeGateway } from "../stripe/gateway";
+import { closeDispute, openDispute, recordExternalRefund } from "../use-cases/disputes";
 import { abandonCheckout, settleCheckout } from "../use-cases/settle-checkout";
 
 const SIGNATURE_HEADER = "stripe-signature";
+const DISPUTE_WON = "won";
+
+function stripeId(reference: string | { readonly id: string }): string {
+	return typeof reference === "string" ? reference : reference.id;
+}
 
 const HandledEvent = {
 	CheckoutCompleted: "checkout.session.completed",
 	CheckoutAsyncPaymentSucceeded: "checkout.session.async_payment_succeeded",
 	CheckoutExpired: "checkout.session.expired",
+	DisputeCreated: "charge.dispute.created",
+	DisputeClosed: "charge.dispute.closed",
+	ChargeRefunded: "charge.refunded",
 } as const;
 
 export const stripeWebhook = new Hono<{ Bindings: Env }>().post("/", async (c) => {
@@ -46,6 +55,33 @@ export const stripeWebhook = new Hono<{ Bindings: Env }>().post("/", async (c) =
 			if (orderId) {
 				await abandonCheckout(db, c.env.LISTING, orderId);
 			}
+			break;
+		}
+		case HandledEvent.DisputeCreated: {
+			const dispute = event.data.object;
+			await openDispute(db, createStripeGateway(stripe), {
+				chargeId: stripeId(dispute.charge),
+				disputeId: dispute.id,
+				amountMinorUnits: dispute.amount,
+			});
+			break;
+		}
+		case HandledEvent.DisputeClosed: {
+			const dispute = event.data.object;
+			await closeDispute(db, createStripeGateway(stripe), {
+				disputeId: dispute.id,
+				won: dispute.status === DISPUTE_WON,
+				amountMinorUnits: dispute.amount,
+			});
+			break;
+		}
+		case HandledEvent.ChargeRefunded: {
+			const charge = event.data.object;
+			await recordExternalRefund(db, createStripeGateway(stripe), {
+				chargeId: charge.id,
+				amountRefundedMinorUnits: charge.amount_refunded,
+				fullyRefunded: charge.refunded,
+			});
 			break;
 		}
 	}

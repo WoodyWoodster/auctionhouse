@@ -61,5 +61,13 @@ export const LedgerEntryType = {
 	Refund: "refund",
 	TransferReversal: "transfer_reversal",
 	ProcessingFee: "processing_fee",
+	Dispute: "dispute",
 } as const;
 export type LedgerEntryType = (typeof LedgerEntryType)[keyof typeof LedgerEntryType];
+
+export const DisputeStatus = {
+	Open: "open",
+	Won: "won",
+	Lost: "lost",
+} as const;
+export type DisputeStatus = (typeof DisputeStatus)[keyof typeof DisputeStatus];

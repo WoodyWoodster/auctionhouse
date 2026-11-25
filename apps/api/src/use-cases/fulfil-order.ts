@@ -8,7 +8,7 @@ import {
 	type SubOrderContext,
 	transitionSubOrder,
 } from "@auctionhouse/db";
-import { canTransition, DeliverySource, LedgerEntryType, SubOrderStatus } from "@auctionhouse/domain";
+import { canTransition, DeliverySource, DisputeStatus, LedgerEntryType, SubOrderStatus } from "@auctionhouse/domain";
 import { UseCaseError, UseCaseErrorCode } from "./errors";
 import type { PaymentsGateway, PayoutScheduler } from "./ports";
 
@@ -102,8 +102,9 @@ export async function payOutIfDue(
 	payments: PaymentsGateway,
 	subOrderId: string,
 ): Promise<DuePayoutOutcome> {
-	const { subOrder } = await requireSubOrder(db, subOrderId);
-	if (subOrder.status !== SubOrderStatus.Delivered && subOrder.status !== SubOrderStatus.PayingOut) {
+	const { subOrder, order } = await requireSubOrder(db, subOrderId);
+	const payable = subOrder.status === SubOrderStatus.Delivered || subOrder.status === SubOrderStatus.PayingOut;
+	if (!payable || order.disputeStatus === DisputeStatus.Open) {
 		return DuePayoutOutcome.NotDue;
 	}
 	await payOutSubOrder(db, payments, subOrderId);
@@ -157,6 +158,9 @@ export async function payOutSubOrder(db: Database, payments: PaymentsGateway, su
 	if (!resuming && subOrder.status !== SubOrderStatus.Delivered) {
 		throw new UseCaseError(UseCaseErrorCode.SubOrderWrongState);
 	}
+	if (order.disputeStatus === DisputeStatus.Open) {
+		throw new UseCaseError(UseCaseErrorCode.OrderDisputed);
+	}
 	const seller = await findSellerById(db, subOrder.sellerId);
 	if (!seller?.stripeAccountId || !seller.transfersActive) {
 		throw new UseCaseError(UseCaseErrorCode.SellerNotReady);
@@ -209,6 +213,9 @@ export async function payOutSubOrder(db: Database, payments: PaymentsGateway, su
 export async function refundSubOrder(db: Database, payments: PaymentsGateway, subOrderId: string): Promise<void> {
 	const before = await requireSubOrder(db, subOrderId);
 	const chargeId = requireChargeId(before);
+	if (before.order.disputeStatus === DisputeStatus.Open) {
+		throw new UseCaseError(UseCaseErrorCode.OrderDisputed);
+	}
 	if (before.subOrder.status !== SubOrderStatus.Refunding) {
 		if (!canTransition(before.subOrder.status, SubOrderStatus.Refunding)) {
 			throw new UseCaseError(UseCaseErrorCode.SubOrderWrongState);
@@ -223,7 +230,7 @@ export async function refundSubOrder(db: Database, payments: PaymentsGateway, su
 	const gross = subOrder.itemsMinorUnits + subOrder.shippingMinorUnits;
 	const entries: NewLedgerEntry[] = [];
 
-	if (subOrder.stripeTransferId) {
+	if (subOrder.stripeTransferId && !subOrder.payoutReversedAt) {
 		const reversalId = await payments.reverseTransfer({
 			transferId: subOrder.stripeTransferId,
 			amountMinorUnits: subOrder.sellerTransferMinorUnits,

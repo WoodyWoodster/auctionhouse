@@ -1,6 +1,7 @@
 import {
 	Currency,
 	DeliverySource,
+	DisputeStatus,
 	LedgerEntryType,
 	ListingCondition,
 	ListingStatus,
@@ -161,6 +162,8 @@ export const order = pgTable(
 		stripePaymentIntentId: text("stripe_payment_intent_id").unique(),
 		stripeChargeId: text("stripe_charge_id").unique(),
 		paidAt: timestamp("paid_at", { withTimezone: true }),
+		disputeStatus: text("dispute_status").$type<DisputeStatus>(),
+		stripeDisputeId: text("stripe_dispute_id").unique(),
 		shippingName: text("shipping_name"),
 		shippingLine1: text("shipping_line1"),
 		shippingLine2: text("shipping_line2"),
@@ -176,6 +179,10 @@ export const order = pgTable(
 		index("order_tax_exposure_idx").on(table.shippingCountry, table.shippingState, table.paidAt),
 		check("order_status_valid", oneOf("status", OrderStatus)),
 		check("order_currency_valid", oneOf("currency", Currency)),
+		check(
+			"order_dispute_status_valid",
+			sql`${table.disputeStatus} is null or ${oneOf("dispute_status", DisputeStatus)}`,
+		),
 		check("order_total_positive", sql`${table.totalMinorUnits} > 0`),
 	],
 );
@@ -203,6 +210,7 @@ export const subOrder = pgTable(
 		problemReportedAt: timestamp("problem_reported_at", { withTimezone: true }),
 		problemDescription: text("problem_description"),
 		paidOutAt: timestamp("paid_out_at", { withTimezone: true }),
+		payoutReversedAt: timestamp("payout_reversed_at", { withTimezone: true }),
 		createdAt: createdAt(),
 		updatedAt: updatedAt(),
 	},

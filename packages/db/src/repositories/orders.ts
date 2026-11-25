@@ -1,12 +1,14 @@
 import {
 	assertTransition,
 	type Currency,
+	DeliverySource,
+	DisputeStatus,
 	type LedgerEntryType,
 	OrderStatus,
 	type ShippingAddress,
 	SubOrderStatus,
 } from "@auctionhouse/domain";
-import { and, count, desc, eq, gte, inArray, isNotNull, isNull, ne, notInArray, sum } from "drizzle-orm";
+import { and, count, desc, eq, gte, inArray, isNotNull, isNull, lte, ne, notInArray, or, sum } from "drizzle-orm";
 import type { Database } from "../client";
 import { ledgerEntry, order, orderLine, stripeEvent, subOrder, taxThreshold, user } from "../schema";
 
@@ -257,6 +259,7 @@ export type SubOrderChanges = Partial<
 		| "problemReportedAt"
 		| "problemDescription"
 		| "paidOutAt"
+		| "payoutReversedAt"
 		| "stripeTransferId"
 	>
 >;
@@ -362,4 +365,57 @@ export async function listOrdersForBuyer(db: Database, buyerId: string): Promise
 		.from(order)
 		.where(and(eq(order.buyerId, buyerId), ne(order.status, OrderStatus.Cancelled)))
 		.orderBy(desc(order.createdAt));
+}
+
+export async function findOrderByChargeId(db: Database, chargeId: string): Promise<Order | undefined> {
+	const rows = await db.select().from(order).where(eq(order.stripeChargeId, chargeId)).limit(1);
+	return rows[0];
+}
+
+export async function findOrderByDisputeId(db: Database, disputeId: string): Promise<Order | undefined> {
+	const rows = await db.select().from(order).where(eq(order.stripeDisputeId, disputeId)).limit(1);
+	return rows[0];
+}
+
+export async function setOrderDispute(
+	db: Database,
+	orderId: string,
+	dispute: { readonly disputeId: string; readonly status: DisputeStatus },
+): Promise<void> {
+	await db
+		.update(order)
+		.set({ stripeDisputeId: dispute.disputeId, disputeStatus: dispute.status })
+		.where(eq(order.id, orderId));
+}
+
+export async function updateSubOrder(db: Database, subOrderId: string, changes: SubOrderChanges): Promise<void> {
+	await db.update(subOrder).set(changes).where(eq(subOrder.id, subOrderId));
+}
+
+export async function listSubOrdersDueForPayout(db: Database, deliveredBefore: Date): Promise<string[]> {
+	const rows = await db
+		.select({ id: subOrder.id })
+		.from(subOrder)
+		.innerJoin(order, eq(order.id, subOrder.orderId))
+		.where(
+			and(
+				or(isNull(order.disputeStatus), ne(order.disputeStatus, DisputeStatus.Open)),
+				or(
+					eq(subOrder.status, SubOrderStatus.PayingOut),
+					and(
+						eq(subOrder.status, SubOrderStatus.Delivered),
+						or(eq(subOrder.deliverySource, DeliverySource.Buyer), lte(subOrder.deliveredAt, deliveredBefore)),
+					),
+				),
+			),
+		);
+	return rows.map((row) => row.id);
+}
+
+export async function sumLedger(db: Database, orderId: string, type: LedgerEntryType): Promise<number> {
+	const rows = await db
+		.select({ total: sum(ledgerEntry.amountMinorUnits).mapWith(Number) })
+		.from(ledgerEntry)
+		.where(and(eq(ledgerEntry.orderId, orderId), eq(ledgerEntry.type, type)));
+	return rows[0]?.total ?? 0;
 }
