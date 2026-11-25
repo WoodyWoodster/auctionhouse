@@ -10,7 +10,7 @@ import type { ReactNode } from 'react'
 import { NotFoundPage } from '#/components/site/PageMessage'
 import { SiteFooter } from '#/components/site/SiteFooter'
 import { SiteHeader } from '#/components/site/SiteHeader'
-import { getSessionUser } from '#/lib/auth/session.functions'
+import { getShell } from '#/lib/shell.functions'
 import { SITE } from '#/lib/site'
 import appCss from '../styles.css?url'
 
@@ -24,7 +24,7 @@ export const Route = createRootRoute({
     ],
     links: [{ rel: 'stylesheet', href: appCss }],
   }),
-  loader: () => getSessionUser(),
+  loader: () => getShell(),
   staleTime: Number.POSITIVE_INFINITY,
   shellComponent: RootDocument,
   component: RootLayout,
@@ -57,11 +57,11 @@ function RootDocument({ children }: { children: ReactNode }) {
 }
 
 function RootLayout() {
-  const user = Route.useLoaderData()
+  const { user, cart } = Route.useLoaderData()
 
   return (
     <>
-      <SiteHeader user={user} />
+      <SiteHeader user={user} cartItemCount={cart?.itemCount ?? null} />
       <Outlet />
       <SiteFooter />
     </>
