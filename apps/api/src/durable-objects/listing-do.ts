@@ -132,6 +132,19 @@ export class ListingDO extends DurableObject<Env> {
 		return this.readStatus(Date.now());
 	}
 
+	async availableTo(cartId: string): Promise<number> {
+		const { quantity } = this.ctx.storage.sql.exec<QuantityRow>("SELECT quantity FROM stock WHERE id = 1").one();
+		const { held } = this.ctx.storage.sql
+			.exec<HeldRow>(
+				"SELECT COALESCE(SUM(quantity), 0) AS held FROM holds WHERE state = ? AND expires_at > ? AND cart_id != ?",
+				HoldState.Active,
+				Date.now(),
+				cartId,
+			)
+			.one();
+		return quantity - held;
+	}
+
 	override async alarm(): Promise<void> {
 		this.deleteExpiredHolds(Date.now());
 		await this.scheduleNextExpiry();

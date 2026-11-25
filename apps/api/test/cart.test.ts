@@ -85,7 +85,7 @@ describe("universal cart", () => {
 			await addToCart(db, env.CART, buyer, bowl);
 			await addToCart(db, env.CART, buyer, mug);
 
-			const cart = await viewCart(db, env.CART, buyer);
+			const cart = await viewCart(db, env.CART, env.LISTING, buyer);
 			expect(cart.itemCount).toBe(3);
 			expect(cart.groups).toHaveLength(2);
 			const potterGroup = cart.groups.find((group) => group.sellerId === potter.sellerId);
@@ -94,7 +94,7 @@ describe("universal cart", () => {
 			expect(cart.totalMinorUnits).toBe(8600 + 1500 + 12000 + 1000);
 
 			await removeFromCart(env.CART, buyer, bowl);
-			expect((await viewCart(db, env.CART, buyer)).itemCount).toBe(2);
+			expect((await viewCart(db, env.CART, env.LISTING, buyer)).itemCount).toBe(2);
 		});
 	});
 
@@ -163,11 +163,11 @@ describe("universal cart", () => {
 			for (const listingId of [mug, bowl, pedal]) {
 				expect((await findListingById(db, listingId))?.status).toBe(ListingStatus.Sold);
 			}
-			expect((await viewCart(db, env.CART, buyer)).itemCount).toBe(0);
+			expect((await viewCart(db, env.CART, env.LISTING, buyer)).itemCount).toBe(0);
 		});
 	});
 
-	it("reserves nothing if any item in the cart is already being bought", async () => {
+	it("marks an item another buyer is paying for as reserved and checks out the rest", async () => {
 		await withDatabase(env.DB.connectionString, async (db) => {
 			const potter = await newSeller(db, "Kiln and Clay");
 			const luthier = await newSeller(db, "Second Fret");
@@ -180,13 +180,30 @@ describe("universal cart", () => {
 			const buyer = await newUser(db);
 			await addToCart(db, env.CART, buyer, mug);
 			await addToCart(db, env.CART, buyer, pedal);
-			await expect(
-				checkOutCart(db, env.CART, env.LISTING, payments, { buyerId: buyer, ...urls }),
-			).rejects.toThrow("listing_unavailable");
 
-			expect(await stock(mug)).toEqual({ quantity: 1, held: 0, available: 1 });
-			expect(payments.checkouts).toHaveLength(1);
-			expect((await viewCart(db, env.CART, buyer)).itemCount).toBe(2);
+			const cart = await viewCart(db, env.CART, env.LISTING, buyer);
+			const items = cart.groups.flatMap((group) => group.items);
+			expect(items.find((item) => item.listing.id === pedal)).toMatchObject({ reserved: true, purchasable: false });
+			expect(items.find((item) => item.listing.id === mug)).toMatchObject({ reserved: false, purchasable: true });
+			expect(cart.totalMinorUnits).toBe(3800);
+
+			const started = await checkOutCart(db, env.CART, env.LISTING, payments, { buyerId: buyer, ...urls });
+			expect((await findOrderDetails(db, started.orderId))?.order.totalMinorUnits).toBe(3800);
+		});
+	});
+
+	it("does not count the buyer's own unfinished payment as someone else's reservation", async () => {
+		await withDatabase(env.DB.connectionString, async (db) => {
+			const potter = await newSeller(db, "Kiln and Clay");
+			const mug = await newListing(db, potter.sellerId, "Stoneware mug", 3200, 600);
+			const buyer = await newUser(db);
+			const payments = fakePayments();
+			await addToCart(db, env.CART, buyer, mug);
+			await checkOutCart(db, env.CART, env.LISTING, payments, { buyerId: buyer, ...urls });
+
+			const cart = await viewCart(db, env.CART, env.LISTING, buyer);
+			expect(cart.purchasableCount).toBe(1);
+			expect(cart.groups[0]?.items[0]?.reserved).toBe(false);
 		});
 	});
 
@@ -210,7 +227,7 @@ describe("universal cart", () => {
 			payments.pay(rivalSession);
 			await settleCheckout(db, env.LISTING, env.CART, payments, rivalSession);
 
-			const cart = await viewCart(db, env.CART, buyer);
+			const cart = await viewCart(db, env.CART, env.LISTING, buyer);
 			expect(cart.itemCount).toBe(2);
 			expect(cart.purchasableCount).toBe(1);
 			expect(cart.totalMinorUnits).toBe(3800);

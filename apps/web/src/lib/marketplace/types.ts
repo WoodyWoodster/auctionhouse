@@ -36,6 +36,7 @@ export interface ListingPage {
 export interface CartItem {
   listing: ListingSummary
   imageUrl: string | null
+  reserved: boolean
   purchasable: boolean
 }
 

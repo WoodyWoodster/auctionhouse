@@ -142,6 +142,7 @@ function readCartItem(value: unknown): CartItem {
   return {
     listing: readListingSummary(fields(source.listing, 'listing')),
     imageUrl: imageUrl === null ? null : imagePath(imageUrl, 'imageUrl'),
+    reserved: flag(source, 'reserved'),
     purchasable: flag(source, 'purchasable'),
   }
 }

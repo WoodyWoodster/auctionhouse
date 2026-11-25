@@ -14,10 +14,12 @@ import type { PaymentsGateway } from "./ports";
 import { type StartedCheckout, startCheckout } from "./start-checkout";
 
 type Carts = Env["CART"];
+type Listings = Env["LISTING"];
 
 export interface CartItem {
 	readonly listing: Listing;
 	readonly imageStorageKey: string | null;
+	readonly reserved: boolean;
 	readonly purchasable: boolean;
 }
 
@@ -58,9 +60,18 @@ export async function removeFromCart(carts: Carts, userId: string, listingId: st
 	await cartOf(carts, userId).remove([listingId]);
 }
 
-export async function viewCart(db: Database, carts: Carts, userId: string): Promise<CartView> {
+async function reservedByOthers(stock: Listings, listings: readonly Listing[], userId: string): Promise<Set<string>> {
+	const active = listings.filter((listing) => listing.status === ListingStatus.Active);
+	const available = await Promise.all(
+		active.map((listing) => stock.get(stock.idFromName(listing.id)).availableTo(userId)),
+	);
+	return new Set(active.filter((_, index) => (available[index] ?? 0) < 1).map((listing) => listing.id));
+}
+
+export async function viewCart(db: Database, carts: Carts, stock: Listings, userId: string): Promise<CartView> {
 	const listingIds = await cartOf(carts, userId).list();
 	const listings = await findListingsByIds(db, listingIds);
+	const reserved = await reservedByOthers(stock, listings, userId);
 	const sellers = await findSellersByIds(db, [...new Set(listings.map((listing) => listing.sellerId))]);
 	const images = await listListingImages(db, listingIds);
 
@@ -72,7 +83,9 @@ export async function viewCart(db: Database, carts: Carts, userId: string): Prom
 			.map((listing) => ({
 				listing,
 				imageStorageKey: images.find((image) => image.listingId === listing.id)?.storageKey ?? null,
-				purchasable: listing.status === ListingStatus.Active && seller.userId !== userId,
+				reserved: reserved.has(listing.id),
+				purchasable:
+					listing.status === ListingStatus.Active && seller.userId !== userId && !reserved.has(listing.id),
 			}));
 		const purchasable = items.filter((item) => item.purchasable);
 		groups.push({
@@ -103,7 +116,7 @@ export async function checkOutCart(
 		readonly cancelUrl: (orderId: string) => string;
 	},
 ): Promise<StartedCheckout> {
-	const view = await viewCart(db, carts, input.buyerId);
+	const view = await viewCart(db, carts, listings, input.buyerId);
 	const listingIds = view.groups.flatMap((group) =>
 		group.items.filter((item) => item.purchasable).map((item) => item.listing.id),
 	);

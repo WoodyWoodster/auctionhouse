@@ -23,7 +23,14 @@ export const CART_CURRENCY = Currency.USD
 
 export const UNAVAILABLE_LABEL = {
   sold: 'Sold',
+  reserved: 'Another buyer is paying for this',
   other: 'No longer available',
+} as const
+
+const UNAVAILABLE_NOTE = {
+  reserved:
+    'Not included in your total. It comes back if they do not finish paying.',
+  other: 'Not included in your total.',
 } as const
 
 const ADD_MESSAGES: ApiMessages = {
@@ -44,7 +51,8 @@ const REMOVE_FALLBACK =
 const CART_CHECKOUT_MESSAGES: ApiMessages = {
   [API_ERROR.cartEmpty]:
     'Nothing in your cart can be bought right now, so payment was not started.',
-  [API_ERROR.listingUnavailable]: `Payment was not started and you have not been charged. At least one item is being bought by someone else right now, or has just sold. Your cart below is up to date: remove anything marked as unavailable, or try again in about ${HOLD_MINUTES} minutes.`,
+  [API_ERROR.listingUnavailable]:
+    'Another buyer just started paying for an item in your cart, so payment was not started. It is marked below, and you can pay for the rest now.',
   [API_ERROR.ownListing]:
     'One of these items is your own listing, so you cannot buy it. Remove it, then try again.',
   [API_ERROR.checkoutInProgress]:
@@ -89,9 +97,16 @@ export function unavailableLabel(item: CartItem): string | null {
   if (item.purchasable) {
     return null
   }
+  if (item.reserved) {
+    return UNAVAILABLE_LABEL.reserved
+  }
   return item.listing.status === ListingStatus.Sold
     ? UNAVAILABLE_LABEL.sold
     : UNAVAILABLE_LABEL.other
+}
+
+export function unavailableNote(item: CartItem): string {
+  return item.reserved ? UNAVAILABLE_NOTE.reserved : UNAVAILABLE_NOTE.other
 }
 
 export function cartListingIds(cart: Cart): string[] {

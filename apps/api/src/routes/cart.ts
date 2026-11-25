@@ -17,7 +17,7 @@ function orderUrl(baseUrl: string, orderId: string): string {
 }
 
 async function cartResponse(c: { var: AppEnv["Variables"]; env: Env }) {
-	const view = await viewCart(c.var.db, c.env.CART, c.var.user.id);
+	const view = await viewCart(c.var.db, c.env.CART, c.env.LISTING, c.var.user.id);
 	return {
 		...view,
 		groups: view.groups.map((group) => ({

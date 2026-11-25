@@ -9,6 +9,7 @@ import {
   describeRemoveFromCartFailure,
   removeFromCart,
   unavailableLabel,
+  unavailableNote,
 } from '#/lib/marketplace/cart'
 import type { CartItem } from '#/lib/marketplace/types'
 import { useApiAction } from '#/lib/marketplace/use-api-action'
@@ -83,7 +84,7 @@ export function CartItemRow({
           </p>
           {unavailable === null ? null : (
             <p className="text-sm text-muted-foreground">
-              Not included in your total.
+              {unavailableNote(item)}
             </p>
           )}
           <Button
