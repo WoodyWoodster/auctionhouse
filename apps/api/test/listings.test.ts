@@ -1,0 +1,136 @@
+import { attachStripeAccount, setTransfersActive, withDatabase } from "@auctionhouse/db";
+import { ListingCondition, ListingStatus, TraderStatus } from "@auctionhouse/domain";
+import { env } from "cloudflare:test";
+import { describe, expect, it } from "vitest";
+import { anonymous, signUp, type TestClient } from "./helpers";
+
+const mug = {
+	title: "Hand-thrown stoneware mug",
+	description: "Speckled glaze, holds 350 ml.",
+	condition: ListingCondition.New,
+	priceMinorUnits: 3200,
+	shippingMinorUnits: 600,
+	quantity: 1,
+};
+
+interface SellerBody {
+	seller: { id: string; transfersActive: boolean; stripeAccountId: string | null };
+}
+interface ListingBody {
+	listing: { id: string; status: ListingStatus; sellerId: string; currency: string };
+}
+
+async function becomeSeller(client: TestClient): Promise<SellerBody["seller"]> {
+	const response = await client.request("/api/sellers", {
+		method: "POST",
+		body: { displayName: "Kiln and Clay", traderStatus: TraderStatus.Private },
+	});
+	expect(response.status).toBe(201);
+	return (await response.json<SellerBody>()).seller;
+}
+
+async function createDraft(client: TestClient): Promise<ListingBody["listing"]> {
+	const response = await client.request("/api/listings", { method: "POST", body: mug });
+	expect(response.status).toBe(201);
+	return (await response.json<ListingBody>()).listing;
+}
+
+describe("sellers", () => {
+	it("requires sign-in", async () => {
+		expect((await anonymous("/api/sellers/me")).status).toBe(401);
+	});
+
+	it("registers a signed-in user as a seller exactly once", async () => {
+		const client = await signUp("Ada");
+		const seller = await becomeSeller(client);
+		expect(seller.transfersActive).toBe(false);
+
+		const again = await client.request("/api/sellers", {
+			method: "POST",
+			body: { displayName: "Second Shop", traderStatus: TraderStatus.Trader },
+		});
+		expect(again.status).toBe(409);
+
+		const me = await client.request("/api/sellers/me");
+		expect((await me.json<SellerBody>()).seller.id).toBe(seller.id);
+	});
+
+	it("rejects an invalid seller profile", async () => {
+		const client = await signUp("Bea");
+		const response = await client.request("/api/sellers", {
+			method: "POST",
+			body: { displayName: "x", traderStatus: "company" },
+		});
+		expect(response.status).toBe(400);
+	});
+});
+
+describe("listings", () => {
+	it("only lets sellers create listings", async () => {
+		const client = await signUp("Cy");
+		const response = await client.request("/api/listings", { method: "POST", body: mug });
+		expect(response.status).toBe(403);
+	});
+
+	it("rejects fractional or negative prices", async () => {
+		const client = await signUp("Dee");
+		await becomeSeller(client);
+		for (const priceMinorUnits of [0, -5, 19.99]) {
+			const response = await client.request("/api/listings", { method: "POST", body: { ...mug, priceMinorUnits } });
+			expect(response.status).toBe(400);
+		}
+	});
+
+	it("keeps a draft private and refuses to publish before the seller can be paid", async () => {
+		const client = await signUp("Eli");
+		await becomeSeller(client);
+		const draft = await createDraft(client);
+		expect(draft.status).toBe(ListingStatus.Draft);
+
+		expect((await anonymous(`/api/listings/${draft.id}`)).status).toBe(404);
+		const publish = await client.request(`/api/listings/${draft.id}/publish`, { method: "POST" });
+		expect(publish.status).toBe(409);
+		expect(await publish.json()).toEqual({ error: "seller_not_ready" });
+	});
+
+	it("publishes a listing, shows it publicly and stocks it for sale", async () => {
+		const client = await signUp("Fay");
+		const seller = await becomeSeller(client);
+		const stripeAccountId = `acct_test_${crypto.randomUUID()}`;
+		await withDatabase(env.DB.connectionString, async (db) => {
+			await attachStripeAccount(db, seller.id, stripeAccountId);
+			await setTransfersActive(db, stripeAccountId, true);
+		});
+		const draft = await createDraft(client);
+
+		const publish = await client.request(`/api/listings/${draft.id}/publish`, { method: "POST" });
+		expect(publish.status).toBe(200);
+
+		const shown = await anonymous(`/api/listings/${draft.id}`);
+		expect(shown.status).toBe(200);
+		expect((await shown.json<ListingBody>()).listing.status).toBe(ListingStatus.Active);
+
+		const stock = await env.LISTING.get(env.LISTING.idFromName(draft.id)).status();
+		expect(stock).toEqual({ quantity: 1, held: 0, available: 1 });
+
+		const second = await client.request(`/api/listings/${draft.id}/publish`, { method: "POST" });
+		expect(second.status).toBe(409);
+	});
+
+	it("does not let one seller publish another seller's listing", async () => {
+		const owner = await signUp("Gus");
+		await becomeSeller(owner);
+		const draft = await createDraft(owner);
+
+		const other = await signUp("Hal");
+		const otherSeller = await becomeSeller(other);
+		const stripeAccountId = `acct_test_${crypto.randomUUID()}`;
+		await withDatabase(env.DB.connectionString, async (db) => {
+			await attachStripeAccount(db, otherSeller.id, stripeAccountId);
+			await setTransfersActive(db, stripeAccountId, true);
+		});
+
+		const response = await other.request(`/api/listings/${draft.id}/publish`, { method: "POST" });
+		expect(response.status).toBe(404);
+	});
+});

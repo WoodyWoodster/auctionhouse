@@ -1,0 +1,56 @@
+import { createExecutionContext, env, waitOnExecutionContext } from "cloudflare:test";
+import app from "../src/index";
+
+const ORIGIN = "http://localhost:3000";
+const JSON_HEADERS = { "content-type": "application/json", origin: ORIGIN };
+
+let clientCounter = 0;
+
+export interface RequestOptions {
+	readonly method?: string;
+	readonly body?: unknown;
+}
+
+export interface TestClient {
+	readonly email: string;
+	request(path: string, options?: RequestOptions): Promise<Response>;
+}
+
+async function send(path: string, init: RequestInit): Promise<Response> {
+	const ctx = createExecutionContext();
+	const response = await app.request(path, init, env, ctx);
+	await waitOnExecutionContext(ctx);
+	return response;
+}
+
+export function anonymous(path: string): Promise<Response> {
+	return send(path, {});
+}
+
+export async function signUp(name: string): Promise<TestClient> {
+	clientCounter += 1;
+	const address = `198.51.100.${clientCounter}`;
+	const email = `${name.toLowerCase()}-${crypto.randomUUID()}@example.com`;
+	const response = await send("/api/auth/sign-up/email", {
+		method: "POST",
+		headers: { ...JSON_HEADERS, "cf-connecting-ip": address },
+		body: JSON.stringify({ name, email, password: crypto.randomUUID() }),
+	});
+	if (response.status !== 200) {
+		throw new Error(`sign-up failed with ${response.status}: ${await response.text()}`);
+	}
+	const cookie = response.headers
+		.getSetCookie()
+		.map((value) => value.split(";")[0])
+		.join("; ");
+
+	return {
+		email,
+		request: (path, options = {}) =>
+			send(path, {
+				method: options.method ?? "GET",
+				headers: { ...JSON_HEADERS, cookie, "cf-connecting-ip": address },
+				...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
+			}),
+	};
+}

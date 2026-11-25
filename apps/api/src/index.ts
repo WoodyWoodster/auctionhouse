@@ -1,14 +1,25 @@
 import { Hono } from "hono";
+import type { AppEnv } from "./context";
 import { authRoutes } from "./routes/auth";
+import { listingRoutes } from "./routes/listings";
+import { sellerRoutes } from "./routes/sellers";
 import { stripeWebhook } from "./routes/stripe-webhook";
-import { checkDatabase } from "./use-cases/check-database";
+import { UseCaseError } from "./use-cases/errors";
 
 export { ListingDO } from "./durable-objects/listing-do";
 
-const app = new Hono<{ Bindings: Env }>()
+const app = new Hono<AppEnv>()
+	.onError((error, c) => {
+		if (error instanceof UseCaseError) {
+			return c.json({ error: error.code }, error.status);
+		}
+		console.error(JSON.stringify({ message: "unhandled_error", error: String(error), path: c.req.path }));
+		return c.json({ error: "internal_error" }, 500);
+	})
 	.get("/api/health", (c) => c.json({ ok: true }))
-	.get("/api/health/database", async (c) => c.json(await checkDatabase(c.env)))
 	.route("/api/auth", authRoutes)
+	.route("/api/sellers", sellerRoutes)
+	.route("/api/listings", listingRoutes)
 	.route("/api/webhooks/stripe", stripeWebhook);
 
 export type AppType = typeof app;
