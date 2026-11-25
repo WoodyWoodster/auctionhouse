@@ -390,4 +390,22 @@ describe("checkout", () => {
 			expect(m.payments.transfers).toHaveLength(0);
 		});
 	});
+
+	it("does not attach a dispute to an order that settled with a different charge", async () => {
+		await market(async (m) => {
+			const { orderId, sessionId } = await m.checkout(await m.newBuyer());
+			m.payments.pay(sessionId);
+			await settleCheckout(m.db, env.LISTING, env.CART, m.payments, sessionId);
+			m.payments.pay(sessionId, { chargeId: `ch_other_${orderId}` });
+
+			const outcome = await openDispute(m.db, m.payments, {
+				chargeId: `ch_other_${orderId}`,
+				disputeId: `dp_other_${orderId}`,
+				amountMinorUnits: TOTAL,
+				fundsWithdrawn: true,
+			});
+			expect(outcome).toBe(DisputeOutcome.UnknownCharge);
+			expect((await findOrderDetails(m.db, orderId))?.order.disputeStatus).toBeNull();
+		});
+	});
 });

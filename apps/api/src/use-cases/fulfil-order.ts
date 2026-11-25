@@ -378,6 +378,11 @@ export async function refundSubOrder(db: Database, payments: PaymentsGateway, su
 
 	await reversePayout(db, payments, order, subOrder);
 
+	const latest = await requireSubOrder(db, subOrderId);
+	if (latest.order.disputeStatus === DisputeStatus.Lost || latest.subOrder.status !== SubOrderStatus.Refunding) {
+		throw new UseCaseError(UseCaseErrorCode.OrderDisputed);
+	}
+
 	const refundId = await payments.refund({
 		chargeId,
 		amountMinorUnits: gross,

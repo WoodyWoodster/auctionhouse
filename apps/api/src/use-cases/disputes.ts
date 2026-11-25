@@ -66,7 +66,8 @@ async function findOrderForCharge(
 		return settled;
 	}
 	const orderId = await payments.findOrderIdForCharge(chargeId);
-	return orderId ? findOrderById(db, orderId) : undefined;
+	const unsettled = orderId ? await findOrderById(db, orderId) : undefined;
+	return unsettled && unsettled.stripeChargeId === null ? unsettled : undefined;
 }
 
 async function enforceOnEverySubOrder(db: Database, payments: PaymentsGateway, orderId: string): Promise<void> {
