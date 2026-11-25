@@ -6,6 +6,7 @@ import type {
   Currency,
   DeliverySource,
   DriftReason,
+  FunnelStage,
   ListingCondition,
   ListingStatus,
   OrderStatus,
@@ -425,9 +426,21 @@ export interface ReconciliationRun {
   createdAt: string
 }
 
+export interface FunnelStepCount {
+  stage: FunnelStage
+  count: number
+}
+
+export interface Funnel {
+  days: number
+  buyer: FunnelStepCount[]
+  seller: FunnelStepCount[]
+}
+
 export interface AdminConsole {
   reports: ListingReport[]
   heldPayouts: HeldPayout[]
   taxJurisdictions: TaxJurisdiction[]
   reconciliationRuns: ReconciliationRun[]
+  funnel: Funnel
 }

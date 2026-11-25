@@ -20,6 +20,7 @@ import {
 } from "../use-cases/fulfil-order";
 import { createPayoutScheduler } from "../workflows/payout-scheduler";
 import { notifyProblemReported, notifyShipped } from "../use-cases/notifications";
+import { reviewFunnel } from "../use-cases/funnel";
 import { reviewTaxExposure } from "../use-cases/tax-exposure";
 
 const RECONCILIATION_HISTORY = 30;
@@ -83,4 +84,7 @@ export const fulfilmentRoutes = new Hono<AppEnv>()
 	)
 	.get("/admin/reconciliation", primaryDatabase, requireUser, requireAdmin, async (c) =>
 		c.json({ runs: await listReconciliationRuns(c.var.db, RECONCILIATION_HISTORY) }),
+	)
+	.get("/admin/funnel", primaryDatabase, requireUser, requireAdmin, async (c) =>
+		c.json({ funnel: await reviewFunnel(c.var.db, new Date()) }),
 	);

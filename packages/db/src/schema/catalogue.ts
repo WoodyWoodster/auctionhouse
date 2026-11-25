@@ -1,9 +1,10 @@
-import { AttributeType, ListingCondition, Region } from "@auctionhouse/domain";
+import { AttributeType, FunnelEvent, ListingCondition, Region } from "@auctionhouse/domain";
 import { sql } from "drizzle-orm";
 import {
 	type AnyPgColumn,
 	boolean,
 	check,
+	date,
 	index,
 	integer,
 	jsonb,
@@ -125,5 +126,19 @@ export const taxThreshold = pgTable(
 			"tax_threshold_has_a_limit",
 			sql`${table.salesMinorUnits} is not null or ${table.transactionCount} is not null`,
 		),
+	],
+);
+
+export const funnelDaily = pgTable(
+	"funnel_daily",
+	{
+		day: date("day").notNull(),
+		event: text("event").$type<FunnelEvent>().notNull(),
+		verticalId: text("vertical_id").default("").notNull(),
+		count: integer("count").default(0).notNull(),
+	},
+	(table) => [
+		primaryKey({ columns: [table.day, table.event, table.verticalId] }),
+		check("funnel_daily_event_valid", oneOf("event", FunnelEvent)),
 	],
 );

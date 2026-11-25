@@ -230,3 +230,30 @@ describe("reports and takedowns", () => {
 		expect(await (await asAdmin(staff, "/api/me")).json()).toMatchObject({ admin: true });
 	});
 });
+
+describe("funnel report", () => {
+	interface Funnel {
+		funnel: { days: number; buyer: { stage: string; count: number }[]; seller: { stage: string; count: number }[] };
+	}
+	const stage = (report: Funnel, name: string) =>
+		[...report.funnel.buyer, ...report.funnel.seller].find((step) => step.stage === name)?.count ?? 0;
+
+	it("counts listing views and adds to cart, and is for staff only", async () => {
+		const seller = await shop("Ivo");
+		const buyer = await signUp("Jan");
+		const staff = await signUp("Kai");
+		const before = await (await asAdmin(staff, "/api/admin/funnel")).json<Funnel>();
+
+		await anonymous(`/api/listings/${seller.listingId}`);
+		await anonymous(`/api/listings/${seller.listingId}`);
+		await buyer.request("/api/cart/items", { method: "POST", body: { listingId: seller.listingId } });
+
+		const after = await (await asAdmin(staff, "/api/admin/funnel")).json<Funnel>();
+		expect(after.funnel.days).toBe(30);
+		expect(stage(after, "listing_views") - stage(before, "listing_views")).toBeGreaterThanOrEqual(2);
+		expect(stage(after, "adds_to_cart") - stage(before, "adds_to_cart")).toBeGreaterThanOrEqual(1);
+		expect(stage(after, "accounts_created")).toBeGreaterThanOrEqual(3);
+		expect(stage(after, "sellers_with_listing")).toBeGreaterThanOrEqual(1);
+		expect((await buyer.request("/api/admin/funnel")).status).toBe(404);
+	});
+});

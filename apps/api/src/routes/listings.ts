@@ -1,5 +1,5 @@
-import { findListingById, ListingSort } from "@auctionhouse/db";
-import { ListingStatus, MAX_IMAGE_BYTES } from "@auctionhouse/domain";
+import { connectDatabase, findListingById, ListingSort } from "@auctionhouse/db";
+import { FunnelEvent, ListingStatus, MAX_IMAGE_BYTES } from "@auctionhouse/domain";
 import { zValidator } from "@hono/zod-validator";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -11,6 +11,7 @@ import { addListingImage, imagePath, removeListingImage } from "../use-cases/add
 import { browseListings } from "../use-cases/browse-listings";
 import { createListing } from "../use-cases/create-listing";
 import { UseCaseError, UseCaseErrorCode } from "../use-cases/errors";
+import { recordListingEvent } from "../use-cases/funnel";
 import { publishListing } from "../use-cases/publish-listing";
 import { screenListing } from "../use-cases/screen-listing";
 import { imageFileName } from "./images";
@@ -113,6 +114,11 @@ export const listingRoutes = new Hono<AppEnv>()
 			return c.json({ error: "listing_not_found" }, 404);
 		}
 		const [withPhotos] = await withImages(c.var.db, [listing]);
+		c.executionCtx.waitUntil(
+			connectDatabase(c.env.DB.connectionString).then((db) =>
+				recordListingEvent(db, FunnelEvent.ListingView, listing.id, new Date()),
+			),
+		);
 		return c.json({ listing: withPhotos });
 	})
 	.post("/:id/images", primaryDatabase, requireUser, zValidator("param", listingParam), async (c) => {

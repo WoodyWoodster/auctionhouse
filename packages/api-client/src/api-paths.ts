@@ -57,4 +57,5 @@ export const API_PATH = {
   releaseSubOrder: (id: string) => path('admin', 'sub-orders', id, 'release'),
   taxExposure: path('admin', 'tax-exposure'),
   reconciliation: path('admin', 'reconciliation'),
+  funnel: path('admin', 'funnel'),
 } as const

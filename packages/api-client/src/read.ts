@@ -6,6 +6,7 @@ import {
   Currency,
   DeliverySource,
   DriftReason,
+  FunnelStage,
   ListingCondition,
   ListingStatus,
   OrderStatus,
@@ -34,6 +35,8 @@ import type {
   ConversationSummary,
   Facet,
   FacetOption,
+  Funnel,
+  FunnelStepCount,
   HeldPayout,
   LedgerDrift,
   Listing,
@@ -739,4 +742,21 @@ export function readMinPhotos(details: unknown): number | null {
   return typeof minPhotos === 'number' && Number.isSafeInteger(minPhotos)
     ? minPhotos
     : null
+}
+
+function readFunnelStep(value: unknown): FunnelStepCount {
+  const source = fields(value, 'step')
+  return {
+    stage: oneOf(FunnelStage, source, 'stage'),
+    count: integer(source, 'count'),
+  }
+}
+
+export function readFunnelBody(body: unknown): Funnel {
+  const source = fields(fields(body, 'body').funnel, 'funnel')
+  return {
+    days: integer(source, 'days'),
+    buyer: list(source, 'buyer', readFunnelStep),
+    seller: list(source, 'seller', readFunnelStep),
+  }
 }

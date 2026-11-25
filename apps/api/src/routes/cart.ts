@@ -1,4 +1,4 @@
-import { CheckoutReturn } from "@auctionhouse/domain";
+import { CheckoutReturn, FunnelEvent } from "@auctionhouse/domain";
 import { zValidator } from "@hono/zod-validator";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -7,6 +7,7 @@ import { primaryDatabase } from "../middleware/database";
 import { requireUser } from "../middleware/session";
 import { createStripe } from "../stripe/client";
 import { createStripeGateway } from "../stripe/gateway";
+import { recordListingEvent } from "../use-cases/funnel";
 import { orderReturnUrl } from "./checkout";
 import { imagePath } from "../use-cases/add-listing-image";
 import { addToCart, checkOutCart, removeFromCart, viewCart } from "../use-cases/cart";
@@ -36,6 +37,9 @@ export const cartRoutes = new Hono<AppEnv>()
 	)
 	.post("/items", primaryDatabase, requireUser, zValidator("json", itemBody), async (c) => {
 		await addToCart(c.var.db, c.env.CART, c.env.LISTING, c.var.user.id, c.req.valid("json").listingId);
+		c.executionCtx.waitUntil(
+			recordListingEvent(c.var.db, FunnelEvent.AddToCart, c.req.valid("json").listingId, new Date()),
+		);
 		return c.json({ cart: await cartResponse(c) }, 201);
 	})
 	.delete("/items/:listingId", primaryDatabase, requireUser, zValidator("param", itemParam), async (c) => {

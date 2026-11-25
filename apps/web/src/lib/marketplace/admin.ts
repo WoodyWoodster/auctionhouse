@@ -1,4 +1,8 @@
-import { Currency, TAX_EXPOSURE_ALERT_SHARE } from '@auctionhouse/domain'
+import {
+  Currency,
+  FunnelStage,
+  TAX_EXPOSURE_ALERT_SHARE,
+} from '@auctionhouse/domain'
 import { ignoreBody, postApi } from './api-client'
 import {
   API_ERROR,
@@ -7,7 +11,10 @@ import {
   describeApiFailure,
 } from '@auctionhouse/api-client'
 import { API_PATH } from '@auctionhouse/api-client'
-import type { TaxJurisdiction } from '@auctionhouse/api-client'
+import type {
+  FunnelStepCount,
+  TaxJurisdiction,
+} from '@auctionhouse/api-client'
 
 export const LEDGER_CURRENCY = Currency.USD
 
@@ -87,4 +94,27 @@ export function taxStatusLabel(jurisdiction: TaxJurisdiction): string {
   return jurisdiction.nearingThreshold
     ? 'Nearing threshold'
     : 'Below alert level'
+}
+
+export const FUNNEL_STAGE_LABEL: Record<FunnelStage, string> = {
+  [FunnelStage.ListingViews]: 'Listing views',
+  [FunnelStage.AddsToCart]: 'Adds to cart',
+  [FunnelStage.CheckoutsStarted]: 'Checkouts started',
+  [FunnelStage.OrdersPaid]: 'Orders paid',
+  [FunnelStage.AccountsCreated]: 'Accounts created',
+  [FunnelStage.SellersRegistered]: 'Shops opened',
+  [FunnelStage.SellersPayable]: 'Shops ready to be paid',
+  [FunnelStage.SellersWithListing]: 'Shops with a published listing',
+}
+
+export function stepRate(
+  steps: readonly FunnelStepCount[],
+  index: number,
+): string | null {
+  const previous = steps[index - 1]
+  const current = steps[index]
+  if (!previous || !current || previous.count === 0) {
+    return null
+  }
+  return formatShare(current.count / previous.count)
 }

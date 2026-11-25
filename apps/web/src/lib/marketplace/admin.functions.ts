@@ -4,6 +4,7 @@ import { findAccount } from './account.server'
 import { API_PATH } from '@auctionhouse/api-client'
 import { findAuthed } from './api.server'
 import {
+  readFunnelBody,
   readHeldPayoutsBody,
   readListingReportsBody,
   readReconciliationRunsBody,
@@ -30,21 +31,29 @@ export const getAdminConsole = createServerFn({ method: 'GET' }).handler(
     const openReports = new URLSearchParams({
       [REPORT_STATUS_PARAM]: ReportStatus.Open,
     })
-    const [reports, heldPayouts, taxJurisdictions, reconciliationRuns] =
+    const [reports, heldPayouts, taxJurisdictions, reconciliationRuns, funnel] =
       await Promise.all([
         loadSection(API_PATH.adminReports(openReports), readListingReportsBody),
         loadSection(API_PATH.heldSubOrders, readHeldPayoutsBody),
         loadSection(API_PATH.taxExposure, readTaxJurisdictionsBody),
         loadSection(API_PATH.reconciliation, readReconciliationRunsBody),
+        loadSection(API_PATH.funnel, readFunnelBody),
       ])
     if (
       reports === null ||
       heldPayouts === null ||
       taxJurisdictions === null ||
-      reconciliationRuns === null
+      reconciliationRuns === null ||
+      funnel === null
     ) {
       return null
     }
-    return { reports, heldPayouts, taxJurisdictions, reconciliationRuns }
+    return {
+      reports,
+      heldPayouts,
+      taxJurisdictions,
+      reconciliationRuns,
+      funnel,
+    }
   },
 )
