@@ -1,4 +1,4 @@
-import type { Currency, DeliverySource, ShippingAddress } from "@auctionhouse/domain";
+import type { Currency, DeliverySource, ProviderTransaction, ShippingAddress } from "@auctionhouse/domain";
 
 export interface SellerAccountRequest {
 	readonly sellerId: string;
@@ -75,6 +75,7 @@ export interface PaymentsGateway {
 	findTransfer(request: { readonly orderId: string; readonly stripeAccountId: string }): Promise<string | null>;
 	transfer(request: TransferRequest): Promise<string>;
 	reverseTransfer(request: TransferReversalRequest): Promise<string>;
+	listBalanceTransactions(window: { readonly from: Date; readonly to: Date }): Promise<ProviderTransaction[]>;
 }
 
 export interface PayoutScheduler {
@@ -84,4 +85,10 @@ export interface PayoutScheduler {
 
 export interface CarrierTracking {
 	track(trackingNumber: string): Promise<string | null>;
+}
+
+export interface CarrierDelivery {
+	readonly trackerId: string;
+	readonly deliveredAt: Date | null;
+	readonly postalCode: string | null;
 }

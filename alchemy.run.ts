@@ -12,6 +12,7 @@ const LOCAL_WEB_PORT = 3000;
 const LOCAL_URL = `http://localhost:${LOCAL_WEB_PORT}`;
 const DATABASE_REGION = "aws:us-west-2";
 const PAYOUT_SWEEP_CRON = "17 * * * *";
+const RECONCILIATION_CRON = "41 9 * * *";
 const NOT_CONFIGURED = Redacted.make("");
 const POSTGRES_DEFAULT_PORT = 5432;
 const DEVELOPMENT_STAGE = "dev";
@@ -70,7 +71,7 @@ export default Alchemy.Stack(
 			compatibility: COMPATIBILITY,
 			placement: { region: DATABASE_REGION },
 			workersDev: false,
-			crons: [PAYOUT_SWEEP_CRON],
+			crons: [PAYOUT_SWEEP_CRON, RECONCILIATION_CRON],
 			dev: { port: LOCAL_API_PORT, strictPort: true },
 			env: {
 				LISTING: Cloudflare.DurableObject("ListingDO"),

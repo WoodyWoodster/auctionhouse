@@ -10,6 +10,7 @@ import {
 import {
 	Currency,
 	DeliverySource,
+	DriftReason,
 	LedgerEntryType,
 	ListingCondition,
 	ListingStatus,
@@ -32,6 +33,7 @@ import {
 } from "../src/use-cases/fulfil-order";
 import { closeDispute, DisputeOutcome, ExternalRefundOutcome, openDispute, recordExternalRefund } from "../src/use-cases/disputes";
 import { payDueSubOrders } from "../src/use-cases/pay-due-sub-orders";
+import { reconcileLedger } from "../src/use-cases/reconcile-ledger";
 import { settleCheckout } from "../src/use-cases/settle-checkout";
 import { startCheckout } from "../src/use-cases/start-checkout";
 import { type FakePayments, fakePayments } from "./fake-payments";
@@ -612,6 +614,42 @@ describe("hourly payout sweep", () => {
 			await payDueSubOrders(p.db, p.payments, later);
 			await payDueSubOrders(p.db, p.payments, later);
 			expect(await p.status()).toBe(SubOrderStatus.PaidOut);
+		});
+	});
+});
+
+describe("daily reconciliation", () => {
+	it("finds no drift when the payment provider's movements match the ledger, and records its fees", async () => {
+		await paidOrder(async (p) => {
+			await markShipped(p.db, p.scheduler, null, { sellerUserId: p.sellerUserId, subOrderId: p.subOrderId, trackingNumber: "1Z999" });
+			await confirmDelivery(p.db, p.payments, p.scheduler, { buyerId: p.buyerId, subOrderId: p.subOrderId });
+			const transferId = p.payments.transfers[0] ? `tr_fake_${p.payments.transfers[0].idempotencyKey}` : "";
+			p.payments.balanceTransactions = [
+				{ id: `txn_charge_${p.orderId}`, sourceId: `ch_fake_${p.orderId}`, amountMinorUnits: TOTAL, feeMinorUnits: 140 },
+				{ id: `txn_transfer_${p.orderId}`, sourceId: transferId, amountMinorUnits: -SELLER_SHARE, feeMinorUnits: 0 },
+				{ id: `txn_fee_${p.orderId}`, sourceId: null, amountMinorUnits: -200, feeMinorUnits: 0 },
+			];
+			const window = { from: new Date(Date.now() - 86_400_000), to: new Date() };
+
+			const result = await reconcileLedger(p.db, p.payments, window);
+			expect(result).toEqual({ drift: [], unattributedFeesMinorUnits: 200 });
+			expect(await p.ledgerTotal()).toBe(TOTAL + COMMISSION - SELLER_SHARE - 140);
+
+			await reconcileLedger(p.db, p.payments, window);
+			expect(await p.ledgerTotal()).toBe(TOTAL + COMMISSION - SELLER_SHARE - 140);
+		});
+	});
+
+	it("reports a provider movement the ledger does not have", async () => {
+		await paidOrder(async (p) => {
+			p.payments.balanceTransactions = [
+				{ id: `txn_charge_${p.orderId}`, sourceId: `ch_fake_${p.orderId}`, amountMinorUnits: TOTAL, feeMinorUnits: 0 },
+				{ id: `txn_refund_${p.orderId}`, sourceId: `re_stray_${p.orderId}`, amountMinorUnits: -500, feeMinorUnits: 0 },
+			];
+			const result = await reconcileLedger(p.db, p.payments, { from: new Date(Date.now() - 86_400_000), to: new Date() });
+			expect(result.drift).toEqual([
+				{ sourceId: `re_stray_${p.orderId}`, reason: DriftReason.MissingFromLedger, providerMinorUnits: -500, ledgerMinorUnits: 0 },
+			]);
 		});
 	});
 });

@@ -1,4 +1,4 @@
-import type { ShippingAddress } from "@auctionhouse/domain";
+import type { ProviderTransaction, ShippingAddress } from "@auctionhouse/domain";
 import type {
 	CheckoutRequest,
 	CheckoutResult,
@@ -30,6 +30,7 @@ export interface FakePayments extends PaymentsGateway {
 	failNextRefund: boolean;
 	failNextTransfer: boolean;
 	loseNextTransferResponse: boolean;
+	balanceTransactions: ProviderTransaction[];
 	pay(sessionId: string, override?: Partial<CheckoutResult>): void;
 }
 
@@ -54,6 +55,7 @@ export function fakePayments(): FakePayments {
 		failNextRefund: false,
 		failNextTransfer: false,
 		loseNextTransferResponse: false,
+		balanceTransactions: [],
 
 		async createSellerAccount({ sellerId }) {
 			const id = `acct_fake_${sellerId}`;
@@ -132,6 +134,9 @@ export function fakePayments(): FakePayments {
 				reversals.push(request);
 			}
 			return `trr_fake_${request.idempotencyKey}`;
+		},
+		async listBalanceTransactions() {
+			return this.balanceTransactions;
 		},
 		pay(sessionId, override = {}) {
 			const result = results.get(sessionId);

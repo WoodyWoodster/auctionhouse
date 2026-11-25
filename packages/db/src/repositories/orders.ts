@@ -8,9 +8,18 @@ import {
 	type ShippingAddress,
 	SubOrderStatus,
 } from "@auctionhouse/domain";
-import { and, count, desc, eq, gte, inArray, isNotNull, isNull, lte, ne, notInArray, or, sum } from "drizzle-orm";
+import { and, count, desc, like, eq, gte, inArray, isNotNull, isNull, lte, ne, notInArray, or, sum } from "drizzle-orm";
 import type { Database } from "../client";
-import { ledgerEntry, order, orderLine, stripeEvent, subOrder, taxThreshold, user } from "../schema";
+import {
+	ledgerEntry,
+	order,
+	orderLine,
+	reconciliationRun,
+	stripeEvent,
+	subOrder,
+	taxThreshold,
+	user,
+} from "../schema";
 
 export type Order = typeof order.$inferSelect;
 export type SubOrder = typeof subOrder.$inferSelect;
@@ -434,4 +443,29 @@ export async function findSubOrderIdByTracker(db: Database, carrierTrackerId: st
 		.where(eq(subOrder.carrierTrackerId, carrierTrackerId))
 		.limit(1);
 	return rows[0]?.id;
+}
+
+export type LedgerEntry = typeof ledgerEntry.$inferSelect;
+
+export async function listLedgerEntriesForSources(db: Database, sourceIds: readonly string[]): Promise<LedgerEntry[]> {
+	if (sourceIds.length === 0) {
+		return [];
+	}
+	return db
+		.select()
+		.from(ledgerEntry)
+		.where(or(...sourceIds.flatMap((id) => [eq(ledgerEntry.stripeObjectId, id), like(ledgerEntry.stripeObjectId, `${id}:%`)])));
+}
+
+export type ReconciliationRun = typeof reconciliationRun.$inferSelect;
+
+export async function insertReconciliationRun(
+	db: Database,
+	run: Omit<ReconciliationRun, "id" | "createdAt">,
+): Promise<void> {
+	await db.insert(reconciliationRun).values(run);
+}
+
+export async function listReconciliationRuns(db: Database, limit: number): Promise<ReconciliationRun[]> {
+	return db.select().from(reconciliationRun).orderBy(desc(reconciliationRun.windowEnd)).limit(limit);
 }

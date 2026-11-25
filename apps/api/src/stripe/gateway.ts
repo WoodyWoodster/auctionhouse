@@ -1,4 +1,4 @@
-import type { ShippingAddress } from "@auctionhouse/domain";
+import type { ProviderTransaction, ShippingAddress } from "@auctionhouse/domain";
 import type Stripe from "stripe";
 import type { PaymentsGateway } from "../use-cases/ports";
 
@@ -10,6 +10,7 @@ const CHECKOUT_INTEGRATION_IDENTIFIER = "auctionhouse_checkout_qzkvhwtp";
 const PAYMENT_STATUS_PAID = "paid";
 const LATEST_CHARGE = "payment_intent.latest_charge";
 const MILLISECONDS_PER_SECOND = 1000;
+const BALANCE_PAGE_SIZE = 100;
 
 type ShipToCountry = Stripe.Checkout.SessionCreateParams.ShippingAddressCollection.AllowedCountry;
 type CollectedShipping = Stripe.Checkout.Session.CollectedInformation.ShippingDetails;
@@ -154,6 +155,24 @@ export function createStripeGateway(stripe: Stripe): PaymentsGateway {
 				{ idempotencyKey },
 			);
 			return reversal.id;
+		},
+
+		async listBalanceTransactions({ from, to }) {
+			const transactions: ProviderTransaction[] = [];
+			const created = {
+				gte: Math.floor(from.getTime() / MILLISECONDS_PER_SECOND),
+				lt: Math.floor(to.getTime() / MILLISECONDS_PER_SECOND),
+			};
+			for await (const transaction of stripe.balanceTransactions.list({ created, limit: BALANCE_PAGE_SIZE })) {
+				const { source } = transaction;
+				transactions.push({
+					id: transaction.id,
+					sourceId: typeof source === "string" ? source : (source?.id ?? null),
+					amountMinorUnits: transaction.amount,
+					feeMinorUnits: transaction.fee,
+				});
+			}
+			return transactions;
 		},
 	};
 }

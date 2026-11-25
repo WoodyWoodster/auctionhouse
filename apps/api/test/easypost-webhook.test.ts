@@ -35,7 +35,13 @@ async function shippedSubOrder(carrierTrackerId: string): Promise<string> {
 			.returning({ id: schema.seller.id });
 		const [order] = await db
 			.insert(schema.order)
-			.values({ buyerId, status: OrderStatus.Paid, currency: Currency.USD, totalMinorUnits: 3800 })
+			.values({
+				buyerId,
+				status: OrderStatus.Paid,
+				currency: Currency.USD,
+				totalMinorUnits: 3800,
+				shippingPostalCode: BUYER_POSTAL_CODE,
+			})
 			.returning({ id: schema.order.id });
 		if (!seller || !order) throw new Error("fixture was not created");
 		const [subOrder] = await db
@@ -58,8 +64,24 @@ async function shippedSubOrder(carrierTrackerId: string): Promise<string> {
 	});
 }
 
-function event(trackerId: string, status: string): string {
-	return JSON.stringify({ description: "tracker.updated", result: { id: trackerId, status } });
+const BUYER_POSTAL_CODE = "98501";
+
+function event(trackerId: string, status: string, delivery: { zip?: string; at?: Date } = {}): string {
+	return JSON.stringify({
+		description: "tracker.updated",
+		result: {
+			id: trackerId,
+			status,
+			tracking_details: [
+				{ status: "in_transit", datetime: new Date().toISOString(), tracking_location: { zip: "97201" } },
+				{
+					status,
+					datetime: (delivery.at ?? new Date(Date.now() + 86_400_000)).toISOString(),
+					tracking_location: delivery.zip === undefined ? {} : { zip: delivery.zip },
+				},
+			],
+		},
+	});
 }
 
 function subOrderOf(subOrderId: string) {
@@ -75,7 +97,7 @@ describe("carrier delivery webhook", () => {
 		expect((await deliver(inTransit, await sign(inTransit, env.EASYPOST_WEBHOOK_SECRET))).status).toBe(200);
 		expect((await subOrderOf(subOrderId))?.status).toBe(SubOrderStatus.Shipped);
 
-		const delivered = event(trackerId, "delivered");
+		const delivered = event(trackerId, "delivered", { zip: "98501-1234" });
 		expect((await deliver(delivered, await sign(delivered, env.EASYPOST_WEBHOOK_SECRET))).status).toBe(200);
 		expect(await subOrderOf(subOrderId)).toMatchObject({
 			status: SubOrderStatus.Delivered,
@@ -83,10 +105,24 @@ describe("carrier delivery webhook", () => {
 		});
 	});
 
+	it("does not accept a delivery to another postcode, with no postcode, or dated before shipping as proof", async () => {
+		const trackerId = `trk_${crypto.randomUUID()}`;
+		const subOrderId = await shippedSubOrder(trackerId);
+		const notProof = [
+			event(trackerId, "delivered", { zip: "10001" }),
+			event(trackerId, "delivered"),
+			event(trackerId, "delivered", { zip: BUYER_POSTAL_CODE, at: new Date(Date.now() - 30 * 86_400_000) }),
+		];
+		for (const payload of notProof) {
+			expect((await deliver(payload, await sign(payload, env.EASYPOST_WEBHOOK_SECRET))).status).toBe(200);
+			expect((await subOrderOf(subOrderId))?.status).toBe(SubOrderStatus.Shipped);
+		}
+	});
+
 	it("rejects a notice that is unsigned or signed with the wrong secret", async () => {
 		const trackerId = `trk_${crypto.randomUUID()}`;
 		const subOrderId = await shippedSubOrder(trackerId);
-		const delivered = event(trackerId, "delivered");
+		const delivered = event(trackerId, "delivered", { zip: BUYER_POSTAL_CODE });
 
 		expect((await deliver(delivered)).status).toBe(400);
 		expect((await deliver(delivered, await sign(delivered, "another-secret"))).status).toBe(400);

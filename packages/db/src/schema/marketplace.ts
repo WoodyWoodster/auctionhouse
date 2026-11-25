@@ -10,7 +10,7 @@ import {
 	SubOrderStatus,
 	TraderStatus,
 } from "@auctionhouse/domain";
-import type { AttributeValues } from "@auctionhouse/domain";
+import type { AttributeValues, Drift } from "@auctionhouse/domain";
 import { sql } from "drizzle-orm";
 import {
 	boolean,
@@ -280,4 +280,16 @@ export const stripeEvent = pgTable("stripe_event", {
 	type: text("type").notNull(),
 	receivedAt: timestamp("received_at", { withTimezone: true }).defaultNow().notNull(),
 	processedAt: timestamp("processed_at", { withTimezone: true }),
+});
+
+export const reconciliationRun = pgTable("reconciliation_run", {
+	id: id(),
+	windowStart: timestamp("window_start", { withTimezone: true }).notNull(),
+	windowEnd: timestamp("window_end", { withTimezone: true }).notNull(),
+	transactionCount: integer("transaction_count").notNull(),
+	driftCount: integer("drift_count").notNull(),
+	drift: jsonb("drift").$type<readonly Drift[]>().notNull(),
+	feesMinorUnits: integer("fees_minor_units").notNull(),
+	unattributedFeesMinorUnits: integer("unattributed_fees_minor_units").notNull(),
+	createdAt: createdAt(),
 });

@@ -1,3 +1,4 @@
+import { listReconciliationRuns } from "@auctionhouse/db";
 import { zValidator } from "@hono/zod-validator";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -18,6 +19,7 @@ import {
 import { createPayoutScheduler } from "../workflows/payout-scheduler";
 import { reviewTaxExposure } from "../use-cases/tax-exposure";
 
+const RECONCILIATION_HISTORY = 30;
 const subOrderParam = z.object({ id: z.uuid() });
 const problemBody = z.object({ description: z.string().trim().min(10).max(2000) });
 const shipBody = z.object({ trackingNumber: z.string().trim().min(3).max(64) });
@@ -63,4 +65,7 @@ export const fulfilmentRoutes = new Hono<AppEnv>()
 	})
 	.get("/admin/tax-exposure", primaryDatabase, requireUser, requireAdmin, async (c) =>
 		c.json({ jurisdictions: await reviewTaxExposure(c.var.db, new Date()) }),
+	)
+	.get("/admin/reconciliation", primaryDatabase, requireUser, requireAdmin, async (c) =>
+		c.json({ runs: await listReconciliationRuns(c.var.db, RECONCILIATION_HISTORY) }),
 	);

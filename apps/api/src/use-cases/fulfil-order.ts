@@ -12,7 +12,7 @@ import {
 } from "@auctionhouse/db";
 import { canTransition, DeliverySource, DisputeStatus, LedgerEntryType, SubOrderStatus } from "@auctionhouse/domain";
 import { UseCaseError, UseCaseErrorCode } from "./errors";
-import type { CarrierTracking, PaymentsGateway, PayoutScheduler } from "./ports";
+import type { CarrierDelivery, CarrierTracking, PaymentsGateway, PayoutScheduler } from "./ports";
 
 async function requireSubOrder(db: Database, subOrderId: string): Promise<SubOrderContext> {
 	const context = await findSubOrderContext(db, subOrderId);
@@ -67,18 +67,43 @@ export async function markShipped(
 	}
 }
 
+const POSTAL_CODE_PREFIX_LENGTH = 5;
+
+function samePostalArea(a: string, b: string): boolean {
+	const normalise = (code: string) => code.replace(/\s/g, "").toUpperCase().slice(0, POSTAL_CODE_PREFIX_LENGTH);
+	return normalise(a) !== "" && normalise(a) === normalise(b);
+}
+
+export const CarrierDeliveryOutcome = {
+	Recorded: "recorded",
+	UnknownTracker: "unknown_tracker",
+	NotProof: "not_proof",
+} as const;
+export type CarrierDeliveryOutcome = (typeof CarrierDeliveryOutcome)[keyof typeof CarrierDeliveryOutcome];
+
 export async function recordCarrierDelivery(
 	db: Database,
 	scheduler: PayoutScheduler,
-	carrierTrackerId: string,
-): Promise<boolean> {
-	const subOrderId = await findSubOrderIdByTracker(db, carrierTrackerId);
+	delivery: CarrierDelivery,
+): Promise<CarrierDeliveryOutcome> {
+	const subOrderId = await findSubOrderIdByTracker(db, delivery.trackerId);
 	if (!subOrderId) {
-		return false;
+		return CarrierDeliveryOutcome.UnknownTracker;
+	}
+	const { subOrder, order } = await requireSubOrder(db, subOrderId);
+	const afterShipping =
+		delivery.deliveredAt !== null && subOrder.shippedAt !== null && delivery.deliveredAt > subOrder.shippedAt;
+	const toBuyer =
+		delivery.postalCode !== null &&
+		order.shippingPostalCode !== null &&
+		samePostalArea(delivery.postalCode, order.shippingPostalCode);
+	if (!afterShipping || !toBuyer) {
+		console.error(JSON.stringify({ message: "carrier_delivery_not_proof", subOrderId, afterShipping, toBuyer }));
+		return CarrierDeliveryOutcome.NotProof;
 	}
 	await recordDelivery(db, subOrderId, DeliverySource.Carrier);
 	await scheduler.notifyDelivered(subOrderId, DeliverySource.Carrier);
-	return true;
+	return CarrierDeliveryOutcome.Recorded;
 }
 
 export async function confirmDelivery(

@@ -26,7 +26,7 @@ export const easyPostWebhook = new Hono<{ Bindings: Env }>().post("/", async (c)
 		await recordCarrierDelivery(
 			await connectDatabase(c.env.DB.connectionString),
 			createPayoutScheduler(c.env.PAYOUT_WORKFLOW),
-			event.trackerId,
+			{ trackerId: event.trackerId, deliveredAt: event.deliveredAt, postalCode: event.deliveryPostalCode },
 		);
 	}
 	return c.json({ received: true });

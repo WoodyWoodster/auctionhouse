@@ -13,7 +13,11 @@ export interface EasyPostTrackerEvent {
 	readonly description: string;
 	readonly trackerId: string | null;
 	readonly status: string | null;
+	readonly deliveredAt: Date | null;
+	readonly deliveryPostalCode: string | null;
 }
+
+const IN_PROGRESS_STATUSES: readonly string[] = ["unknown", "pre_transit", "in_transit", "out_for_delivery"];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null;
@@ -38,7 +42,10 @@ export function createEasyPostTracking(apiKey: string): CarrierTracking | null {
 				return null;
 			}
 			const body: unknown = await response.json();
-			return isRecord(body) ? text(body.id) : null;
+			if (!isRecord(body) || !IN_PROGRESS_STATUSES.includes(text(body.status) ?? "")) {
+				return null;
+			}
+			return text(body.id);
 		},
 	};
 }
@@ -79,5 +86,15 @@ export async function readEasyPostEvent(
 		return null;
 	}
 	const result = isRecord(body.result) ? body.result : {};
-	return { description: text(body.description) ?? "", trackerId: text(result.id), status: text(result.status) };
+	const details = Array.isArray(result.tracking_details) ? result.tracking_details.filter(isRecord) : [];
+	const delivery = details.findLast((detail) => detail.status === EasyPostTrackerStatus.Delivered);
+	const location = isRecord(delivery?.tracking_location) ? delivery.tracking_location : {};
+	const deliveredAt = new Date(text(delivery?.datetime) ?? "");
+	return {
+		description: text(body.description) ?? "",
+		trackerId: text(result.id),
+		status: text(result.status),
+		deliveredAt: Number.isNaN(deliveredAt.getTime()) ? null : deliveredAt,
+		deliveryPostalCode: text(location.zip),
+	};
 }
