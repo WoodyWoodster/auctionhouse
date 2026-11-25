@@ -2,7 +2,7 @@
 	"name": "@auctionhouse/domain",
 	"private": true,
 	"type": "module",
-	"exports": { ".": "./src/index.ts" },
+	"exports": { ".": "./src/index.ts", "./marketplace": "./src/marketplace.ts" },
 	"scripts": {
 		"typecheck": "tsc --noEmit",
 		"test": "vitest run"
