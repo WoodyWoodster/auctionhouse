@@ -4,7 +4,7 @@ import app from "../src/index";
 import { createStripe } from "../src/stripe/client";
 
 const WEBHOOK_PATH = "/api/webhooks/stripe";
-const payload = JSON.stringify({ id: "evt_test_1", object: "event", type: "checkout.session.completed" });
+const payload = JSON.stringify({ id: "evt_test_1", object: "event", type: "customer.created" });
 
 function post(body: string, signature?: string) {
 	return app.request(
@@ -24,7 +24,7 @@ describe("Stripe webhook", () => {
 		const response = await post(payload, signature);
 
 		expect(response.status).toBe(200);
-		expect(await response.json()).toEqual({ received: true, id: "evt_test_1" });
+		expect(await response.json()).toMatchObject({ received: true, id: "evt_test_1" });
 	});
 
 	it("rejects an event signed with another secret", async () => {

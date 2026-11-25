@@ -3,31 +3,7 @@ import { Region, TraderStatus } from "@auctionhouse/domain";
 import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { refreshSellerPayoutStatus, startSellerOnboarding } from "../src/use-cases/onboard-seller";
-import type { PaymentsGateway } from "../src/use-cases/ports";
-
-interface FakePayments extends PaymentsGateway {
-	readonly accountsCreated: string[];
-	payable: boolean;
-}
-
-function fakePayments(): FakePayments {
-	const accountsCreated: string[] = [];
-	return {
-		accountsCreated,
-		payable: false,
-		async createSellerAccount({ sellerId }) {
-			const id = `acct_fake_${sellerId}`;
-			accountsCreated.push(id);
-			return id;
-		},
-		async createOnboardingLink({ stripeAccountId }) {
-			return `https://connect.example/onboard/${stripeAccountId}`;
-		},
-		async canReceiveTransfers() {
-			return this.payable;
-		},
-	};
-}
+import { fakePayments } from "./fake-payments";
 
 async function newSeller(db: Database): Promise<string> {
 	const userId = crypto.randomUUID();

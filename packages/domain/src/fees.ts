@@ -36,3 +36,5 @@ export function splitSubOrder(amounts: SubOrderAmounts, rule: FeeRule): SubOrder
 		sellerTransferMinorUnits: gross - commissionMinorUnits,
 	};
 }
+
+export const LAUNCH_FEE_RULE: FeeRule = { rateBasisPoints: 700, minimumMinorUnits: 50 };

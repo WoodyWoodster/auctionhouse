@@ -1,0 +1,174 @@
+import { type Currency, type LedgerEntryType, OrderStatus, SubOrderStatus } from "@auctionhouse/domain";
+import { and, eq, inArray, isNull } from "drizzle-orm";
+import type { Database } from "../client";
+import { ledgerEntry, order, orderLine, stripeEvent, subOrder } from "../schema";
+
+export type Order = typeof order.$inferSelect;
+export type SubOrder = typeof subOrder.$inferSelect;
+export type OrderLine = typeof orderLine.$inferSelect;
+
+export interface OrderDetails {
+	readonly order: Order;
+	readonly subOrders: readonly SubOrder[];
+	readonly lines: readonly OrderLine[];
+}
+
+export interface NewOrderLine {
+	readonly listingId: string;
+	readonly holdId: string;
+	readonly titleSnapshot: string;
+	readonly quantity: number;
+	readonly unitPriceMinorUnits: number;
+}
+
+export interface NewSubOrder {
+	readonly sellerId: string;
+	readonly itemsMinorUnits: number;
+	readonly shippingMinorUnits: number;
+	readonly commissionMinorUnits: number;
+	readonly sellerTransferMinorUnits: number;
+	readonly lines: readonly NewOrderLine[];
+}
+
+export interface NewOrder {
+	readonly id: string;
+	readonly buyerId: string;
+	readonly currency: Currency;
+	readonly totalMinorUnits: number;
+	readonly subOrders: readonly NewSubOrder[];
+}
+
+export interface NewLedgerEntry {
+	readonly orderId: string;
+	readonly subOrderId?: string;
+	readonly type: LedgerEntryType;
+	readonly currency: Currency;
+	readonly amountMinorUnits: number;
+	readonly stripeObjectId: string;
+}
+
+export async function insertPendingOrder(db: Database, input: NewOrder): Promise<void> {
+	await db.transaction(async (tx) => {
+		await tx.insert(order).values({
+			id: input.id,
+			buyerId: input.buyerId,
+			currency: input.currency,
+			totalMinorUnits: input.totalMinorUnits,
+			status: OrderStatus.Pending,
+		});
+		for (const { lines, ...amounts } of input.subOrders) {
+			const inserted = await tx
+				.insert(subOrder)
+				.values({ ...amounts, orderId: input.id, status: SubOrderStatus.Pending })
+				.returning({ id: subOrder.id });
+			const created = inserted[0];
+			if (!created) {
+				throw new Error("sub-order insert returned no row");
+			}
+			await tx.insert(orderLine).values(lines.map((line) => ({ ...line, subOrderId: created.id })));
+		}
+	});
+}
+
+export async function attachCheckoutSession(db: Database, orderId: string, sessionId: string): Promise<void> {
+	await db.update(order).set({ stripeCheckoutSessionId: sessionId }).where(eq(order.id, orderId));
+}
+
+export async function findOrderDetails(db: Database, orderId: string): Promise<OrderDetails | undefined> {
+	const orders = await db.select().from(order).where(eq(order.id, orderId)).limit(1);
+	const found = orders[0];
+	if (!found) {
+		return undefined;
+	}
+	const subOrders = await db.select().from(subOrder).where(eq(subOrder.orderId, orderId));
+	const lines =
+		subOrders.length === 0
+			? []
+			: await db
+					.select()
+					.from(orderLine)
+					.where(
+						inArray(
+							orderLine.subOrderId,
+							subOrders.map((row) => row.id),
+						),
+					);
+	return { order: found, subOrders, lines };
+}
+
+export async function markOrderPaid(
+	db: Database,
+	orderId: string,
+	payment: { readonly paymentIntentId: string; readonly chargeId: string },
+	cancelledSubOrderIds: readonly string[],
+): Promise<boolean> {
+	return db.transaction(async (tx) => {
+		const updated = await tx
+			.update(order)
+			.set({
+				status: OrderStatus.Paid,
+				stripePaymentIntentId: payment.paymentIntentId,
+				stripeChargeId: payment.chargeId,
+				paidAt: new Date(),
+			})
+			.where(and(eq(order.id, orderId), eq(order.status, OrderStatus.Pending)))
+			.returning({ id: order.id });
+		if (updated.length === 0) {
+			return false;
+		}
+		await tx
+			.update(subOrder)
+			.set({ status: SubOrderStatus.Paid })
+			.where(and(eq(subOrder.orderId, orderId), eq(subOrder.status, SubOrderStatus.Pending)));
+		if (cancelledSubOrderIds.length > 0) {
+			await tx
+				.update(subOrder)
+				.set({ status: SubOrderStatus.Cancelled })
+				.where(inArray(subOrder.id, [...cancelledSubOrderIds]));
+		}
+		return true;
+	});
+}
+
+export async function cancelPendingOrder(db: Database, orderId: string): Promise<boolean> {
+	return db.transaction(async (tx) => {
+		const updated = await tx
+			.update(order)
+			.set({ status: OrderStatus.Cancelled })
+			.where(and(eq(order.id, orderId), eq(order.status, OrderStatus.Pending)))
+			.returning({ id: order.id });
+		if (updated.length === 0) {
+			return false;
+		}
+		await tx.update(subOrder).set({ status: SubOrderStatus.Cancelled }).where(eq(subOrder.orderId, orderId));
+		return true;
+	});
+}
+
+export async function insertLedgerEntries(db: Database, entries: readonly NewLedgerEntry[]): Promise<void> {
+	if (entries.length === 0) {
+		return;
+	}
+	await db
+		.insert(ledgerEntry)
+		.values([...entries])
+		.onConflictDoNothing();
+}
+
+export async function listLedgerEntries(db: Database, orderId: string) {
+	return db.select().from(ledgerEntry).where(eq(ledgerEntry.orderId, orderId));
+}
+
+export async function beginStripeEvent(db: Database, eventId: string, type: string): Promise<boolean> {
+	await db.insert(stripeEvent).values({ id: eventId, type }).onConflictDoNothing();
+	const pending = await db
+		.select({ id: stripeEvent.id })
+		.from(stripeEvent)
+		.where(and(eq(stripeEvent.id, eventId), isNull(stripeEvent.processedAt)))
+		.limit(1);
+	return pending.length === 1;
+}
+
+export async function completeStripeEvent(db: Database, eventId: string): Promise<void> {
+	await db.update(stripeEvent).set({ processedAt: new Date() }).where(eq(stripeEvent.id, eventId));
+}

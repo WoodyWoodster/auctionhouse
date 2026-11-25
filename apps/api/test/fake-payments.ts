@@ -1,0 +1,83 @@
+import type {
+	CheckoutRequest,
+	CheckoutResult,
+	PaymentsGateway,
+	RefundRequest,
+} from "../src/use-cases/ports";
+
+export interface FakePayments extends PaymentsGateway {
+	readonly accountsCreated: string[];
+	readonly checkouts: CheckoutRequest[];
+	readonly refunds: RefundRequest[];
+	payable: boolean;
+	failNextCheckout: boolean;
+	pay(sessionId: string, override?: Partial<CheckoutResult>): void;
+}
+
+export function fakePayments(): FakePayments {
+	const accountsCreated: string[] = [];
+	const checkouts: CheckoutRequest[] = [];
+	const refunds: RefundRequest[] = [];
+	const results = new Map<string, CheckoutResult>();
+
+	return {
+		accountsCreated,
+		checkouts,
+		refunds,
+		payable: false,
+		failNextCheckout: false,
+
+		async createSellerAccount({ sellerId }) {
+			const id = `acct_fake_${sellerId}`;
+			accountsCreated.push(id);
+			return id;
+		},
+		async createOnboardingLink({ stripeAccountId }) {
+			return `https://connect.example/onboard/${stripeAccountId}`;
+		},
+		async canReceiveTransfers() {
+			return this.payable;
+		},
+		async createCheckout(request) {
+			if (this.failNextCheckout) {
+				this.failNextCheckout = false;
+				throw new Error("payment provider unavailable");
+			}
+			checkouts.push(request);
+			const id = `cs_fake_${request.orderId}_${request.attempt}`;
+			const total = request.lines.reduce((sum, line) => sum + line.unitAmountMinorUnits * line.quantity, 0);
+			results.set(id, {
+				orderId: request.orderId,
+				paid: false,
+				amountTotalMinorUnits: total,
+				paymentIntentId: null,
+				chargeId: null,
+			});
+			return { id, url: `https://pay.example/${id}` };
+		},
+		async getCheckout(sessionId) {
+			const result = results.get(sessionId);
+			if (!result) {
+				throw new Error(`unknown checkout ${sessionId}`);
+			}
+			return result;
+		},
+		async refund(request) {
+			refunds.push(request);
+			return `re_fake_${request.idempotencyKey}`;
+		},
+		pay(sessionId, override = {}) {
+			const result = results.get(sessionId);
+			if (!result) {
+				throw new Error(`unknown checkout ${sessionId}`);
+			}
+			results.set(sessionId, {
+				...result,
+				paid: true,
+				paymentIntentId: `pi_fake_${result.orderId}`,
+				chargeId: `ch_fake_${result.orderId}`,
+				...override,
+			});
+		},
+	};
+}

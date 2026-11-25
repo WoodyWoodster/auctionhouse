@@ -5,6 +5,10 @@ const SELLER_COUNTRY = "us";
 const SELLER_CURRENCY = "usd";
 const CAPABILITY_ACTIVE = "active";
 const RECIPIENT_CONFIGURATION = "configuration.recipient";
+const CHECKOUT_INTEGRATION_IDENTIFIER = "auctionhouse_checkout_qzkvhwtp";
+const PAYMENT_STATUS_PAID = "paid";
+const LATEST_CHARGE = "payment_intent.latest_charge";
+const MILLISECONDS_PER_SECOND = 1000;
 
 export function createStripeGateway(stripe: Stripe): PaymentsGateway {
 	return {
@@ -47,6 +51,53 @@ export function createStripeGateway(stripe: Stripe): PaymentsGateway {
 			const account = await stripe.v2.core.accounts.retrieve(stripeAccountId, { include: [RECIPIENT_CONFIGURATION] });
 			const status = account.configuration?.recipient?.capabilities?.stripe_balance?.stripe_transfers?.status;
 			return status === CAPABILITY_ACTIVE;
+		},
+
+		async createCheckout({ orderId, attempt, currency, lines, expiresAt, successUrl, cancelUrl }) {
+			const session = await stripe.checkout.sessions.create(
+				{
+					mode: "payment",
+					client_reference_id: orderId,
+					integration_identifier: CHECKOUT_INTEGRATION_IDENTIFIER,
+					allowed_payment_method_types: ["card"],
+					expires_at: Math.floor(expiresAt.getTime() / MILLISECONDS_PER_SECOND),
+					success_url: successUrl,
+					cancel_url: cancelUrl,
+					line_items: lines.map((line) => ({
+						quantity: line.quantity,
+						price_data: {
+							currency,
+							unit_amount: line.unitAmountMinorUnits,
+							product_data: { name: line.name },
+						},
+					})),
+					payment_intent_data: { transfer_group: orderId },
+					metadata: { order_id: orderId },
+				},
+				{ idempotencyKey: `checkout:${orderId}:${attempt}` },
+			);
+			if (!session.url) {
+				throw new Error("checkout session has no url");
+			}
+			return { id: session.id, url: session.url };
+		},
+
+		async getCheckout(sessionId) {
+			const session = await stripe.checkout.sessions.retrieve(sessionId, { expand: [LATEST_CHARGE] });
+			const intent = typeof session.payment_intent === "object" ? session.payment_intent : null;
+			const charge = intent?.latest_charge ?? null;
+			return {
+				orderId: session.client_reference_id,
+				paid: session.payment_status === PAYMENT_STATUS_PAID,
+				amountTotalMinorUnits: session.amount_total ?? 0,
+				paymentIntentId: intent?.id ?? null,
+				chargeId: typeof charge === "string" ? charge : (charge?.id ?? null),
+			};
+		},
+
+		async refund({ chargeId, amountMinorUnits, idempotencyKey }) {
+			const refund = await stripe.refunds.create({ charge: chargeId, amount: amountMinorUnits }, { idempotencyKey });
+			return refund.id;
 		},
 	};
 }

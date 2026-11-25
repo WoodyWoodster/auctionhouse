@@ -1,3 +1,5 @@
+import type { Currency } from "@auctionhouse/domain";
+
 export interface SellerAccountRequest {
 	readonly sellerId: string;
 	readonly email: string;
@@ -10,8 +12,46 @@ export interface OnboardingLinkRequest {
 	readonly refreshUrl: string;
 }
 
+export interface CheckoutLine {
+	readonly name: string;
+	readonly unitAmountMinorUnits: number;
+	readonly quantity: number;
+}
+
+export interface CheckoutRequest {
+	readonly orderId: string;
+	readonly attempt: number;
+	readonly currency: Currency;
+	readonly lines: readonly CheckoutLine[];
+	readonly expiresAt: Date;
+	readonly successUrl: string;
+	readonly cancelUrl: string;
+}
+
+export interface CheckoutSession {
+	readonly id: string;
+	readonly url: string;
+}
+
+export interface CheckoutResult {
+	readonly orderId: string | null;
+	readonly paid: boolean;
+	readonly amountTotalMinorUnits: number;
+	readonly paymentIntentId: string | null;
+	readonly chargeId: string | null;
+}
+
+export interface RefundRequest {
+	readonly chargeId: string;
+	readonly amountMinorUnits: number;
+	readonly idempotencyKey: string;
+}
+
 export interface PaymentsGateway {
 	createSellerAccount(request: SellerAccountRequest): Promise<string>;
 	createOnboardingLink(request: OnboardingLinkRequest): Promise<string>;
 	canReceiveTransfers(stripeAccountId: string): Promise<boolean>;
+	createCheckout(request: CheckoutRequest): Promise<CheckoutSession>;
+	getCheckout(sessionId: string): Promise<CheckoutResult>;
+	refund(request: RefundRequest): Promise<string>;
 }

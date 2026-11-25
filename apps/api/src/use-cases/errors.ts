@@ -4,6 +4,9 @@ export const UseCaseErrorCode = {
 	SellerNotReady: "seller_not_ready",
 	ListingNotFound: "listing_not_found",
 	ListingNotDraft: "listing_not_draft",
+	ListingUnavailable: "listing_unavailable",
+	OwnListing: "own_listing",
+	OrderNotFound: "order_not_found",
 } as const;
 export type UseCaseErrorCode = (typeof UseCaseErrorCode)[keyof typeof UseCaseErrorCode];
 
@@ -13,6 +16,9 @@ const STATUS_BY_CODE = {
 	[UseCaseErrorCode.SellerNotReady]: 409,
 	[UseCaseErrorCode.ListingNotFound]: 404,
 	[UseCaseErrorCode.ListingNotDraft]: 409,
+	[UseCaseErrorCode.ListingUnavailable]: 409,
+	[UseCaseErrorCode.OwnListing]: 409,
+	[UseCaseErrorCode.OrderNotFound]: 404,
 } as const satisfies Record<UseCaseErrorCode, number>;
 
 export class UseCaseError extends Error {
