@@ -1,4 +1,4 @@
-import { findOrderDetails } from "@auctionhouse/db";
+import { findOrderDetails, listOrdersForBuyer } from "@auctionhouse/db";
 import { zValidator } from "@hono/zod-validator";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -28,6 +28,7 @@ export const checkoutRoutes = new Hono<AppEnv>()
 		});
 		return c.json(started, 201);
 	})
+	.get("/orders", async (c) => c.json({ orders: await listOrdersForBuyer(c.var.db, c.var.user.id) }))
 	.get("/orders/:id", zValidator("param", orderParam), async (c) => {
 		const details = await findOrderDetails(c.var.db, c.req.valid("param").id);
 		if (!details || details.order.buyerId !== c.var.user.id) {

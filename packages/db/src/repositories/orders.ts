@@ -5,7 +5,7 @@ import {
 	OrderStatus,
 	SubOrderStatus,
 } from "@auctionhouse/domain";
-import { and, count, eq, inArray, isNull } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNull, ne } from "drizzle-orm";
 import type { Database } from "../client";
 import { ledgerEntry, order, orderLine, stripeEvent, subOrder, user } from "../schema";
 
@@ -253,4 +253,42 @@ export async function transitionSubOrder(
 		.where(and(eq(subOrder.id, subOrderId), eq(subOrder.status, from)))
 		.returning({ id: subOrder.id });
 	return rows.length === 1;
+}
+
+export interface SubOrderSummary {
+	readonly subOrder: SubOrder;
+	readonly lines: readonly OrderLine[];
+}
+
+async function withLines(db: Database, subOrders: readonly SubOrder[]): Promise<SubOrderSummary[]> {
+	if (subOrders.length === 0) {
+		return [];
+	}
+	const lines = await db
+		.select()
+		.from(orderLine)
+		.where(
+			inArray(
+				orderLine.subOrderId,
+				subOrders.map((row) => row.id),
+			),
+		);
+	return subOrders.map((row) => ({ subOrder: row, lines: lines.filter((line) => line.subOrderId === row.id) }));
+}
+
+export async function listSubOrdersForSeller(db: Database, sellerId: string): Promise<SubOrderSummary[]> {
+	const rows = await db
+		.select()
+		.from(subOrder)
+		.where(and(eq(subOrder.sellerId, sellerId), ne(subOrder.status, SubOrderStatus.Pending)))
+		.orderBy(desc(subOrder.createdAt));
+	return withLines(db, rows);
+}
+
+export async function listOrdersForBuyer(db: Database, buyerId: string): Promise<Order[]> {
+	return db
+		.select()
+		.from(order)
+		.where(and(eq(order.buyerId, buyerId), ne(order.status, OrderStatus.Cancelled)))
+		.orderBy(desc(order.createdAt));
 }

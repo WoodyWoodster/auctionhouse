@@ -59,3 +59,7 @@ export async function setListingStatus(
 export async function setListingQuantity(db: Database, listingId: string, quantity: number): Promise<void> {
 	await db.update(listing).set({ quantity }).where(eq(listing.id, listingId));
 }
+
+export async function listListingsBySeller(db: Database, sellerId: string): Promise<Listing[]> {
+	return db.select().from(listing).where(eq(listing.sellerId, sellerId)).orderBy(desc(listing.createdAt));
+}

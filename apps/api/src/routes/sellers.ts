@@ -1,4 +1,4 @@
-import { findSellerByUserId } from "@auctionhouse/db";
+import { findSellerByUserId, listListingsBySeller, listSubOrdersForSeller } from "@auctionhouse/db";
 import { TraderStatus } from "@auctionhouse/domain";
 import { zValidator } from "@hono/zod-validator";
 import { Hono } from "hono";
@@ -24,6 +24,14 @@ export const sellerRoutes = new Hono<AppEnv>()
 	.get("/me", async (c) => {
 		const seller = await findSellerByUserId(c.var.db, c.var.user.id);
 		return c.json({ seller: seller ?? null });
+	})
+	.get("/me/listings", async (c) => {
+		const seller = await findSellerByUserId(c.var.db, c.var.user.id);
+		return c.json({ listings: seller ? await listListingsBySeller(c.var.db, seller.id) : [] });
+	})
+	.get("/me/sub-orders", async (c) => {
+		const seller = await findSellerByUserId(c.var.db, c.var.user.id);
+		return c.json({ subOrders: seller ? await listSubOrdersForSeller(c.var.db, seller.id) : [] });
 	})
 	.post("/", zValidator("json", registerBody), async (c) => {
 		const seller = await registerSeller(c.var.db, { userId: c.var.user.id, ...c.req.valid("json") });
