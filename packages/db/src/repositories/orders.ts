@@ -15,6 +15,7 @@ import {
 	order,
 	orderLine,
 	reconciliationRun,
+	seller,
 	stripeEvent,
 	subOrder,
 	taxThreshold,
@@ -468,4 +469,61 @@ export async function insertReconciliationRun(
 
 export async function listReconciliationRuns(db: Database, limit: number): Promise<ReconciliationRun[]> {
 	return db.select().from(reconciliationRun).orderBy(desc(reconciliationRun.windowEnd)).limit(limit);
+}
+
+export interface OrderContacts {
+	readonly order: Order;
+	readonly buyer: { readonly name: string; readonly email: string };
+	readonly parts: readonly {
+		readonly subOrder: SubOrder;
+		readonly sellerName: string;
+		readonly sellerEmail: string;
+		readonly lines: readonly OrderLine[];
+	}[];
+}
+
+export async function findOrderContacts(db: Database, orderId: string): Promise<OrderContacts | undefined> {
+	const details = await findOrderDetails(db, orderId);
+	if (!details) {
+		return undefined;
+	}
+	const buyers = await db
+		.select({ name: user.name, email: user.email })
+		.from(user)
+		.where(eq(user.id, details.order.buyerId))
+		.limit(1);
+	const buyer = buyers[0];
+	if (!buyer) {
+		return undefined;
+	}
+	const sellers =
+		details.subOrders.length === 0
+			? []
+			: await db
+					.select({ id: seller.id, name: seller.displayName, email: user.email })
+					.from(seller)
+					.innerJoin(user, eq(user.id, seller.userId))
+					.where(
+						inArray(
+							seller.id,
+							details.subOrders.map((row) => row.sellerId),
+						),
+					);
+	return {
+		order: details.order,
+		buyer,
+		parts: details.subOrders.flatMap((subOrder) => {
+			const found = sellers.find((row) => row.id === subOrder.sellerId);
+			return found
+				? [
+						{
+							subOrder,
+							sellerName: found.name,
+							sellerEmail: found.email,
+							lines: details.lines.filter((line) => line.subOrderId === subOrder.id),
+						},
+					]
+				: [];
+		}),
+	};
 }
