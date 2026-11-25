@@ -24,9 +24,7 @@ export default Alchemy.Stack(
 					permissionGroups: [
 						"Workers Scripts Write",
 						"Hyperdrive Write",
-						"Account Settings Write",
 						"Secrets Store Write",
-						"Workers Tail Read",
 					],
 					resources: { [`com.cloudflare.api.account.${accountId}`]: "*" },
 				},
