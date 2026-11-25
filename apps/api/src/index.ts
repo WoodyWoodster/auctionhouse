@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import type { AppEnv } from "./context";
 import { authRoutes } from "./routes/auth";
 import { checkoutRoutes } from "./routes/checkout";
+import { fulfilmentRoutes } from "./routes/fulfilment";
 import { listingRoutes } from "./routes/listings";
 import { sellerRoutes } from "./routes/sellers";
 import { stripeWebhook } from "./routes/stripe-webhook";
@@ -22,7 +23,8 @@ const app = new Hono<AppEnv>()
 	.route("/api/sellers", sellerRoutes)
 	.route("/api/listings", listingRoutes)
 	.route("/api/webhooks/stripe", stripeWebhook)
-	.route("/api", checkoutRoutes);
+	.route("/api", checkoutRoutes)
+	.route("/api", fulfilmentRoutes);
 
 export type AppType = typeof app;
 

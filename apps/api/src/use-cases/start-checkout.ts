@@ -59,8 +59,10 @@ export async function startCheckout(
 		throw new UseCaseError(UseCaseErrorCode.OwnListing);
 	}
 
+	let pendingElsewhere = 0;
 	for (const pending of await listPendingCheckouts(db, input.buyerId)) {
 		if (!pending.listingIds.includes(listing.id)) {
+			pendingElsewhere += 1;
 			continue;
 		}
 		if (pending.stripeCheckoutSessionId) {
@@ -71,6 +73,9 @@ export async function startCheckout(
 			}
 		}
 		await abandonCheckout(db, listings, pending.orderId);
+	}
+	if (pendingElsewhere >= MAX_PENDING_CHECKOUTS_PER_BUYER) {
+		throw new UseCaseError(UseCaseErrorCode.TooManyPendingCheckouts);
 	}
 
 	const orderId = crypto.randomUUID();

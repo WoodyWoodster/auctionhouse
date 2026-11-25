@@ -3,6 +3,8 @@ import type {
 	CheckoutResult,
 	PaymentsGateway,
 	RefundRequest,
+	TransferRequest,
+	TransferReversalRequest,
 } from "../src/use-cases/ports";
 
 export interface FakePayments extends PaymentsGateway {
@@ -10,6 +12,8 @@ export interface FakePayments extends PaymentsGateway {
 	readonly checkouts: CheckoutRequest[];
 	readonly refunds: RefundRequest[];
 	readonly expired: string[];
+	readonly transfers: TransferRequest[];
+	readonly reversals: TransferReversalRequest[];
 	payable: boolean;
 	failNextCheckout: boolean;
 	pay(sessionId: string, override?: Partial<CheckoutResult>): void;
@@ -20,6 +24,8 @@ export function fakePayments(): FakePayments {
 	const checkouts: CheckoutRequest[] = [];
 	const refunds: RefundRequest[] = [];
 	const expired: string[] = [];
+	const transfers: TransferRequest[] = [];
+	const reversals: TransferReversalRequest[] = [];
 	const results = new Map<string, CheckoutResult>();
 
 	return {
@@ -27,6 +33,8 @@ export function fakePayments(): FakePayments {
 		checkouts,
 		refunds,
 		expired,
+		transfers,
+		reversals,
 		payable: false,
 		failNextCheckout: false,
 
@@ -74,6 +82,16 @@ export function fakePayments(): FakePayments {
 		async refund(request) {
 			refunds.push(request);
 			return `re_fake_${request.idempotencyKey}`;
+		},
+		async transfer(request) {
+			if (!transfers.some((made) => made.idempotencyKey === request.idempotencyKey)) {
+				transfers.push(request);
+			}
+			return `tr_fake_${request.idempotencyKey}`;
+		},
+		async reverseTransfer(request) {
+			reversals.push(request);
+			return `trr_fake_${request.idempotencyKey}`;
 		},
 		pay(sessionId, override = {}) {
 			const result = results.get(sessionId);

@@ -1,0 +1,225 @@
+import {
+	type Database,
+	findOrderDetails,
+	findSubOrderContext,
+	listLedgerEntries,
+	schema,
+	setTransfersActive,
+	withDatabase,
+} from "@auctionhouse/db";
+import {
+	Currency,
+	LedgerEntryType,
+	ListingCondition,
+	ListingStatus,
+	Region,
+	SubOrderStatus,
+	TraderStatus,
+} from "@auctionhouse/domain";
+import { env } from "cloudflare:test";
+import { describe, expect, it } from "vitest";
+import { confirmDelivery, markShipped, payOutSubOrder, refundSubOrder } from "../src/use-cases/fulfil-order";
+import { settleCheckout } from "../src/use-cases/settle-checkout";
+import { startCheckout } from "../src/use-cases/start-checkout";
+import { type FakePayments, fakePayments } from "./fake-payments";
+
+const PRICE = 3200;
+const SHIPPING = 600;
+const TOTAL = PRICE + SHIPPING;
+const COMMISSION = 266;
+const SELLER_SHARE = TOTAL - COMMISSION;
+
+interface PaidOrder {
+	readonly db: Database;
+	readonly payments: FakePayments;
+	readonly orderId: string;
+	readonly subOrderId: string;
+	readonly buyerId: string;
+	readonly sellerUserId: string;
+	readonly sellerAccountId: string;
+	status(): Promise<SubOrderStatus | undefined>;
+	ledgerTotal(): Promise<number>;
+}
+
+async function newUser(db: Database): Promise<string> {
+	const id = crypto.randomUUID();
+	await db.insert(schema.user).values({ id, name: "Test User", email: `${id}@example.com` });
+	return id;
+}
+
+async function paidOrder(run: (paid: PaidOrder) => Promise<void>): Promise<void> {
+	await withDatabase(env.DB.connectionString, async (db) => {
+		const sellerUserId = await newUser(db);
+		const buyerId = await newUser(db);
+		const sellers = await db
+			.insert(schema.seller)
+			.values({
+				userId: sellerUserId,
+				displayName: "Kiln and Clay",
+				region: Region.US,
+				traderStatus: TraderStatus.Private,
+				stripeAccountId: `acct_fake_${sellerUserId}`,
+				transfersActive: true,
+			})
+			.returning({ id: schema.seller.id });
+		const seller = sellers[0];
+		if (!seller) throw new Error("seller was not created");
+		const listings = await db
+			.insert(schema.listing)
+			.values({
+				sellerId: seller.id,
+				title: "Hand-thrown stoneware mug",
+				description: "Speckled glaze.",
+				condition: ListingCondition.New,
+				status: ListingStatus.Active,
+				currency: Currency.USD,
+				priceMinorUnits: PRICE,
+				shippingMinorUnits: SHIPPING,
+				quantity: 1,
+			})
+			.returning({ id: schema.listing.id });
+		const listing = listings[0];
+		if (!listing) throw new Error("listing was not created");
+		await env.LISTING.get(env.LISTING.idFromName(listing.id)).setQuantity(1);
+
+		const payments = fakePayments();
+		const started = await startCheckout(db, env.LISTING, payments, {
+			buyerId,
+			listingId: listing.id,
+			successUrl: (orderId) => `https://app.example/orders/${orderId}`,
+			cancelUrl: (orderId) => `https://app.example/orders/${orderId}`,
+		});
+		const sessionId = started.url.replace("https://pay.example/", "");
+		payments.pay(sessionId);
+		await settleCheckout(db, env.LISTING, payments, sessionId);
+		const subOrder = (await findOrderDetails(db, started.orderId))?.subOrders[0];
+		if (!subOrder) throw new Error("sub-order was not created");
+
+		await run({
+			db,
+			payments,
+			orderId: started.orderId,
+			subOrderId: subOrder.id,
+			buyerId,
+			sellerUserId,
+			sellerAccountId: `acct_fake_${sellerUserId}`,
+			status: async () => (await findSubOrderContext(db, subOrder.id))?.subOrder.status,
+			ledgerTotal: async () =>
+				(await listLedgerEntries(db, started.orderId)).reduce((sum, entry) => sum + entry.amountMinorUnits, 0),
+		});
+	});
+}
+
+describe("fulfilment and payout", () => {
+	it("pays the seller their share once the buyer confirms delivery", async () => {
+		await paidOrder(async (p) => {
+			await markShipped(p.db, { sellerUserId: p.sellerUserId, subOrderId: p.subOrderId, trackingNumber: "1Z999" });
+			expect(await p.status()).toBe(SubOrderStatus.Shipped);
+
+			await confirmDelivery(p.db, p.payments, { buyerId: p.buyerId, subOrderId: p.subOrderId });
+
+			expect(await p.status()).toBe(SubOrderStatus.PaidOut);
+			expect(p.payments.transfers).toHaveLength(1);
+			expect(p.payments.transfers[0]).toMatchObject({
+				amountMinorUnits: SELLER_SHARE,
+				orderId: p.orderId,
+				chargeId: `ch_fake_${p.orderId}`,
+			});
+			expect(await p.ledgerTotal()).toBe(TOTAL + COMMISSION - SELLER_SHARE);
+		});
+	});
+
+	it("never pays out before delivery", async () => {
+		await paidOrder(async (p) => {
+			await expect(payOutSubOrder(p.db, p.payments, p.subOrderId)).rejects.toThrow("sub_order_wrong_state");
+			await markShipped(p.db, { sellerUserId: p.sellerUserId, subOrderId: p.subOrderId, trackingNumber: "1Z999" });
+			await expect(payOutSubOrder(p.db, p.payments, p.subOrderId)).rejects.toThrow("sub_order_wrong_state");
+			expect(p.payments.transfers).toHaveLength(0);
+		});
+	});
+
+	it("pays out once even if delivery is confirmed twice", async () => {
+		await paidOrder(async (p) => {
+			await markShipped(p.db, { sellerUserId: p.sellerUserId, subOrderId: p.subOrderId, trackingNumber: "1Z999" });
+			await confirmDelivery(p.db, p.payments, { buyerId: p.buyerId, subOrderId: p.subOrderId });
+			await expect(
+				confirmDelivery(p.db, p.payments, { buyerId: p.buyerId, subOrderId: p.subOrderId }),
+			).rejects.toThrow("sub_order_wrong_state");
+
+			expect(p.payments.transfers).toHaveLength(1);
+			const transfers = (await listLedgerEntries(p.db, p.orderId)).filter(
+				(entry) => entry.type === LedgerEntryType.Transfer,
+			);
+			expect(transfers).toHaveLength(1);
+		});
+	});
+
+	it("only lets the order's seller ship and the order's buyer confirm", async () => {
+		await paidOrder(async (p) => {
+			const stranger = await newUser(p.db);
+			await expect(
+				markShipped(p.db, { sellerUserId: stranger, subOrderId: p.subOrderId, trackingNumber: "X" }),
+			).rejects.toThrow("sub_order_not_found");
+			await markShipped(p.db, { sellerUserId: p.sellerUserId, subOrderId: p.subOrderId, trackingNumber: "1Z999" });
+			await expect(
+				confirmDelivery(p.db, p.payments, { buyerId: stranger, subOrderId: p.subOrderId }),
+			).rejects.toThrow("sub_order_not_found");
+			await expect(
+				confirmDelivery(p.db, p.payments, { buyerId: p.sellerUserId, subOrderId: p.subOrderId }),
+			).rejects.toThrow("sub_order_not_found");
+			expect(p.payments.transfers).toHaveLength(0);
+		});
+	});
+
+	it("holds the payout, and can retry it, while the seller cannot receive transfers", async () => {
+		await paidOrder(async (p) => {
+			await markShipped(p.db, { sellerUserId: p.sellerUserId, subOrderId: p.subOrderId, trackingNumber: "1Z999" });
+			await setTransfersActive(p.db, p.sellerAccountId, false);
+
+			await expect(
+				confirmDelivery(p.db, p.payments, { buyerId: p.buyerId, subOrderId: p.subOrderId }),
+			).rejects.toThrow("seller_not_ready");
+			expect(await p.status()).toBe(SubOrderStatus.Delivered);
+			expect(p.payments.transfers).toHaveLength(0);
+
+			await setTransfersActive(p.db, p.sellerAccountId, true);
+			await payOutSubOrder(p.db, p.payments, p.subOrderId);
+			expect(await p.status()).toBe(SubOrderStatus.PaidOut);
+		});
+	});
+});
+
+describe("refunds", () => {
+	it("refunds the buyer in full before payout and leaves the ledger at zero", async () => {
+		await paidOrder(async (p) => {
+			await refundSubOrder(p.db, p.payments, p.subOrderId);
+
+			expect(await p.status()).toBe(SubOrderStatus.Refunded);
+			expect(p.payments.refunds[0]?.amountMinorUnits).toBe(TOTAL);
+			expect(p.payments.reversals).toHaveLength(0);
+			expect(await p.ledgerTotal()).toBe(0);
+		});
+	});
+
+	it("takes the seller's share back when refunding after payout", async () => {
+		await paidOrder(async (p) => {
+			await markShipped(p.db, { sellerUserId: p.sellerUserId, subOrderId: p.subOrderId, trackingNumber: "1Z999" });
+			await confirmDelivery(p.db, p.payments, { buyerId: p.buyerId, subOrderId: p.subOrderId });
+
+			await refundSubOrder(p.db, p.payments, p.subOrderId);
+
+			expect(await p.status()).toBe(SubOrderStatus.Refunded);
+			expect(p.payments.refunds[0]?.amountMinorUnits).toBe(TOTAL);
+			expect(p.payments.reversals[0]?.amountMinorUnits).toBe(SELLER_SHARE);
+			expect(await p.ledgerTotal()).toBe(0);
+		});
+	});
+
+	it("cannot refund the same sub-order twice", async () => {
+		await paidOrder(async (p) => {
+			await refundSubOrder(p.db, p.payments, p.subOrderId);
+			await expect(refundSubOrder(p.db, p.payments, p.subOrderId)).rejects.toThrow("sub_order_wrong_state");
+			expect(p.payments.refunds).toHaveLength(1);
+		});
+	});
+});

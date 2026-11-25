@@ -1,4 +1,10 @@
-import { type Currency, type LedgerEntryType, OrderStatus, SubOrderStatus } from "@auctionhouse/domain";
+import {
+	assertTransition,
+	type Currency,
+	type LedgerEntryType,
+	OrderStatus,
+	SubOrderStatus,
+} from "@auctionhouse/domain";
 import { and, count, eq, inArray, isNull } from "drizzle-orm";
 import type { Database } from "../client";
 import { ledgerEntry, order, orderLine, stripeEvent, subOrder, user } from "../schema";
@@ -212,4 +218,39 @@ export async function listPendingCheckouts(db: Database, buyerId: string): Promi
 		byOrder.set(row.orderId, entry);
 	}
 	return [...byOrder].map(([orderId, entry]) => ({ orderId, ...entry }));
+}
+
+export interface SubOrderContext {
+	readonly subOrder: SubOrder;
+	readonly order: Order;
+}
+
+export async function findSubOrderContext(db: Database, subOrderId: string): Promise<SubOrderContext | undefined> {
+	const rows = await db
+		.select({ subOrder, order })
+		.from(subOrder)
+		.innerJoin(order, eq(order.id, subOrder.orderId))
+		.where(eq(subOrder.id, subOrderId))
+		.limit(1);
+	return rows[0];
+}
+
+export type SubOrderChanges = Partial<
+	Pick<SubOrder, "trackingNumber" | "shippedAt" | "deliveredAt" | "paidOutAt" | "stripeTransferId">
+>;
+
+export async function transitionSubOrder(
+	db: Database,
+	subOrderId: string,
+	from: SubOrderStatus,
+	to: SubOrderStatus,
+	changes: SubOrderChanges = {},
+): Promise<boolean> {
+	assertTransition(from, to);
+	const rows = await db
+		.update(subOrder)
+		.set({ ...changes, status: to })
+		.where(and(eq(subOrder.id, subOrderId), eq(subOrder.status, from)))
+		.returning({ id: subOrder.id });
+	return rows.length === 1;
 }

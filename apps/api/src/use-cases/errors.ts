@@ -7,6 +7,8 @@ export const UseCaseErrorCode = {
 	ListingUnavailable: "listing_unavailable",
 	OwnListing: "own_listing",
 	OrderNotFound: "order_not_found",
+	SubOrderNotFound: "sub_order_not_found",
+	SubOrderWrongState: "sub_order_wrong_state",
 	CheckoutInProgress: "checkout_in_progress",
 	TooManyPendingCheckouts: "too_many_pending_checkouts",
 } as const;
@@ -21,6 +23,8 @@ const STATUS_BY_CODE = {
 	[UseCaseErrorCode.ListingUnavailable]: 409,
 	[UseCaseErrorCode.OwnListing]: 409,
 	[UseCaseErrorCode.OrderNotFound]: 404,
+	[UseCaseErrorCode.SubOrderNotFound]: 404,
+	[UseCaseErrorCode.SubOrderWrongState]: 409,
 	[UseCaseErrorCode.CheckoutInProgress]: 409,
 	[UseCaseErrorCode.TooManyPendingCheckouts]: 429,
 } as const satisfies Record<UseCaseErrorCode, number>;

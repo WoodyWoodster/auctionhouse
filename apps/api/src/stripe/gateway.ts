@@ -103,5 +103,28 @@ export function createStripeGateway(stripe: Stripe): PaymentsGateway {
 			const refund = await stripe.refunds.create({ charge: chargeId, amount: amountMinorUnits }, { idempotencyKey });
 			return refund.id;
 		},
+
+		async transfer({ stripeAccountId, amountMinorUnits, currency, orderId, chargeId, idempotencyKey }) {
+			const transfer = await stripe.transfers.create(
+				{
+					amount: amountMinorUnits,
+					currency,
+					destination: stripeAccountId,
+					transfer_group: orderId,
+					source_transaction: chargeId,
+				},
+				{ idempotencyKey },
+			);
+			return transfer.id;
+		},
+
+		async reverseTransfer({ transferId, amountMinorUnits, idempotencyKey }) {
+			const reversal = await stripe.transfers.createReversal(
+				transferId,
+				{ amount: amountMinorUnits },
+				{ idempotencyKey },
+			);
+			return reversal.id;
+		},
 	};
 }

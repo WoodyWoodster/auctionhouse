@@ -47,6 +47,21 @@ export interface RefundRequest {
 	readonly idempotencyKey: string;
 }
 
+export interface TransferRequest {
+	readonly stripeAccountId: string;
+	readonly amountMinorUnits: number;
+	readonly currency: Currency;
+	readonly orderId: string;
+	readonly chargeId: string;
+	readonly idempotencyKey: string;
+}
+
+export interface TransferReversalRequest {
+	readonly transferId: string;
+	readonly amountMinorUnits: number;
+	readonly idempotencyKey: string;
+}
+
 export interface PaymentsGateway {
 	createSellerAccount(request: SellerAccountRequest): Promise<string>;
 	createOnboardingLink(request: OnboardingLinkRequest): Promise<string>;
@@ -55,4 +70,6 @@ export interface PaymentsGateway {
 	getCheckout(sessionId: string): Promise<CheckoutResult>;
 	expireCheckout(sessionId: string): Promise<void>;
 	refund(request: RefundRequest): Promise<string>;
+	transfer(request: TransferRequest): Promise<string>;
+	reverseTransfer(request: TransferReversalRequest): Promise<string>;
 }
