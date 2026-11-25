@@ -59,6 +59,24 @@ export const seller = pgTable(
 	],
 );
 
+export const shippingProfile = pgTable(
+	"shipping_profile",
+	{
+		id: id(),
+		sellerId: text("seller_id")
+			.notNull()
+			.references(() => seller.id, { onDelete: "restrict" }),
+		name: text("name").notNull(),
+		priceMinorUnits: integer("price_minor_units").notNull(),
+		createdAt: createdAt(),
+		updatedAt: updatedAt(),
+	},
+	(table) => [
+		uniqueIndex("shipping_profile_seller_name_idx").on(table.sellerId, table.name),
+		check("shipping_profile_price_not_negative", sql`${table.priceMinorUnits} >= 0`),
+	],
+);
+
 export const listing = pgTable(
 	"listing",
 	{
@@ -82,6 +100,7 @@ export const listing = pgTable(
 		currency: text("currency").$type<Currency>().notNull(),
 		priceMinorUnits: integer("price_minor_units").notNull(),
 		shippingMinorUnits: integer("shipping_minor_units").notNull(),
+		shippingProfileId: text("shipping_profile_id").references(() => shippingProfile.id, { onDelete: "set null" }),
 		quantity: integer("quantity").notNull(),
 		createdAt: createdAt(),
 		updatedAt: updatedAt(),
@@ -93,6 +112,7 @@ export const listing = pgTable(
 			foreignColumns: [conditionGrade.verticalId, conditionGrade.id],
 		}).onDelete("restrict"),
 		index("listing_seller_idx").on(table.sellerId),
+		index("listing_shipping_profile_idx").on(table.shippingProfileId),
 		index("listing_status_created_idx").on(table.status, table.createdAt),
 		index("listing_vertical_status_idx").on(table.verticalId, table.status),
 		index("listing_category_idx").on(table.categoryId.op("text_pattern_ops")),

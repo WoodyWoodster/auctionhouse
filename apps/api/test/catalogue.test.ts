@@ -247,6 +247,69 @@ describe("a niche added as reference data only", () => {
 	});
 });
 
+describe("shipping profiles", () => {
+	it("prices a listing from a saved profile and reprices it when the profile changes", async () => {
+		const client = await payableSeller("Ned");
+		const created = await client.request("/api/sellers/me/shipping-profiles", {
+			method: "POST",
+			body: { name: "Small parcel", priceMinorUnits: 700 },
+		});
+		expect(created.status).toBe(201);
+		const { shippingProfile } = await created.json<{ shippingProfile: { id: string } }>();
+		const duplicate = await client.request("/api/sellers/me/shipping-profiles", {
+			method: "POST",
+			body: { name: "Small parcel", priceMinorUnits: 900 },
+		});
+		expect(duplicate.status).toBe(409);
+
+		const { shippingMinorUnits: _unused, ...withoutShipping } = pedal;
+		const id = await publish(client, { ...withoutShipping, shippingProfileId: shippingProfile.id });
+		const shown = () =>
+			anonymous(`/api/listings/${id}`).then((response) => response.json<{ listing: { shippingMinorUnits: number } }>());
+		expect((await shown()).listing.shippingMinorUnits).toBe(700);
+
+		const repriced = await client.request(`/api/sellers/me/shipping-profiles/${shippingProfile.id}`, {
+			method: "PATCH",
+			body: { priceMinorUnits: 850 },
+		});
+		expect(repriced.status).toBe(200);
+		expect((await shown()).listing.shippingMinorUnits).toBe(850);
+
+		const listed = await client.request("/api/sellers/me/shipping-profiles");
+		expect((await listed.json<{ shippingProfiles: object[] }>()).shippingProfiles).toEqual([
+			expect.objectContaining({ name: "Small parcel", priceMinorUnits: 850 }),
+		]);
+	});
+
+	it("refuses another seller's profile and a listing with both or neither kind of shipping price", async () => {
+		const owner = await payableSeller("Ola");
+		const other = await payableSeller("Pim");
+		const created = await owner.request("/api/sellers/me/shipping-profiles", {
+			method: "POST",
+			body: { name: "Tube", priceMinorUnits: 500 },
+		});
+		const { shippingProfile } = await created.json<{ shippingProfile: { id: string } }>();
+		const { shippingMinorUnits: _unused, ...withoutShipping } = pedal;
+
+		const stolen = await other.request("/api/listings", {
+			method: "POST",
+			body: { ...withoutShipping, shippingProfileId: shippingProfile.id },
+		});
+		expect(stolen.status).toBe(404);
+		expect((await owner.request("/api/listings", { method: "POST", body: withoutShipping })).status).toBe(400);
+		const both = await owner.request("/api/listings", {
+			method: "POST",
+			body: { ...pedal, shippingProfileId: shippingProfile.id },
+		});
+		expect(both.status).toBe(400);
+		const reprice = await other.request(`/api/sellers/me/shipping-profiles/${shippingProfile.id}`, {
+			method: "PATCH",
+			body: { priceMinorUnits: 1 },
+		});
+		expect(reprice.status).toBe(404);
+	});
+});
+
 describe("shops", () => {
 	it("shows a seller's public profile and only their listings", async () => {
 		const client = await payableSeller("Mo");

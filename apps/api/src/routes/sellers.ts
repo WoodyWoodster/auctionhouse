@@ -10,6 +10,8 @@ import { createStripe } from "../stripe/client";
 import { createStripeGateway } from "../stripe/gateway";
 import { refreshSellerPayoutStatus, startSellerOnboarding } from "../use-cases/onboard-seller";
 import { registerSeller } from "../use-cases/register-seller";
+import { addShippingProfile, changeShippingProfilePrice, viewShippingProfiles } from "../use-cases/shipping-profiles";
+import { MAX_PRICE_MINOR_UNITS } from "./listings";
 import { withImages } from "./listing-view";
 
 const ONBOARDING_RETURN_PATH = "/sell/onboarding/complete";
@@ -19,6 +21,11 @@ const registerBody = z.object({
 	displayName: z.string().trim().min(2).max(60),
 	traderStatus: z.enum(TraderStatus),
 });
+
+const shippingPrice = z.number().int().min(0).max(MAX_PRICE_MINOR_UNITS);
+const shippingProfileBody = z.object({ name: z.string().trim().min(2).max(60), priceMinorUnits: shippingPrice });
+const shippingProfilePriceBody = z.object({ priceMinorUnits: shippingPrice });
+const shippingProfileParam = z.object({ id: z.uuid() });
 
 export const sellerRoutes = new Hono<AppEnv>()
 	.use("/*", primaryDatabase, requireUser)
@@ -40,6 +47,26 @@ export const sellerRoutes = new Hono<AppEnv>()
 		const seller = await registerSeller(c.var.db, { userId: c.var.user.id, ...c.req.valid("json") });
 		return c.json({ seller }, 201);
 	})
+	.get("/me/shipping-profiles", async (c) =>
+		c.json({ shippingProfiles: await viewShippingProfiles(c.var.db, c.var.user.id) }),
+	)
+	.post("/me/shipping-profiles", zValidator("json", shippingProfileBody), async (c) => {
+		const shippingProfile = await addShippingProfile(c.var.db, { userId: c.var.user.id, ...c.req.valid("json") });
+		return c.json({ shippingProfile }, 201);
+	})
+	.patch(
+		"/me/shipping-profiles/:id",
+		zValidator("param", shippingProfileParam),
+		zValidator("json", shippingProfilePriceBody),
+		async (c) => {
+			const shippingProfile = await changeShippingProfilePrice(c.var.db, {
+				userId: c.var.user.id,
+				profileId: c.req.valid("param").id,
+				priceMinorUnits: c.req.valid("json").priceMinorUnits,
+			});
+			return c.json({ shippingProfile });
+		},
+	)
 	.post("/onboarding", async (c) => {
 		const url = await startSellerOnboarding(c.var.db, createStripeGateway(createStripe(c.env)), {
 			userId: c.var.user.id,

@@ -24,6 +24,7 @@ export interface NewListing {
 	readonly currency: Currency;
 	readonly priceMinorUnits: number;
 	readonly shippingMinorUnits: number;
+	readonly shippingProfileId: string | null;
 	readonly quantity: number;
 }
 

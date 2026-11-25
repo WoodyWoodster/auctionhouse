@@ -1,6 +1,15 @@
-import { type Database, findSellerByUserId, insertDraftListing, type Listing, loadCatalogue } from "@auctionhouse/db";
+import {
+	type Database,
+	findSellerByUserId,
+	findShippingProfile,
+	insertDraftListing,
+	type Listing,
+	loadCatalogue,
+} from "@auctionhouse/db";
 import { attributesForCategory, Currency, validateAttributes } from "@auctionhouse/domain";
 import { UseCaseError, UseCaseErrorCode } from "./errors";
+
+export type ListingShipping = { readonly profileId: string } | { readonly minorUnits: number };
 
 export interface CreateListingInput {
 	readonly userId: string;
@@ -11,8 +20,23 @@ export interface CreateListingInput {
 	readonly attributes: Readonly<Record<string, unknown>>;
 	readonly declarationAccepted: boolean;
 	readonly priceMinorUnits: number;
-	readonly shippingMinorUnits: number;
+	readonly shipping: ListingShipping;
 	readonly quantity: number;
+}
+
+async function resolveShipping(
+	db: Database,
+	sellerId: string,
+	shipping: ListingShipping,
+): Promise<{ shippingMinorUnits: number; shippingProfileId: string | null }> {
+	if ("minorUnits" in shipping) {
+		return { shippingMinorUnits: shipping.minorUnits, shippingProfileId: null };
+	}
+	const profile = await findShippingProfile(db, sellerId, shipping.profileId);
+	if (!profile) {
+		throw new UseCaseError(UseCaseErrorCode.ShippingProfileNotFound);
+	}
+	return { shippingMinorUnits: profile.priceMinorUnits, shippingProfileId: profile.id };
 }
 
 export async function createListing(db: Database, input: CreateListingInput, now: Date): Promise<Listing> {
@@ -46,6 +70,8 @@ export async function createListing(db: Database, input: CreateListingInput, now
 		throw new UseCaseError(UseCaseErrorCode.AttributesInvalid, { problems: attributes.problems });
 	}
 
+	const shipping = await resolveShipping(db, seller.id, input.shipping);
+
 	return insertDraftListing(db, {
 		sellerId: seller.id,
 		title: input.title,
@@ -58,7 +84,7 @@ export async function createListing(db: Database, input: CreateListingInput, now
 		declarationAcceptedAt: vertical.declaration === null ? null : now,
 		currency: Currency.USD,
 		priceMinorUnits: input.priceMinorUnits,
-		shippingMinorUnits: input.shippingMinorUnits,
+		...shipping,
 		quantity: input.quantity,
 	});
 }

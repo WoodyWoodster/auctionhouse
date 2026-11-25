@@ -14,23 +14,28 @@ import { publishListing } from "../use-cases/publish-listing";
 import { imageFileName } from "./images";
 import { withImages } from "./listing-view";
 
-const MAX_PRICE_MINOR_UNITS = 100_000_00;
+export const MAX_PRICE_MINOR_UNITS = 100_000_00;
 const MAX_PAGE = 500;
 const ATTRIBUTE_QUERY_PREFIX = "attr.";
 const GRADE_QUERY_KEY = "grade";
 const MAX_ATTRIBUTE_ENTRIES = 24;
 
-const createBody = z.object({
-	title: z.string().trim().min(3).max(120),
-	description: z.string().trim().min(1).max(5000),
-	categoryId: z.string().min(1).max(200),
-	conditionGrade: z.string().min(1).max(60),
-	attributes: z.record(z.string().max(60), z.union([z.string().max(200), z.number()])).default({}),
-	declarationAccepted: z.boolean().default(false),
-	priceMinorUnits: z.number().int().positive().max(MAX_PRICE_MINOR_UNITS),
-	shippingMinorUnits: z.number().int().min(0).max(MAX_PRICE_MINOR_UNITS),
-	quantity: z.number().int().positive().max(999),
-});
+const createBody = z
+	.object({
+		title: z.string().trim().min(3).max(120),
+		description: z.string().trim().min(1).max(5000),
+		categoryId: z.string().min(1).max(200),
+		conditionGrade: z.string().min(1).max(60),
+		attributes: z.record(z.string().max(60), z.union([z.string().max(200), z.number()])).default({}),
+		declarationAccepted: z.boolean().default(false),
+		priceMinorUnits: z.number().int().positive().max(MAX_PRICE_MINOR_UNITS),
+		shippingMinorUnits: z.number().int().min(0).max(MAX_PRICE_MINOR_UNITS).optional(),
+		shippingProfileId: z.uuid().optional(),
+		quantity: z.number().int().positive().max(999),
+	})
+	.refine((body) => (body.shippingMinorUnits === undefined) !== (body.shippingProfileId === undefined), {
+		path: ["shippingMinorUnits"],
+	});
 
 const browseQuery = z.object({
 	vertical: z.string().max(60).optional(),
@@ -122,7 +127,9 @@ export const listingRoutes = new Hono<AppEnv>()
 		return c.json({ deleted: true });
 	})
 	.post("/", primaryDatabase, requireUser, zValidator("json", createBody), async (c) => {
-		const listing = await createListing(c.var.db, { userId: c.var.user.id, ...c.req.valid("json") }, new Date());
+		const { shippingMinorUnits, shippingProfileId, ...body } = c.req.valid("json");
+		const shipping = shippingProfileId ? { profileId: shippingProfileId } : { minorUnits: shippingMinorUnits ?? 0 };
+		const listing = await createListing(c.var.db, { userId: c.var.user.id, ...body, shipping }, new Date());
 		return c.json({ listing }, 201);
 	})
 	.post("/:id/publish", primaryDatabase, requireUser, zValidator("param", listingParam), async (c) => {

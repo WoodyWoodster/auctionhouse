@@ -36,6 +36,13 @@
       "when": 1795631507324,
       "tag": "0004_fee_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795631628762,
+      "tag": "0005_shipping_profiles",
+      "breakpoints": true
     }
   ]
 }
