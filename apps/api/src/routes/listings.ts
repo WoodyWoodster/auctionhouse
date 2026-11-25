@@ -1,5 +1,5 @@
-import { findListingById, listActiveListings } from "@auctionhouse/db";
-import { ListingCondition, ListingStatus, MAX_IMAGE_BYTES } from "@auctionhouse/domain";
+import { findListingById, ListingSort } from "@auctionhouse/db";
+import { ListingStatus, MAX_IMAGE_BYTES } from "@auctionhouse/domain";
 import { zValidator } from "@hono/zod-validator";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -7,6 +7,7 @@ import type { AppEnv } from "../context";
 import { primaryDatabase, readDatabase } from "../middleware/database";
 import { requireUser } from "../middleware/session";
 import { addListingImage, removeListingImage } from "../use-cases/add-listing-image";
+import { browseListings } from "../use-cases/browse-listings";
 import { createListing } from "../use-cases/create-listing";
 import { UseCaseError, UseCaseErrorCode } from "../use-cases/errors";
 import { publishListing } from "../use-cases/publish-listing";
@@ -14,16 +15,41 @@ import { imageFileName, imageUrl } from "./images";
 import { withImages } from "./listing-view";
 
 const MAX_PRICE_MINOR_UNITS = 100_000_00;
-const BROWSE_PAGE_SIZE = 48;
+const MAX_PAGE = 500;
+const ATTRIBUTE_QUERY_PREFIX = "attr.";
+const GRADE_QUERY_KEY = "grade";
+const MAX_ATTRIBUTE_ENTRIES = 24;
 
 const createBody = z.object({
 	title: z.string().trim().min(3).max(120),
 	description: z.string().trim().min(1).max(5000),
-	condition: z.enum(ListingCondition),
+	categoryId: z.string().min(1).max(200),
+	conditionGrade: z.string().min(1).max(60),
+	attributes: z.record(z.string().max(60), z.union([z.string().max(200), z.number()])).default({}),
+	declarationAccepted: z.boolean().default(false),
 	priceMinorUnits: z.number().int().positive().max(MAX_PRICE_MINOR_UNITS),
 	shippingMinorUnits: z.number().int().min(0).max(MAX_PRICE_MINOR_UNITS),
 	quantity: z.number().int().positive().max(999),
 });
+
+const browseQuery = z.object({
+	vertical: z.string().max(60).optional(),
+	category: z.string().max(200).optional(),
+	seller: z.uuid().optional(),
+	q: z.string().max(200).optional(),
+	min_price: z.coerce.number().int().min(0).max(MAX_PRICE_MINOR_UNITS).optional(),
+	max_price: z.coerce.number().int().min(0).max(MAX_PRICE_MINOR_UNITS).optional(),
+	sort: z.enum(ListingSort).optional(),
+	page: z.coerce.number().int().min(1).max(MAX_PAGE).default(1),
+});
+
+function attributeQueries(all: Record<string, string[]>): Record<string, string[]> {
+	const entries = Object.entries(all)
+		.filter(([key]) => key.startsWith(ATTRIBUTE_QUERY_PREFIX))
+		.slice(0, MAX_ATTRIBUTE_ENTRIES)
+		.map(([key, values]) => [key.slice(ATTRIBUTE_QUERY_PREFIX.length), values] as const);
+	return Object.fromEntries(entries);
+}
 
 const listingParam = z.object({ id: z.uuid() });
 const imageParam = z.object({ id: z.uuid(), file: imageFileName });
@@ -53,9 +79,27 @@ async function readLimited(request: Request, maxBytes: number): Promise<Uint8Arr
 }
 
 export const listingRoutes = new Hono<AppEnv>()
-	.get("/", readDatabase, async (c) =>
-		c.json({ listings: await withImages(c.var.db, await listActiveListings(c.var.db, BROWSE_PAGE_SIZE)) }),
-	)
+	.get("/", readDatabase, zValidator("query", browseQuery), async (c) => {
+		const query = c.req.valid("query");
+		const all = c.req.queries();
+		const result = await browseListings(
+			c.var.db,
+			{
+				...(query.vertical ? { verticalId: query.vertical } : {}),
+				...(query.category ? { categoryId: query.category } : {}),
+				...(query.seller ? { sellerId: query.seller } : {}),
+				...(query.q ? { query: query.q } : {}),
+				...(query.min_price === undefined ? {} : { minPriceMinorUnits: query.min_price }),
+				...(query.max_price === undefined ? {} : { maxPriceMinorUnits: query.max_price }),
+				...(query.sort ? { sort: query.sort } : {}),
+				conditionGrades: all[GRADE_QUERY_KEY] ?? [],
+				attributes: attributeQueries(all),
+				page: query.page,
+			},
+			new Date(),
+		);
+		return c.json({ ...result, listings: await withImages(c.var.db, result.listings) });
+	})
 	.get("/:id", readDatabase, zValidator("param", listingParam), async (c) => {
 		const listing = await findListingById(c.var.db, c.req.valid("param").id);
 		if (!listing || listing.status !== ListingStatus.Active) {
@@ -78,7 +122,7 @@ export const listingRoutes = new Hono<AppEnv>()
 		return c.json({ deleted: true });
 	})
 	.post("/", primaryDatabase, requireUser, zValidator("json", createBody), async (c) => {
-		const listing = await createListing(c.var.db, { userId: c.var.user.id, ...c.req.valid("json") });
+		const listing = await createListing(c.var.db, { userId: c.var.user.id, ...c.req.valid("json") }, new Date());
 		return c.json({ listing }, 201);
 	})
 	.post("/:id/publish", primaryDatabase, requireUser, zValidator("param", listingParam), async (c) => {

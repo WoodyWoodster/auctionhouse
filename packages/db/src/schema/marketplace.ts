@@ -8,9 +8,23 @@ import {
 	SubOrderStatus,
 	TraderStatus,
 } from "@auctionhouse/domain";
+import type { AttributeValues } from "@auctionhouse/domain";
 import { sql } from "drizzle-orm";
-import { boolean, check, index, integer, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import {
+	boolean,
+	check,
+	foreignKey,
+	index,
+	integer,
+	jsonb,
+	pgTable,
+	text,
+	timestamp,
+	uniqueIndex,
+} from "drizzle-orm/pg-core";
 import { user } from "./auth";
+import { category, conditionGrade, vertical } from "./catalogue";
+import { oneOf } from "./checks";
 
 const id = () =>
 	text("id")
@@ -22,13 +36,6 @@ const updatedAt = () =>
 		.defaultNow()
 		.$onUpdate(() => new Date())
 		.notNull();
-
-function oneOf(column: string, values: Readonly<Record<string, string>>) {
-	const list = Object.values(values)
-		.map((value) => `'${value}'`)
-		.join(", ");
-	return sql.raw(`"${column}" in (${list})`);
-}
 
 export const seller = pgTable(
 	"seller",
@@ -61,7 +68,16 @@ export const listing = pgTable(
 			.references(() => seller.id, { onDelete: "restrict" }),
 		title: text("title").notNull(),
 		description: text("description").notNull(),
+		verticalId: text("vertical_id")
+			.notNull()
+			.references(() => vertical.id, { onDelete: "restrict" }),
+		categoryId: text("category_id")
+			.notNull()
+			.references(() => category.id, { onDelete: "restrict" }),
 		condition: text("condition").$type<ListingCondition>().notNull(),
+		conditionGrade: text("condition_grade").notNull(),
+		attributes: jsonb("attributes").$type<AttributeValues>().default({}).notNull(),
+		declarationAcceptedAt: timestamp("declaration_accepted_at", { withTimezone: true }),
 		status: text("status").$type<ListingStatus>().notNull(),
 		currency: text("currency").$type<Currency>().notNull(),
 		priceMinorUnits: integer("price_minor_units").notNull(),
@@ -71,8 +87,21 @@ export const listing = pgTable(
 		updatedAt: updatedAt(),
 	},
 	(table) => [
+		foreignKey({
+			name: "listing_condition_grade_fk",
+			columns: [table.verticalId, table.conditionGrade],
+			foreignColumns: [conditionGrade.verticalId, conditionGrade.id],
+		}).onDelete("restrict"),
 		index("listing_seller_idx").on(table.sellerId),
 		index("listing_status_created_idx").on(table.status, table.createdAt),
+		index("listing_vertical_status_idx").on(table.verticalId, table.status),
+		index("listing_category_idx").on(table.categoryId.op("text_pattern_ops")),
+		index("listing_attributes_idx").using("gin", table.attributes),
+		index("listing_search_idx").using(
+			"gin",
+			sql`to_tsvector('english', ${table.title} || ' ' || ${table.description})`,
+		),
+		index("listing_title_trgm_idx").using("gin", table.title.op("gin_trgm_ops")),
 		check("listing_condition_valid", oneOf("condition", ListingCondition)),
 		check("listing_status_valid", oneOf("status", ListingStatus)),
 		check("listing_currency_valid", oneOf("currency", Currency)),

@@ -15,6 +15,7 @@ import { addToCart, checkOutCart, removeFromCart, viewCart } from "../src/use-ca
 import { settleCheckout } from "../src/use-cases/settle-checkout";
 import { startCheckout } from "../src/use-cases/start-checkout";
 import { fakePayments } from "./fake-payments";
+import { CERAMICS_ROW } from "./fixtures";
 
 const urls = {
 	successUrl: (orderId: string) => `https://app.example/orders/${orderId}`,
@@ -53,6 +54,7 @@ async function newListing(db: Database, sellerId: string, title: string, price: 
 			title,
 			description: "Test item.",
 			condition: ListingCondition.Used,
+			...CERAMICS_ROW,
 			status: ListingStatus.Active,
 			currency: Currency.USD,
 			priceMinorUnits: price,

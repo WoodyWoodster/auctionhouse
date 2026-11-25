@@ -1,5 +1,11 @@
-import { type Currency, type ListingCondition, ListingStatus } from "@auctionhouse/domain";
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import {
+	type AttributeValue,
+	type AttributeValues,
+	type Currency,
+	type ListingCondition,
+	ListingStatus,
+} from "@auctionhouse/domain";
+import { and, asc, count, desc, eq, gte, inArray, like, lte, or, type SQL, sql } from "drizzle-orm";
 import type { Database } from "../client";
 import { listing, listingImage } from "../schema";
 
@@ -9,7 +15,12 @@ export interface NewListing {
 	readonly sellerId: string;
 	readonly title: string;
 	readonly description: string;
+	readonly verticalId: string;
+	readonly categoryId: string;
 	readonly condition: ListingCondition;
+	readonly conditionGrade: string;
+	readonly attributes: AttributeValues;
+	readonly declarationAcceptedAt: Date | null;
 	readonly currency: Currency;
 	readonly priceMinorUnits: number;
 	readonly shippingMinorUnits: number;
@@ -33,13 +44,145 @@ export async function findListingById(db: Database, listingId: string): Promise<
 	return rows[0];
 }
 
-export async function listActiveListings(db: Database, limit: number): Promise<Listing[]> {
+export const ListingSort = {
+	Newest: "newest",
+	PriceLowToHigh: "price_asc",
+	PriceHighToLow: "price_desc",
+	Relevance: "relevance",
+} as const;
+export type ListingSort = (typeof ListingSort)[keyof typeof ListingSort];
+
+export interface ListingFilters {
+	readonly verticalId?: string;
+	readonly categoryId?: string;
+	readonly sellerId?: string;
+	readonly query?: string;
+	readonly conditionGrades?: readonly string[];
+	readonly attributes?: Readonly<Record<string, readonly AttributeValue[]>>;
+	readonly minPriceMinorUnits?: number;
+	readonly maxPriceMinorUnits?: number;
+}
+
+export interface ListingPage {
+	readonly sort: ListingSort;
+	readonly limit: number;
+	readonly offset: number;
+}
+
+export interface FacetCount {
+	readonly key: string;
+	readonly value: string;
+	readonly count: number;
+}
+
+const SEARCH_LANGUAGE = "english";
+const searchDocument = sql`to_tsvector(${sql.raw(`'${SEARCH_LANGUAGE}'`)}, ${listing.title} || ' ' || ${listing.description})`;
+
+function searchQuery(query: string): SQL {
+	return sql`websearch_to_tsquery(${sql.raw(`'${SEARCH_LANGUAGE}'`)}, ${query})`;
+}
+
+function attributeCondition(key: string, values: readonly AttributeValue[]): SQL | undefined {
+	return or(...values.map((value) => sql`${listing.attributes} @> ${JSON.stringify({ [key]: value })}::jsonb`));
+}
+
+function filterConditions(filters: ListingFilters, withoutAttribute?: string): SQL[] {
+	const conditions: SQL[] = [eq(listing.status, ListingStatus.Active)];
+	if (filters.verticalId) {
+		conditions.push(eq(listing.verticalId, filters.verticalId));
+	}
+	if (filters.categoryId) {
+		const within = or(eq(listing.categoryId, filters.categoryId), like(listing.categoryId, `${filters.categoryId}/%`));
+		if (within) {
+			conditions.push(within);
+		}
+	}
+	if (filters.sellerId) {
+		conditions.push(eq(listing.sellerId, filters.sellerId));
+	}
+	if (filters.query) {
+		conditions.push(
+			sql`(${searchDocument} @@ ${searchQuery(filters.query)} or ${filters.query} <% ${listing.title})`,
+		);
+	}
+	if (filters.conditionGrades && filters.conditionGrades.length > 0) {
+		conditions.push(inArray(listing.conditionGrade, [...filters.conditionGrades]));
+	}
+	if (filters.minPriceMinorUnits !== undefined) {
+		conditions.push(gte(listing.priceMinorUnits, filters.minPriceMinorUnits));
+	}
+	if (filters.maxPriceMinorUnits !== undefined) {
+		conditions.push(lte(listing.priceMinorUnits, filters.maxPriceMinorUnits));
+	}
+	for (const [key, values] of Object.entries(filters.attributes ?? {})) {
+		const condition = key === withoutAttribute ? undefined : attributeCondition(key, values);
+		if (condition) {
+			conditions.push(condition);
+		}
+	}
+	return conditions;
+}
+
+function ordering(filters: ListingFilters, sort: ListingSort): SQL[] {
+	switch (sort) {
+		case ListingSort.PriceLowToHigh:
+			return [asc(listing.priceMinorUnits), desc(listing.createdAt)];
+		case ListingSort.PriceHighToLow:
+			return [desc(listing.priceMinorUnits), desc(listing.createdAt)];
+		case ListingSort.Relevance:
+			return filters.query
+				? [
+						sql`(ts_rank(${searchDocument}, ${searchQuery(filters.query)}) + word_similarity(${filters.query}, ${listing.title})) desc`,
+						desc(listing.createdAt),
+					]
+				: [desc(listing.createdAt)];
+		case ListingSort.Newest:
+			return [desc(listing.createdAt)];
+	}
+}
+
+export async function searchListings(db: Database, filters: ListingFilters, page: ListingPage): Promise<Listing[]> {
 	return db
 		.select()
 		.from(listing)
-		.where(eq(listing.status, ListingStatus.Active))
-		.orderBy(desc(listing.createdAt))
-		.limit(limit);
+		.where(and(...filterConditions(filters)))
+		.orderBy(...ordering(filters, page.sort))
+		.limit(page.limit)
+		.offset(page.offset);
+}
+
+export async function countListings(db: Database, filters: ListingFilters): Promise<number> {
+	const rows = await db
+		.select({ total: count() })
+		.from(listing)
+		.where(and(...filterConditions(filters)));
+	return rows[0]?.total ?? 0;
+}
+
+async function attributeCounts(db: Database, filters: ListingFilters, onlyKey?: string): Promise<FacetCount[]> {
+	const entries = sql`jsonb_each_text(${listing.attributes}) as entry`;
+	const key = sql<string>`entry.key`;
+	const value = sql<string>`entry.value`;
+	return db
+		.select({ key, value, count: count() })
+		.from(listing)
+		.innerJoinLateral(entries, sql`true`)
+		.where(and(...filterConditions(filters, onlyKey), onlyKey === undefined ? undefined : sql`entry.key = ${onlyKey}`))
+		.groupBy(key, value);
+}
+
+export async function countListingAttributes(db: Database, filters: ListingFilters): Promise<FacetCount[]> {
+	const filtered = Object.keys(filters.attributes ?? {});
+	const [shared, ...own] = await Promise.all([
+		attributeCounts(db, filters),
+		...filtered.map((key) => attributeCounts(db, filters, key)),
+	]);
+	return [...(shared ?? []).filter((row) => !filtered.includes(row.key)), ...own.flat()];
+}
+
+export async function countListingImages(db: Database, listingId: string): Promise<number> {
+	const rows = await db.select({ total: count() }).from(listingImage).where(eq(listingImage.listingId, listingId));
+	return rows[0]?.total ?? 0;
 }
 
 export async function setListingStatus(

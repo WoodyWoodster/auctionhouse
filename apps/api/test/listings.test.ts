@@ -1,13 +1,14 @@
 import { attachStripeAccount, setTransfersActive, withDatabase } from "@auctionhouse/db";
-import { ListingCondition, ListingStatus, TraderStatus } from "@auctionhouse/domain";
+import { ListingStatus, TraderStatus } from "@auctionhouse/domain";
 import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
+import { CERAMICS_BODY, png } from "./fixtures";
 import { anonymous, signUp, type TestClient } from "./helpers";
 
 const mug = {
 	title: "Hand-thrown stoneware mug",
 	description: "Speckled glaze, holds 350 ml.",
-	condition: ListingCondition.New,
+	...CERAMICS_BODY,
 	priceMinorUnits: 3200,
 	shippingMinorUnits: 600,
 	quantity: 1,
@@ -110,6 +111,11 @@ describe("listings", () => {
 		});
 		const draft = await createDraft(client);
 
+		const withoutPhoto = await client.request(`/api/listings/${draft.id}/publish`, { method: "POST" });
+		expect(withoutPhoto.status).toBe(409);
+		expect(await withoutPhoto.json()).toEqual({ error: "photos_required", details: { minPhotos: 1 } });
+
+		expect((await client.upload(`/api/listings/${draft.id}/images`, png())).status).toBe(201);
 		const publish = await client.request(`/api/listings/${draft.id}/publish`, { method: "POST" });
 		expect(publish.status).toBe(200);
 

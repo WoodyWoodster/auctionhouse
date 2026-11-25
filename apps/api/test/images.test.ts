@@ -1,6 +1,5 @@
 import { setListingStatus, withDatabase } from "@auctionhouse/db";
 import {
-	ListingCondition,
 	ListingStatus,
 	MAX_IMAGE_BYTES,
 	MAX_IMAGES_PER_LISTING,
@@ -8,16 +7,8 @@ import {
 } from "@auctionhouse/domain";
 import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
+import { CERAMICS_BODY, png } from "./fixtures";
 import { anonymous, signUp, type TestClient } from "./helpers";
-
-const PNG_HEADER = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-
-function png(extraBytes = 32): Uint8Array {
-	const bytes = new Uint8Array(PNG_HEADER.length + extraBytes);
-	bytes.set(PNG_HEADER);
-	crypto.getRandomValues(bytes.subarray(PNG_HEADER.length, PNG_HEADER.length + Math.min(extraBytes, 1024)));
-	return bytes;
-}
 
 interface ImageBody {
 	image: { url: string; position: number };
@@ -34,7 +25,7 @@ async function sellerWithDraft(name: string): Promise<{ client: TestClient; list
 		body: {
 			title: "Linen apron",
 			description: "Natural flax.",
-			condition: ListingCondition.New,
+			...CERAMICS_BODY,
 			priceMinorUnits: 4500,
 			shippingMinorUnits: 500,
 			quantity: 1,

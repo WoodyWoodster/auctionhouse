@@ -1,4 +1,11 @@
-import { type Database, findListingById, findSellerByUserId, setListingStatus } from "@auctionhouse/db";
+import {
+	countListingImages,
+	type Database,
+	findListingById,
+	findSellerByUserId,
+	findVerticalById,
+	setListingStatus,
+} from "@auctionhouse/db";
 import { ListingStatus } from "@auctionhouse/domain";
 import { UseCaseError, UseCaseErrorCode } from "./errors";
 
@@ -20,6 +27,10 @@ export async function publishListing(
 	}
 	if (listing.status !== ListingStatus.Draft) {
 		throw new UseCaseError(UseCaseErrorCode.ListingNotDraft);
+	}
+	const vertical = await findVerticalById(db, listing.verticalId);
+	if (vertical && (await countListingImages(db, listing.id)) < vertical.minPhotos) {
+		throw new UseCaseError(UseCaseErrorCode.PhotosRequired, { minPhotos: vertical.minPhotos });
 	}
 
 	await listings.get(listings.idFromName(listing.id)).setQuantity(listing.quantity);

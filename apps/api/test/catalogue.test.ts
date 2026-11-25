@@ -1,0 +1,267 @@
+import { attachStripeAccount, schema, setTransfersActive, withDatabase } from "@auctionhouse/db";
+import { AttributeIssue, AttributeType, ListingCondition, TraderStatus } from "@auctionhouse/domain";
+import { env } from "cloudflare:test";
+import { describe, expect, it } from "vitest";
+import { png } from "./fixtures";
+import { anonymous, signUp, type TestClient } from "./helpers";
+
+interface CatalogueBody {
+	catalogue: {
+		verticals: { id: string }[];
+		categories: { id: string; verticalId: string; parentId: string | null }[];
+		conditionGrades: { id: string; verticalId: string }[];
+		attributes: { key: string; verticalId: string; categoryId: string | null }[];
+	};
+}
+
+interface BrowseBody {
+	listings: { id: string; title: string; categoryId: string; attributes: Record<string, string | number> }[];
+	total: number;
+	sort: string;
+	facets: { key: string; label: string; options: { value: string; count: number }[] }[];
+}
+
+const pedal = {
+	title: "Green overdrive pedal",
+	description: "Classic mid-hump overdrive.",
+	categoryId: "music-gear/effects-pedals",
+	conditionGrade: "excellent",
+	attributes: { brand: "Ibanez", effect_type: "Overdrive", year: 1981 },
+	priceMinorUnits: 9000,
+	shippingMinorUnits: 900,
+	quantity: 1,
+};
+
+async function payableSeller(name: string): Promise<TestClient> {
+	const client = await signUp(name);
+	const created = await client.request("/api/sellers", {
+		method: "POST",
+		body: { displayName: `${name}'s shop`, traderStatus: TraderStatus.Private },
+	});
+	const { seller } = await created.json<{ seller: { id: string } }>();
+	const stripeAccountId = `acct_test_${crypto.randomUUID()}`;
+	await withDatabase(env.DB.connectionString, async (db) => {
+		await attachStripeAccount(db, seller.id, stripeAccountId);
+		await setTransfersActive(db, stripeAccountId, true);
+	});
+	return client;
+}
+
+async function publish(client: TestClient, body: object): Promise<string> {
+	const created = await client.request("/api/listings", { method: "POST", body });
+	expect(created.status).toBe(201);
+	const { listing } = await created.json<{ listing: { id: string } }>();
+	expect((await client.upload(`/api/listings/${listing.id}/images`, png())).status).toBe(201);
+	expect((await client.request(`/api/listings/${listing.id}/publish`, { method: "POST" })).status).toBe(200);
+	return listing.id;
+}
+
+async function newNiche(): Promise<{ verticalId: string; categoryId: string }> {
+	const verticalId = `test-${crypto.randomUUID()}`;
+	const categoryId = `${verticalId}/cameras`;
+	await withDatabase(env.DB.connectionString, async (db) => {
+		await db.insert(schema.vertical).values({
+			id: verticalId,
+			name: "Film cameras",
+			description: "Analogue cameras and lenses.",
+			minPhotos: 1,
+			position: 99,
+		});
+		await db.insert(schema.category).values({ id: categoryId, verticalId, name: "Cameras", position: 0 });
+		await db.insert(schema.conditionGrade).values([
+			{ verticalId, id: "working", label: "Working", description: "Tested.", condition: ListingCondition.Used, position: 0 },
+			{ verticalId, id: "untested", label: "Untested", description: "Sold as seen.", condition: ListingCondition.Used, position: 1 },
+		]);
+		await db.insert(schema.attributeDefinition).values([
+			{
+				id: `${verticalId}:mount`,
+				verticalId,
+				key: "mount",
+				label: "Lens mount",
+				type: AttributeType.Choice,
+				required: true,
+				facetable: true,
+				options: ["M42", "Nikon F", "Canon FD"],
+				position: 0,
+			},
+			{
+				id: `${verticalId}:format`,
+				verticalId,
+				key: "format",
+				label: "Film format",
+				type: AttributeType.Choice,
+				facetable: true,
+				options: ["35mm", "120"],
+				position: 1,
+			},
+		]);
+	});
+	return { verticalId, categoryId };
+}
+
+function browse(query: string): Promise<BrowseBody> {
+	return anonymous(`/api/listings?${query}`).then((response) => response.json<BrowseBody>());
+}
+
+describe("catalogue", () => {
+	it("describes the launch niches with their categories, condition scales and attributes", async () => {
+		const response = await anonymous("/api/catalogue");
+		expect(response.status).toBe(200);
+		const { catalogue } = await response.json<CatalogueBody>();
+		expect(catalogue.verticals.map((row) => row.id)).toEqual(expect.arrayContaining(["handmade", "fashion", "music-gear"]));
+		expect(catalogue.categories.find((row) => row.id === "music-gear/guitars/electric")?.parentId).toBe("music-gear/guitars");
+		expect(catalogue.conditionGrades.some((row) => row.verticalId === "music-gear" && row.id === "mint")).toBe(true);
+		expect(catalogue.attributes.some((row) => row.categoryId === "music-gear/guitars" && row.key === "handedness")).toBe(true);
+	});
+});
+
+describe("listing rules per niche", () => {
+	it("stores a listing with its niche, category, condition and validated attributes", async () => {
+		const client = await payableSeller("Gus");
+		const id = await publish(client, pedal);
+		const shown = await anonymous(`/api/listings/${id}`);
+		expect((await shown.json<{ listing: object }>()).listing).toMatchObject({
+			verticalId: "music-gear",
+			categoryId: "music-gear/effects-pedals",
+			condition: ListingCondition.Used,
+			conditionGrade: "excellent",
+			attributes: { brand: "Ibanez", effect_type: "Overdrive", year: 1981 },
+		});
+	});
+
+	it("names every attribute that is missing or not allowed", async () => {
+		const client = await payableSeller("Hal");
+		const response = await client.request("/api/listings", {
+			method: "POST",
+			body: { ...pedal, attributes: { effect_type: "Wah", handedness: "Left-handed" } },
+		});
+		expect(response.status).toBe(422);
+		expect(await response.json()).toEqual({
+			error: "attributes_invalid",
+			details: {
+				problems: [
+					{ key: "handedness", issue: AttributeIssue.Unknown },
+					{ key: "brand", issue: AttributeIssue.Required },
+					{ key: "effect_type", issue: AttributeIssue.InvalidChoice },
+				],
+			},
+		});
+	});
+
+	it("refuses unknown categories, parent categories and another niche's condition scale", async () => {
+		const client = await payableSeller("Ida");
+		const attempt = (overrides: object) => client.request("/api/listings", { method: "POST", body: { ...pedal, ...overrides } });
+
+		expect((await attempt({ categoryId: "music-gear/kazoos" })).status).toBe(404);
+		expect((await attempt({ categoryId: "music-gear/guitars" })).status).toBe(404);
+		const grade = await attempt({ conditionGrade: "new-with-tags" });
+		expect(grade.status).toBe(422);
+		expect(await grade.json()).toEqual({ error: "condition_grade_invalid" });
+	});
+
+	it("requires the maker's declaration where the niche asks for one", async () => {
+		const client = await payableSeller("Jo");
+		const mug = {
+			title: "Stoneware mug",
+			description: "Speckled glaze.",
+			categoryId: "handmade/ceramics",
+			conditionGrade: "made-to-order",
+			priceMinorUnits: 3200,
+			shippingMinorUnits: 600,
+			quantity: 2,
+		};
+		const refused = await client.request("/api/listings", { method: "POST", body: mug });
+		expect(refused.status).toBe(422);
+		expect(await refused.json()).toEqual({ error: "declaration_required" });
+
+		const accepted = await client.request("/api/listings", { method: "POST", body: { ...mug, declarationAccepted: true } });
+		expect(accepted.status).toBe(201);
+		expect((await accepted.json<{ listing: { condition: string } }>()).listing.condition).toBe(ListingCondition.MadeToOrder);
+	});
+});
+
+describe("a niche added as reference data only", () => {
+	it("accepts listings, filters them by facet and counts what each choice would return", async () => {
+		const { verticalId, categoryId } = await newNiche();
+		const client = await payableSeller("Kit");
+		const camera = (title: string, price: number, attributes: object, conditionGrade = "working") => ({
+			title,
+			description: "A film camera.",
+			categoryId,
+			conditionGrade,
+			attributes,
+			priceMinorUnits: price,
+			shippingMinorUnits: 1200,
+			quantity: 1,
+		});
+		await publish(client, camera("Pentax Spotmatic", 12000, { mount: "M42", format: "35mm" }));
+		await publish(client, camera("Praktica MTL3", 4000, { mount: "M42", format: "35mm" }, "untested"));
+		await publish(client, camera("Nikon FM2", 30000, { mount: "Nikon F", format: "35mm" }));
+		await publish(client, camera("Kiev 60", 15000, { mount: "M42", format: "120" }));
+
+		const missingMount = await client.request("/api/listings", { method: "POST", body: camera("Canon AE-1", 9000, {}) });
+		expect(missingMount.status).toBe(422);
+
+		const all = await browse(`vertical=${verticalId}`);
+		expect(all.total).toBe(4);
+		expect(all.facets).toEqual([
+			{ key: "mount", label: "Lens mount", type: AttributeType.Choice, unit: null, options: [{ value: "M42", count: 3 }, { value: "Nikon F", count: 1 }] },
+			{ key: "format", label: "Film format", type: AttributeType.Choice, unit: null, options: [{ value: "35mm", count: 3 }, { value: "120", count: 1 }] },
+		]);
+
+		const m42 = await browse(`category=${categoryId}&attr.mount=M42`);
+		expect(m42.listings.map((listing) => listing.title).sort()).toEqual(["Kiev 60", "Pentax Spotmatic", "Praktica MTL3"]);
+		expect(m42.facets.find((facet) => facet.key === "mount")?.options).toEqual([
+			{ value: "M42", count: 3 },
+			{ value: "Nikon F", count: 1 },
+		]);
+		expect(m42.facets.find((facet) => facet.key === "format")?.options).toEqual([
+			{ value: "35mm", count: 2 },
+			{ value: "120", count: 1 },
+		]);
+
+		const either = await browse(`vertical=${verticalId}&attr.mount=M42&attr.mount=Nikon%20F&attr.format=35mm`);
+		expect(either.total).toBe(3);
+
+		const cheapWorking = await browse(`vertical=${verticalId}&grade=working&max_price=20000&sort=price_asc`);
+		expect(cheapWorking.listings.map((listing) => listing.title)).toEqual(["Pentax Spotmatic", "Kiev 60"]);
+	});
+
+	it("finds listings by words in the title or description and forgives a typo", async () => {
+		const { verticalId, categoryId } = await newNiche();
+		const client = await payableSeller("Lou");
+		const base = { categoryId, conditionGrade: "working", attributes: { mount: "M42" }, priceMinorUnits: 5000, shippingMinorUnits: 0, quantity: 1 };
+		await publish(client, { ...base, title: "Olympus rangefinder", description: "Compact and quiet." });
+		await publish(client, { ...base, title: "Zenit E", description: "Heavy Soviet workhorse with a selenium meter." });
+
+		expect((await browse(`vertical=${verticalId}&q=selenium`)).listings.map((listing) => listing.title)).toEqual(["Zenit E"]);
+		const typo = await browse(`vertical=${verticalId}&q=olympos`);
+		expect(typo.listings.map((listing) => listing.title)).toEqual(["Olympus rangefinder"]);
+		expect(typo.sort).toBe("relevance");
+		expect((await browse(`vertical=${verticalId}&q=harpsichord`)).total).toBe(0);
+	});
+
+	it("answers not found for a niche or category that does not exist", async () => {
+		expect((await anonymous("/api/listings?vertical=typewriters")).status).toBe(404);
+		expect((await anonymous("/api/listings?category=music-gear/kazoos")).status).toBe(404);
+	});
+});
+
+describe("shops", () => {
+	it("shows a seller's public profile and only their listings", async () => {
+		const client = await payableSeller("Mo");
+		const id = await publish(client, pedal);
+		const { seller } = await (await client.request("/api/sellers/me")).json<{ seller: { id: string } }>();
+
+		const shop = await anonymous(`/api/shops/${seller.id}`);
+		expect(shop.status).toBe(200);
+		const body = await shop.json<{ shop: Record<string, unknown> }>();
+		expect(body.shop).toMatchObject({ id: seller.id, displayName: "Mo's shop" });
+		expect(body.shop).not.toHaveProperty("stripeAccountId");
+		expect(body.shop).not.toHaveProperty("userId");
+
+		const listings = await browse(`seller=${seller.id}`);
+		expect(listings.listings.map((listing) => listing.id)).toEqual([id]);
+		expect((await anonymous(`/api/shops/${crypto.randomUUID()}`)).status).toBe(404);
+	});
+});

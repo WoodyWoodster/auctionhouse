@@ -22,6 +22,7 @@ import { confirmDelivery, markShipped, payOutSubOrder, refundSubOrder } from "..
 import { settleCheckout } from "../src/use-cases/settle-checkout";
 import { startCheckout } from "../src/use-cases/start-checkout";
 import { type FakePayments, fakePayments } from "./fake-payments";
+import { CERAMICS_ROW } from "./fixtures";
 
 const PRICE = 3200;
 const SHIPPING = 600;
@@ -71,6 +72,7 @@ async function paidOrder(run: (paid: PaidOrder) => Promise<void>): Promise<void>
 				title: "Hand-thrown stoneware mug",
 				description: "Speckled glaze.",
 				condition: ListingCondition.New,
+				...CERAMICS_ROW,
 				status: ListingStatus.Active,
 				currency: Currency.USD,
 				priceMinorUnits: PRICE,

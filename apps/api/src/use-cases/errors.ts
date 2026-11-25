@@ -5,6 +5,12 @@ export const UseCaseErrorCode = {
 	ListingNotFound: "listing_not_found",
 	ListingNotDraft: "listing_not_draft",
 	ListingUnavailable: "listing_unavailable",
+	CategoryNotFound: "category_not_found",
+	ConditionGradeInvalid: "condition_grade_invalid",
+	AttributesInvalid: "attributes_invalid",
+	DeclarationRequired: "declaration_required",
+	PhotosRequired: "photos_required",
+	ShopNotFound: "shop_not_found",
 	ImageTooLarge: "image_too_large",
 	ImageTypeUnsupported: "image_type_unsupported",
 	TooManyImages: "too_many_images",
@@ -27,6 +33,12 @@ const STATUS_BY_CODE = {
 	[UseCaseErrorCode.ListingNotFound]: 404,
 	[UseCaseErrorCode.ListingNotDraft]: 409,
 	[UseCaseErrorCode.ListingUnavailable]: 409,
+	[UseCaseErrorCode.CategoryNotFound]: 404,
+	[UseCaseErrorCode.ConditionGradeInvalid]: 422,
+	[UseCaseErrorCode.AttributesInvalid]: 422,
+	[UseCaseErrorCode.DeclarationRequired]: 422,
+	[UseCaseErrorCode.PhotosRequired]: 409,
+	[UseCaseErrorCode.ShopNotFound]: 404,
 	[UseCaseErrorCode.ImageTooLarge]: 413,
 	[UseCaseErrorCode.ImageTypeUnsupported]: 415,
 	[UseCaseErrorCode.TooManyImages]: 409,
@@ -42,7 +54,10 @@ const STATUS_BY_CODE = {
 } as const satisfies Record<UseCaseErrorCode, number>;
 
 export class UseCaseError extends Error {
-	constructor(readonly code: UseCaseErrorCode) {
+	constructor(
+		readonly code: UseCaseErrorCode,
+		readonly details?: Readonly<Record<string, unknown>>,
+	) {
 		super(code);
 	}
 

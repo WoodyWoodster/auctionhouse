@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import type { AppEnv } from "./context";
 import { authRoutes } from "./routes/auth";
 import { cartRoutes } from "./routes/cart";
+import { catalogueRoutes } from "./routes/catalogue";
 import { checkoutRoutes } from "./routes/checkout";
 import { fulfilmentRoutes } from "./routes/fulfilment";
 import { imageRoutes } from "./routes/images";
@@ -16,7 +17,7 @@ export { ListingDO } from "./durable-objects/listing-do";
 const app = new Hono<AppEnv>()
 	.onError((error, c) => {
 		if (error instanceof UseCaseError) {
-			return c.json({ error: error.code }, error.status);
+			return c.json({ error: error.code, ...(error.details ? { details: error.details } : {}) }, error.status);
 		}
 		console.error(JSON.stringify({ message: "unhandled_error", error: String(error), path: c.req.path }));
 		return c.json({ error: "internal_error" }, 500);
@@ -28,6 +29,7 @@ const app = new Hono<AppEnv>()
 	.route("/api/images", imageRoutes)
 	.route("/api/cart", cartRoutes)
 	.route("/api/webhooks/stripe", stripeWebhook)
+	.route("/api", catalogueRoutes)
 	.route("/api", checkoutRoutes)
 	.route("/api", fulfilmentRoutes);
 

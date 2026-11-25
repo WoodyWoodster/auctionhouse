@@ -24,6 +24,7 @@ import { describe, expect, it } from "vitest";
 import { abandonCheckout, SettlementOutcome, settleCheckout } from "../src/use-cases/settle-checkout";
 import { holdIdFor, startCheckout } from "../src/use-cases/start-checkout";
 import { type FakePayments, fakePayments } from "./fake-payments";
+import { CERAMICS_ROW } from "./fixtures";
 
 const PRICE = 3200;
 const SHIPPING = 600;
@@ -69,6 +70,7 @@ async function market(run: (market: Market) => Promise<void>): Promise<void> {
 			title: "Hand-thrown stoneware mug",
 			description: "Speckled glaze.",
 			condition: ListingCondition.New,
+			...CERAMICS_ROW,
 			status: ListingStatus.Active,
 			currency: Currency.USD,
 			priceMinorUnits: PRICE,
@@ -82,6 +84,7 @@ async function market(run: (market: Market) => Promise<void>): Promise<void> {
 				title: "Hand-thrown stoneware mug",
 				description: "Speckled glaze.",
 				condition: ListingCondition.New,
+				...CERAMICS_ROW,
 				status: ListingStatus.Active,
 				currency: Currency.USD,
 				priceMinorUnits: PRICE,
