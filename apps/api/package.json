@@ -2,7 +2,9 @@
 	"name": "@auctionhouse/api",
 	"private": true,
 	"type": "module",
-	"exports": { ".": "./src/index.ts" },
+	"exports": {
+		".": "./src/index.ts"
+	},
 	"scripts": {
 		"dev": "wrangler dev",
 		"deploy": "wrangler deploy",
@@ -11,8 +13,10 @@
 		"test": "vitest run"
 	},
 	"dependencies": {
+		"@auctionhouse/db": "workspace:*",
 		"@auctionhouse/domain": "workspace:*",
-		"hono": "^4"
+		"hono": "^4",
+		"stripe": "^23.2.0"
 	},
 	"devDependencies": {
 		"@cloudflare/vitest-plugin": "^1.9.2",

@@ -9,6 +9,13 @@
 		"traces": { "enabled": true }
 	},
 	"upload_source_maps": true,
+	"workers_dev": false,
+	"preview_urls": false,
+	"placement": { "mode": "targeted", "region": "aws:us-west-2" },
+	"hyperdrive": [
+		{ "binding": "DB", "id": "e0c85f60e78b4f0a881025789458c32f", "localConnectionString": "postgresql://postgres:postgres@localhost:5432/auctionhouse" },
+		{ "binding": "DB_READ", "id": "cd58054995c448edabe625311eb28dd0", "localConnectionString": "postgresql://postgres:postgres@localhost:5432/auctionhouse" }
+	],
 	"durable_objects": {
 		"bindings": [{ "name": "LISTING", "class_name": "ListingDO" }]
 	},
