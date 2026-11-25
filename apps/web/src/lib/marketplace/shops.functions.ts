@@ -1,11 +1,11 @@
 import { createServerFn } from '@tanstack/react-start'
-import { API_PATH } from './api-paths'
+import { API_PATH } from '@auctionhouse/api-client'
 import { findPublic } from './api.server'
-import { type BrowseSearch, readBrowseFilters } from './browse'
+import { type BrowseSearch, readBrowseFilters } from '@auctionhouse/api-client'
 import { loadBrowse, toBrowsePage } from './browse.server'
 import { loadCatalogue } from './catalogue.server'
-import { readShopBody, readShopReviewsBody } from './read'
-import type { ShopPage, ShopReview } from './types'
+import { readShopBody, readShopReviewsBody } from '@auctionhouse/api-client'
+import type { ShopPage, ShopReview } from '@auctionhouse/api-client'
 
 interface ShopPageInput {
   id: string

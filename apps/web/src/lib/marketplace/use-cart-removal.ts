@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useFocusRequest } from '#/lib/forms/use-focus-request'
 import { cartListingIds } from './cart'
-import type { Cart, CartItem } from './types'
+import type { Cart, CartItem } from '@auctionhouse/api-client'
 
 interface RemovalFeedback {
   notice: string

@@ -2,9 +2,9 @@ import { Currency } from '@auctionhouse/domain'
 import { SelectField } from '#/components/forms/SelectField'
 import { TextField } from '#/components/forms/TextField'
 import { NativeSelectOption } from '#/components/ui/native-select'
-import type { ShippingProfile } from '#/lib/marketplace/types'
-import { SHIPPING_PROFILE_LIMITS } from '#/lib/marketplace/limits'
-import { formatMoney } from '#/lib/money'
+import type { ShippingProfile } from '@auctionhouse/api-client'
+import { SHIPPING_PROFILE_LIMITS } from '@auctionhouse/api-client'
+import { formatMoney } from '@auctionhouse/api-client'
 
 export const ONE_OFF_SHIPPING = ''
 

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { photoAlt } from '#/lib/marketplace/photos'
-import type { ListingImage } from '#/lib/marketplace/types'
+import type { ListingImage } from '@auctionhouse/api-client'
 import { cn } from '#/lib/utils'
 
 interface ListingGalleryProps {

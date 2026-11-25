@@ -1,5 +1,5 @@
-import { addressLines } from '#/lib/marketplace/address'
-import type { PostalAddress as Address } from '#/lib/marketplace/types'
+import { addressLines } from '@auctionhouse/api-client'
+import type { PostalAddress as Address } from '@auctionhouse/api-client'
 
 interface PostalAddressProps {
   heading: string

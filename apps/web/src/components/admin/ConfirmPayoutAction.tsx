@@ -8,7 +8,7 @@ import {
   type PayoutAction,
   isAlreadyHandled,
 } from '#/lib/marketplace/admin-actions'
-import type { HeldPayout } from '#/lib/marketplace/types'
+import type { HeldPayout } from '@auctionhouse/api-client'
 import { useApiAction } from '#/lib/marketplace/use-api-action'
 
 interface ConfirmPayoutActionProps {

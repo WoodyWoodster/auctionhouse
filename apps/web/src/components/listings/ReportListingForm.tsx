@@ -7,7 +7,7 @@ import { Button } from '#/components/ui/button'
 import { FieldGroup } from '#/components/ui/field'
 import { focusNamedField } from '#/lib/forms/focus-field'
 import { useForm } from '#/lib/forms/use-form'
-import { REPORT_REASON_LABEL } from '#/lib/marketplace/labels'
+import { REPORT_REASON_LABEL } from '@auctionhouse/api-client'
 import {
   REPORT_OUTCOME,
   type ReportOutcome,

@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { RatingSummary } from '#/components/marketplace/RatingSummary'
-import type { Shop } from '#/lib/marketplace/types'
+import type { Shop } from '@auctionhouse/api-client'
 import { ROUTES } from '#/lib/site'
 
 export function SellerLink({ shop }: { shop: Shop }) {

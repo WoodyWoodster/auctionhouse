@@ -1,6 +1,6 @@
 import { ListingCondition, ListingStatus } from '@auctionhouse/domain'
-import { toDecimalAmount } from '#/lib/money'
-import type { GradedListing, ProductStructuredData } from './types'
+import { toDecimalAmount } from '@auctionhouse/api-client'
+import type { GradedListing, ProductStructuredData } from '@auctionhouse/api-client'
 
 const SCHEMA_CONTEXT = 'https://schema.org'
 

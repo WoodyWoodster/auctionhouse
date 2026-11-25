@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { ApiResult } from './api-client'
-import type { ApiFailure } from './api-errors'
+import type { ApiFailure } from '@auctionhouse/api-client'
 
 interface ApiActionOptions<Value> {
   request: () => Promise<ApiResult<Value>>

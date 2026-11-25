@@ -7,7 +7,7 @@ import {
   checkOutCart,
   describeCartCheckoutFailure,
 } from '#/lib/marketplace/cart'
-import type { Cart } from '#/lib/marketplace/types'
+import type { Cart } from '@auctionhouse/api-client'
 import { useApiAction } from '#/lib/marketplace/use-api-action'
 
 const HEADING_ID = 'cart-summary-heading'

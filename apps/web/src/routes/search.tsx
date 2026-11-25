@@ -8,7 +8,7 @@ import {
   queryOnly,
   readBrowseFilters,
   toBrowseSearch,
-} from '#/lib/marketplace/browse'
+} from '@auctionhouse/api-client'
 import { getSearchPage } from '#/lib/marketplace/browse.functions'
 import { pageTitle, ROUTES } from '#/lib/site'
 import { cn } from '#/lib/utils'

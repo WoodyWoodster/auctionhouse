@@ -5,8 +5,8 @@ import {
   type ApiFailure,
   type ApiMessages,
   describeApiFailure,
-} from './api-errors'
-import { API_PATH } from './api-paths'
+} from '@auctionhouse/api-client'
+import { API_PATH } from '@auctionhouse/api-client'
 
 export const REPORT_OUTCOME = {
   sent: 'sent',

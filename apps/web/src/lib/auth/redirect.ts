@@ -1,5 +1,5 @@
 import { redirect } from '@tanstack/react-router'
-import type { Authed } from '#/lib/marketplace/types'
+import type { Authed } from '@auctionhouse/api-client'
 import { ROUTES } from '#/lib/site'
 
 const PATH_PREFIX = '/'

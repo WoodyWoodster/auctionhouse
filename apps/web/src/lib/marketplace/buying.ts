@@ -4,8 +4,8 @@ import {
   type ApiFailure,
   type ApiMessages,
   describeApiFailure,
-} from './api-errors'
-import { API_PATH } from './api-paths'
+} from '@auctionhouse/api-client'
+import { API_PATH } from '@auctionhouse/api-client'
 
 const CONFIRM_MESSAGES: ApiMessages = {
   [API_ERROR.subOrderWrongState]:

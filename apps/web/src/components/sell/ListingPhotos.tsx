@@ -1,5 +1,5 @@
 import { photoAlt } from '#/lib/marketplace/photos'
-import type { Listing } from '#/lib/marketplace/types'
+import type { Listing } from '@auctionhouse/api-client'
 import { PhotoThumbnail } from './PhotoThumbnail'
 
 export function ListingPhotos({ listing }: { listing: Listing }) {

@@ -1,5 +1,5 @@
-import type { ApiFailure } from './api-errors'
-import { readErrorCode, readErrorDetails } from './read'
+import type { ApiFailure } from '@auctionhouse/api-client'
+import { readErrorCode, readErrorDetails } from '@auctionhouse/api-client'
 
 const CONTENT_TYPE_HEADER = 'content-type'
 const JSON_HEADERS = { [CONTENT_TYPE_HEADER]: 'application/json' } as const

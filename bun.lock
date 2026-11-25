@@ -21,6 +21,7 @@
         "@auctionhouse/db": "workspace:*",
         "@auctionhouse/domain": "workspace:*",
         "@better-auth/drizzle-adapter": "^1.7.28",
+        "@better-auth/expo": "1.7.28",
         "@hono/zod-validator": "^0.9.1",
         "@modelcontextprotocol/server": "2.4.0",
         "agents": "^0.34.0",
@@ -39,6 +40,7 @@
     "apps/web": {
       "name": "@auctionhouse/web",
       "dependencies": {
+        "@auctionhouse/api-client": "workspace:*",
         "@auctionhouse/domain": "workspace:*",
         "@fontsource-variable/atkinson-hyperlegible-next": "^5.3.0",
         "@fontsource-variable/bricolage-grotesque": "^5.3.0",
@@ -67,6 +69,15 @@
         "typescript": "^6.0.2",
         "vite": "^8.0.0",
         "wrangler": "^4.168.0",
+      },
+    },
+    "packages/api-client": {
+      "name": "@auctionhouse/api-client",
+      "dependencies": {
+        "@auctionhouse/domain": "workspace:*",
+      },
+      "devDependencies": {
+        "typescript": "^6.0.2",
       },
     },
     "packages/db": {
@@ -110,6 +121,8 @@
     "@alchemy.run/sql": ["@alchemy.run/sql@2.0.0-beta.87", "", { "peerDependencies": { "@effect/sql-libsql": "^4.1.4", "@effect/sql-mysql2": "^4.1.4", "@effect/sql-pg": "^4.1.4", "alchemy": "2.0.0-beta.87", "effect": "^4.1.4", "mysql2": "^3.24.2", "pg": "^8.22.0" }, "optionalPeers": ["@effect/sql-libsql", "@effect/sql-mysql2", "@effect/sql-pg", "mysql2", "pg"] }, "sha512-vuMfb1hMRe1uZ0sYJFdDDLt4HGY/h/2U5kWIJk/tCG+pBwrE0ipNhdEgyGGuw0LSzDNFUI44rc995LBpg9KRFw=="],
 
     "@auctionhouse/api": ["@auctionhouse/api@workspace:apps/api"],
+
+    "@auctionhouse/api-client": ["@auctionhouse/api-client@workspace:packages/api-client"],
 
     "@auctionhouse/db": ["@auctionhouse/db@workspace:packages/db"],
 
@@ -172,6 +185,8 @@
     "@better-auth/core": ["@better-auth/core@1.7.28", "", { "dependencies": { "@standard-schema/spec": "^1.1.0", "zod": "^4.5.4" }, "peerDependencies": { "@better-auth/utils": "^0.4.2 || ^0.5.0", "@better-fetch/fetch": "1.3.3", "@opentelemetry/api": "^1.9.0", "better-call": "~1.4.5", "jose": "^6.1.0", "kysely": "^0.28.5 || ^0.29.0", "nanostores": "^1.0.1" }, "optionalPeers": ["@opentelemetry/api"] }, "sha512-hg2RD1FWup0zAbdVG+LqOquho7LW166OzcQXFp05a/GKlLZyYzhSDussFd5Rlzh8sNnwWKeiSK5Wz3QEBzoWWA=="],
 
     "@better-auth/drizzle-adapter": ["@better-auth/drizzle-adapter@1.7.28", "", { "peerDependencies": { "@better-auth/core": "^1.7.28", "@better-auth/utils": "^0.4.2 || ^0.5.0", "drizzle-orm": "^0.45.2 || >=1.0.0-rc.1 <2.0.0" }, "optionalPeers": ["drizzle-orm"] }, "sha512-L8Xw/3hDpXvEZwlPAOogpgFSQ8sPunGQM3BG6dFXWZkXRIXjp3ZJOITu2oS2oWkIRn7L/8V1FGJJY6pbqYmraQ=="],
+
+    "@better-auth/expo": ["@better-auth/expo@1.7.28", "", { "dependencies": { "@better-fetch/fetch": "1.3.3", "zod": "^4.5.4" }, "peerDependencies": { "@better-auth/core": "^1.7.28", "better-auth": "^1.7.28", "better-call": "~1.4.5", "expo-constants": ">=17.0.0", "expo-linking": ">=7.0.0", "expo-network": ">=8.0.7", "expo-secure-store": ">=12.5.0", "expo-web-browser": ">=14.0.0" }, "optionalPeers": ["expo-constants", "expo-linking", "expo-network", "expo-secure-store", "expo-web-browser"] }, "sha512-1Ru01RBAFJxNuzw9gi1pLtO+fCec8xhHXw7IHjiWUHwfnx1FN4oEnywm0wFV+Eq1+3EkDFFVuQzByK6WeMpthA=="],
 
     "@better-auth/kysely-adapter": ["@better-auth/kysely-adapter@1.7.28", "", { "peerDependencies": { "@better-auth/core": "^1.7.28", "@better-auth/utils": "^0.4.2 || ^0.5.0", "kysely": "^0.28.17 || ^0.29.0" }, "optionalPeers": ["kysely"] }, "sha512-4YVzRfcGtyrFaltk0Nv9TnN6bba2KUxP6pSmw+lqt5KO6vnXSg1gpTGAgZwuMKhpvVLvnO7Eilc+CWXet2c3Gg=="],
 

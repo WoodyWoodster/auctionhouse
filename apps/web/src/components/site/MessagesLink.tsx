@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { Button } from '#/components/ui/button'
-import { unreadLabel } from '#/lib/marketplace/conversations'
+import { unreadLabel } from '@auctionhouse/api-client'
 import { ROUTES } from '#/lib/site'
 
 export function MessagesLink({ unreadCount }: { unreadCount: number }) {

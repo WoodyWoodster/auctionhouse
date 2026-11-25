@@ -1,14 +1,14 @@
 import { type AttributeValues, validateAttributes } from '@auctionhouse/domain'
 import { useState } from 'react'
-import { currentYear, describeAttributeIssue } from './attributes'
+import { currentYear, describeAttributeIssue } from '@auctionhouse/api-client'
 import {
   attributesInCategory,
   findCategory,
   findVertical,
   gradesFor,
   leafCategoryChoices,
-} from './catalogue'
-import type { AttributeProblem, Catalogue, CatalogueAttribute } from './types'
+} from '@auctionhouse/api-client'
+import type { AttributeProblem, Catalogue, CatalogueAttribute } from '@auctionhouse/api-client'
 
 export const CLASSIFICATION_FIELD = {
   vertical: 'vertical',

@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { Button } from '#/components/ui/button'
-import type { Account } from '#/lib/marketplace/types'
+import type { Account } from '@auctionhouse/api-client'
 import { ROUTES } from '#/lib/site'
 import { CartLink } from './CartLink'
 import { MessagesLink } from './MessagesLink'

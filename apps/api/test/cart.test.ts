@@ -16,7 +16,7 @@ import { settleCheckout } from "../src/use-cases/settle-checkout";
 import { startCheckout } from "../src/use-cases/start-checkout";
 import { fakePayments } from "./fake-payments";
 import { CERAMICS_ROW } from "./fixtures";
-import { anonymous } from "./helpers";
+import { anonymous, signUp } from "./helpers";
 
 const urls = {
 	successUrl: (orderId: string) => `https://app.example/orders/${orderId}`,
@@ -331,6 +331,17 @@ describe("universal cart", () => {
 
 			socket.close(1000);
 		});
+	});
+
+	it("sends app buyers back to the app after paying", async () => {
+		const buyer = await signUp("Appy");
+		const empty = await buyer.request("/api/cart/checkout", { method: "POST", body: { returnTo: "app" } });
+		expect(empty.status).toBe(409);
+		const orderId = crypto.randomUUID();
+		const back = await anonymous(`/api/app-return/orders/${orderId}`);
+		expect(back.status).toBe(302);
+		expect(back.headers.get("location")).toBe(`auctionhouse://orders/${orderId}`);
+		expect((await anonymous("/api/app-return/orders/not-an-id")).status).toBe(400);
 	});
 
 	it("refuses a plain request on the live cart connection and requires sign-in over HTTP", async () => {

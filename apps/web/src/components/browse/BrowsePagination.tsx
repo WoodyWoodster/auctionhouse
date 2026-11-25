@@ -4,8 +4,8 @@ import {
   type BrowseFilters,
   pageCount,
   toBrowseSearch,
-} from '#/lib/marketplace/browse'
-import type { BrowsePage } from '#/lib/marketplace/types'
+} from '@auctionhouse/api-client'
+import type { BrowsePage } from '@auctionhouse/api-client'
 
 interface BrowsePaginationProps {
   filters: BrowseFilters

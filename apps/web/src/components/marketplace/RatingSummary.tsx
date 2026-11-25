@@ -2,7 +2,7 @@ import {
   averageRatingLabel,
   reviewCountLabel,
 } from '#/lib/marketplace/reviews'
-import type { ReviewSummary } from '#/lib/marketplace/types'
+import type { ReviewSummary } from '@auctionhouse/api-client'
 
 export function RatingSummary({ summary }: { summary: ReviewSummary }) {
   const average = averageRatingLabel(summary)

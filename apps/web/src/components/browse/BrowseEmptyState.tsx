@@ -7,7 +7,7 @@ import {
   NO_FILTERS,
   queryOnly,
   toBrowseSearch,
-} from '#/lib/marketplace/browse'
+} from '@auctionhouse/api-client'
 import { ROUTES } from '#/lib/site'
 
 interface BrowseEmptyStateProps {

@@ -10,7 +10,7 @@ import {
   describeReportFailure,
   reportProblem,
 } from '#/lib/marketplace/buying'
-import { PROBLEM_REPORT_LIMITS } from '#/lib/marketplace/limits'
+import { PROBLEM_REPORT_LIMITS } from '@auctionhouse/api-client'
 import { validateProblemDescription } from '#/lib/marketplace/validation'
 
 const DESCRIPTION_FIELD = 'description'

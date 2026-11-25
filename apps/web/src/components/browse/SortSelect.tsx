@@ -10,7 +10,7 @@ import {
   onFirstPage,
   SORT_LABEL,
   sortChoices,
-} from '#/lib/marketplace/browse'
+} from '@auctionhouse/api-client'
 
 interface SortSelectProps {
   filters: BrowseFilters

@@ -8,7 +8,7 @@ import {
   PHOTO_MESSAGE,
   uploadPhoto,
 } from './photos'
-import type { ListingImage } from './types'
+import type { ListingImage } from '@auctionhouse/api-client'
 
 export const UPLOAD_STATE = {
   waiting: 'waiting',

@@ -1,7 +1,7 @@
 import { RatingSummary } from '#/components/marketplace/RatingSummary'
-import { formatDate } from '#/lib/dates'
-import { REGION_LABEL, TRADER_STATUS_LABEL } from '#/lib/marketplace/labels'
-import type { Shop } from '#/lib/marketplace/types'
+import { formatDate } from '@auctionhouse/api-client'
+import { REGION_LABEL, TRADER_STATUS_LABEL } from '@auctionhouse/api-client'
+import type { Shop } from '@auctionhouse/api-client'
 
 export function ShopHeader({ shop }: { shop: Shop }) {
   return (

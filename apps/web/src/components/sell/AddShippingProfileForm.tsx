@@ -5,8 +5,8 @@ import { TextField } from '#/components/forms/TextField'
 import { Button } from '#/components/ui/button'
 import { FieldGroup } from '#/components/ui/field'
 import { useForm } from '#/lib/forms/use-form'
-import { API_MESSAGE } from '#/lib/marketplace/api-errors'
-import { SHIPPING_PROFILE_LIMITS } from '#/lib/marketplace/limits'
+import { API_MESSAGE } from '@auctionhouse/api-client'
+import { SHIPPING_PROFILE_LIMITS } from '@auctionhouse/api-client'
 import {
   createShippingProfile,
   describeShippingProfileFailure,
@@ -15,7 +15,7 @@ import {
   shippingValidator,
   validateShippingProfileName,
 } from '#/lib/marketplace/validation'
-import { parseDollars } from '#/lib/money'
+import { parseDollars } from '@auctionhouse/api-client'
 
 const VALIDATORS = {
   name: validateShippingProfileName,

@@ -1,4 +1,4 @@
-import type { HoldDetails } from '#/lib/marketplace/fulfilment'
+import type { HoldDetails } from '@auctionhouse/api-client'
 
 export function HoldNotice({ hold }: { hold: HoldDetails }) {
   return (

@@ -7,7 +7,7 @@ import {
   FieldSet,
 } from '#/components/ui/field'
 import { Input } from '#/components/ui/input'
-import { BROWSE_PARAM } from '#/lib/marketplace/browse'
+import { BROWSE_PARAM } from '@auctionhouse/api-client'
 
 interface PriceRangeFieldsProps {
   minPrice: string

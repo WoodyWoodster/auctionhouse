@@ -12,8 +12,8 @@ import {
   NO_FILTERS,
   toBrowseSearch,
   toggleValue,
-} from '#/lib/marketplace/browse'
-import type { ConditionGrade, FilterGroup } from '#/lib/marketplace/types'
+} from '@auctionhouse/api-client'
+import type { ConditionGrade, FilterGroup } from '@auctionhouse/api-client'
 import { useFilterDraft } from '#/lib/marketplace/use-filter-draft'
 import { FilterCheckboxGroup } from './FilterCheckboxGroup'
 import { PriceRangeFields } from './PriceRangeFields'

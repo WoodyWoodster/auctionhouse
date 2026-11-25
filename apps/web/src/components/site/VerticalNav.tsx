@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { CONTAINER_CLASS } from '#/lib/layout'
-import type { NavVertical } from '#/lib/marketplace/types'
+import type { NavVertical } from '@auctionhouse/api-client'
 import { ROUTES } from '#/lib/site'
 import { cn } from '#/lib/utils'
 

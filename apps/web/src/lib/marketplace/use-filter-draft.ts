@@ -3,7 +3,7 @@ import {
   type BrowseFilters,
   onFirstPage,
   toBrowseSearch,
-} from './browse'
+} from '@auctionhouse/api-client'
 
 export function useFilterDraft(
   applied: BrowseFilters,

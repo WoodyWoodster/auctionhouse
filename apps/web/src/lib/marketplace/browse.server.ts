@@ -1,20 +1,20 @@
-import { parseDollars } from '#/lib/money'
-import { API_PATH } from './api-paths'
+import { parseDollars } from '@auctionhouse/api-client'
+import { API_PATH } from '@auctionhouse/api-client'
 import { findPublic } from './api.server'
 import {
   ATTRIBUTE_PARAM_PREFIX,
   BROWSE_PARAM,
   type BrowseFilters,
-} from './browse'
-import { gradeListings } from './catalogue'
-import { readBrowseBody } from './read'
+} from '@auctionhouse/api-client'
+import { gradeListings } from '@auctionhouse/api-client'
+import { readBrowseBody } from '@auctionhouse/api-client'
 import type {
   BrowsePage,
   BrowseResult,
   Catalogue,
   CatalogueAttribute,
   FilterGroup,
-} from './types'
+} from '@auctionhouse/api-client'
 
 const SCOPE_PARAM = {
   vertical: 'vertical',

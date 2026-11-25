@@ -4,7 +4,7 @@ import {
   PROBLEM_WINDOW_DAYS,
   SubOrderStatus,
 } from '@auctionhouse/domain'
-import { formatDate } from '#/lib/dates'
+import { formatDate } from './dates'
 import type { SubOrder } from './types'
 
 const MS_PER_DAY = 86_400_000

@@ -6,7 +6,7 @@ import {
   BROWSE_LIMITS,
   BROWSE_PARAM,
   queryOnly,
-} from '#/lib/marketplace/browse'
+} from '@auctionhouse/api-client'
 import { ROUTES } from '#/lib/site'
 
 export function HeaderSearch() {

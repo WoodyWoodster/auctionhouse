@@ -11,10 +11,10 @@ import {
   type ApiFailure,
   type ApiMessages,
   describeApiFailure,
-} from './api-errors'
-import { API_PATH } from './api-paths'
-import { readListingImageBody } from './read'
-import type { ListingImage } from './types'
+} from '@auctionhouse/api-client'
+import { API_PATH } from '@auctionhouse/api-client'
+import { readListingImageBody } from '@auctionhouse/api-client'
+import type { ListingImage } from '@auctionhouse/api-client'
 
 const BYTES_PER_MB = 1024 * 1024
 const MAX_IMAGE_MB = MAX_IMAGE_BYTES / BYTES_PER_MB

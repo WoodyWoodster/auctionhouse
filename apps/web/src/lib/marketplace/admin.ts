@@ -5,9 +5,9 @@ import {
   type ApiFailure,
   type ApiMessages,
   describeApiFailure,
-} from './api-errors'
-import { API_PATH } from './api-paths'
-import type { TaxJurisdiction } from './types'
+} from '@auctionhouse/api-client'
+import { API_PATH } from '@auctionhouse/api-client'
+import type { TaxJurisdiction } from '@auctionhouse/api-client'
 
 export const LEDGER_CURRENCY = Currency.USD
 

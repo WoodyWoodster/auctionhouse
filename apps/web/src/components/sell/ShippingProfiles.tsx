@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { ShippingProfile } from '#/lib/marketplace/types'
+import type { ShippingProfile } from '@auctionhouse/api-client'
 import { AddShippingProfileForm } from './AddShippingProfileForm'
 import { ShippingProfileRow } from './ShippingProfileRow'
 

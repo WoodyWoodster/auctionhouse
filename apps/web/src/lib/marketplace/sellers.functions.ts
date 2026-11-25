@@ -1,15 +1,15 @@
 import { createServerFn } from '@tanstack/react-start'
-import { API_PATH } from './api-paths'
+import { API_PATH } from '@auctionhouse/api-client'
 import { getAuthed } from './api.server'
-import { gradeListings } from './catalogue'
+import { gradeListings } from '@auctionhouse/api-client'
 import { loadCatalogue } from './catalogue.server'
 import {
   readSalesBody,
   readSellerBody,
   readSellerListingsBody,
   readShippingProfilesBody,
-} from './read'
-import type { Authed, SellerDashboard, SellerSales } from './types'
+} from '@auctionhouse/api-client'
+import type { Authed, SellerDashboard, SellerSales } from '@auctionhouse/api-client'
 
 export const getSellerDashboard = createServerFn({ method: 'GET' }).handler(
   async (): Promise<Authed<SellerDashboard>> => {

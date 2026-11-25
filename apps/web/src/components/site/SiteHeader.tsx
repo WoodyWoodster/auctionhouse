@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import type { SessionUser } from '#/lib/auth/session'
-import type { Account, NavVertical } from '#/lib/marketplace/types'
+import type { Account, NavVertical } from '@auctionhouse/api-client'
 import { CONTAINER_CLASS } from '#/lib/layout'
 import { ROUTES, SITE } from '#/lib/site'
 import { cn } from '#/lib/utils'

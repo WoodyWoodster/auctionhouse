@@ -1,7 +1,7 @@
 import { useRouter } from '@tanstack/react-router'
 import { useEffect } from 'react'
-import { API_PATH } from './api-paths'
-import { readMessageType } from './read'
+import { API_PATH } from '@auctionhouse/api-client'
+import { readMessageType } from '@auctionhouse/api-client'
 
 const LIVE_CART_MESSAGE = { changed: 'changed' } as const
 const PAGE_PROTOCOL = { secure: 'https:' } as const

@@ -1,4 +1,4 @@
-import type { ListingImage } from '#/lib/marketplace/types'
+import type { ListingImage } from '@auctionhouse/api-client'
 
 const FRAME_CLASS = 'aspect-4/3 w-full border-b bg-muted'
 

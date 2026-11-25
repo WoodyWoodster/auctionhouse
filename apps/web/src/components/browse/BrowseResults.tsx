@@ -1,6 +1,6 @@
 import { ListingGrid } from '#/components/listings/ListingGrid'
-import { type BrowseFilters, describeTotal } from '#/lib/marketplace/browse'
-import type { BrowsePage } from '#/lib/marketplace/types'
+import { type BrowseFilters, describeTotal } from '@auctionhouse/api-client'
+import type { BrowsePage } from '@auctionhouse/api-client'
 import { BrowseEmptyState } from './BrowseEmptyState'
 import { BrowsePagination } from './BrowsePagination'
 import { SortSelect } from './SortSelect'

@@ -6,7 +6,7 @@ import { TextField } from '#/components/forms/TextField'
 import { Button } from '#/components/ui/button'
 import { FieldGroup } from '#/components/ui/field'
 import { useForm } from '#/lib/forms/use-form'
-import { TRADER_STATUS_LABEL } from '#/lib/marketplace/labels'
+import { TRADER_STATUS_LABEL } from '@auctionhouse/api-client'
 import {
   describeRegisterFailure,
   registerSeller,

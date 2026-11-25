@@ -11,9 +11,9 @@ import {
   unavailableLabel,
   unavailableNote,
 } from '#/lib/marketplace/cart'
-import type { CartItem } from '#/lib/marketplace/types'
+import type { CartItem } from '@auctionhouse/api-client'
 import { useApiAction } from '#/lib/marketplace/use-api-action'
-import { formatMoney } from '#/lib/money'
+import { formatMoney } from '@auctionhouse/api-client'
 import { ROUTES } from '#/lib/site'
 import { cn } from '#/lib/utils'
 import { CartItemPhoto } from './CartItemPhoto'

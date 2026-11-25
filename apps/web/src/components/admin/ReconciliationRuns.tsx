@@ -1,4 +1,4 @@
-import type { ReconciliationRun } from '#/lib/marketplace/types'
+import type { ReconciliationRun } from '@auctionhouse/api-client'
 import { AdminSection } from './AdminSection'
 import { ReconciliationRunCard } from './ReconciliationRunCard'
 

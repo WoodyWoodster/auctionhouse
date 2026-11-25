@@ -1,6 +1,6 @@
 import { AmountList } from '#/components/marketplace/AmountList'
 import { CART_CURRENCY } from '#/lib/marketplace/cart'
-import type { CartGroup, CartItem } from '#/lib/marketplace/types'
+import type { CartGroup, CartItem } from '@auctionhouse/api-client'
 import { CartItemRow } from './CartItemRow'
 
 interface CartSellerGroupProps {

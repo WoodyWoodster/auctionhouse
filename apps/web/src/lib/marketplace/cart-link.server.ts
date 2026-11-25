@@ -1,9 +1,9 @@
-import { API_ERROR, HTTP_STATUS } from './api-errors'
-import { API_PATH } from './api-paths'
+import { API_ERROR, HTTP_STATUS } from '@auctionhouse/api-client'
+import { API_PATH } from '@auctionhouse/api-client'
 import { postAsVisitor } from './api.server'
 import { CART_LINK_FAILURE, type CartLinkFailure } from './cart-link'
-import { readErrorCode } from './read'
-import type { Authed } from './types'
+import { readErrorCode } from '@auctionhouse/api-client'
+import type { Authed } from '@auctionhouse/api-client'
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i

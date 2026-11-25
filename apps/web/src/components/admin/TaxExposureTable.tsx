@@ -5,8 +5,8 @@ import {
   formatShare,
   taxStatusLabel,
 } from '#/lib/marketplace/admin'
-import type { TaxJurisdiction } from '#/lib/marketplace/types'
-import { formatMoney } from '#/lib/money'
+import type { TaxJurisdiction } from '@auctionhouse/api-client'
+import { formatMoney } from '@auctionhouse/api-client'
 import { cn } from '#/lib/utils'
 import { AdminSection } from './AdminSection'
 import { AdminTable, CELL_CLASS, NUMBER_CELL_CLASS } from './AdminTable'

@@ -1,6 +1,6 @@
 import { AmountList } from '#/components/marketplace/AmountList'
 import { PriceTag } from '#/components/marketplace/PriceTag'
-import type { Listing } from '#/lib/marketplace/types'
+import type { Listing } from '@auctionhouse/api-client'
 import { AddToCartButton } from './AddToCartButton'
 import { BuyNowButton } from './BuyNowButton'
 

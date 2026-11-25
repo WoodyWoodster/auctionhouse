@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { PriceTag } from '#/components/marketplace/PriceTag'
 import { ShippingCost } from '#/components/marketplace/ShippingCost'
-import type { GradedListing } from '#/lib/marketplace/types'
+import type { GradedListing } from '@auctionhouse/api-client'
 import { ROUTES } from '#/lib/site'
 import { ListingCardPhoto } from './ListingCardPhoto'
 

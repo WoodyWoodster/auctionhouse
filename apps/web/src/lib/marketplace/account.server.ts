@@ -1,7 +1,7 @@
-import { API_PATH } from './api-paths'
+import { API_PATH } from '@auctionhouse/api-client'
 import { getAuthed } from './api.server'
-import { readAccountBody, readSellerBody } from './read'
-import type { Account } from './types'
+import { readAccountBody, readSellerBody } from '@auctionhouse/api-client'
+import type { Account } from '@auctionhouse/api-client'
 
 export async function findAccount(): Promise<Account | null> {
   const account = await getAuthed(API_PATH.account, readAccountBody)

@@ -4,14 +4,14 @@ import { FormAlert } from '#/components/forms/FormAlert'
 import { TextField } from '#/components/forms/TextField'
 import { Button } from '#/components/ui/button'
 import { useForm } from '#/lib/forms/use-form'
-import { API_MESSAGE } from '#/lib/marketplace/api-errors'
+import { API_MESSAGE } from '@auctionhouse/api-client'
 import {
   changeShippingProfilePrice,
   describeShippingProfileFailure,
 } from '#/lib/marketplace/selling'
-import type { ShippingProfile } from '#/lib/marketplace/types'
+import type { ShippingProfile } from '@auctionhouse/api-client'
 import { shippingValidator } from '#/lib/marketplace/validation'
-import { formatMoney, parseDollars, toDecimalAmount } from '#/lib/money'
+import { formatMoney, parseDollars, toDecimalAmount } from '@auctionhouse/api-client'
 
 const PROFILE_CURRENCY = Currency.USD
 const VALIDATORS = { price: shippingValidator(PROFILE_CURRENCY) }

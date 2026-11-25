@@ -4,9 +4,9 @@ import {
   type ApiFailure,
   type ApiMessages,
   describeApiFailure,
-} from './api-errors'
-import { API_PATH } from './api-paths'
-import { readConversationIdBody } from './read'
+} from '@auctionhouse/api-client'
+import { API_PATH } from '@auctionhouse/api-client'
+import { readConversationIdBody } from '@auctionhouse/api-client'
 
 const TOO_FAST_MESSAGE =
   'You are sending messages too quickly. Wait a minute, then try again.'

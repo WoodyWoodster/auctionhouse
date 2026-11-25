@@ -1,5 +1,5 @@
 import { ListingStatus } from '@auctionhouse/domain'
-import type { Listing } from '#/lib/marketplace/types'
+import type { Listing } from '@auctionhouse/api-client'
 import { MessageSellerButton } from './MessageSellerButton'
 import { ReportListing } from './ReportListing'
 

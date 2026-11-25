@@ -8,7 +8,7 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from '#/components/ui/breadcrumb'
-import type { Category, NavVertical } from '#/lib/marketplace/types'
+import type { Category, NavVertical } from '@auctionhouse/api-client'
 import { ROUTES } from '#/lib/site'
 
 const LINK_CLASS =

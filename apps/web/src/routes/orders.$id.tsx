@@ -10,10 +10,10 @@ import { PostalAddress } from '#/components/marketplace/PostalAddress'
 import { PaymentPending } from '#/components/orders/PaymentPending'
 import { PurchaseCard } from '#/components/orders/PurchaseCard'
 import { requireSignedIn } from '#/lib/auth/redirect'
-import { formatDate } from '#/lib/dates'
+import { formatDate } from '@auctionhouse/api-client'
 import { getOrder } from '#/lib/marketplace/orders.functions'
 import { reviewState } from '#/lib/marketplace/reviews'
-import { formatMoney } from '#/lib/money'
+import { formatMoney } from '@auctionhouse/api-client'
 import { ROUTES, pageTitle } from '#/lib/site'
 
 const BACK_LINK_CLASS =

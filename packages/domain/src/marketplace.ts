@@ -72,3 +72,11 @@ export const DisputeStatus = {
 	Lost: "lost",
 } as const;
 export type DisputeStatus = (typeof DisputeStatus)[keyof typeof DisputeStatus];
+
+export const APP_SCHEME = "auctionhouse";
+
+export const CheckoutReturn = {
+	Web: "web",
+	App: "app",
+} as const;
+export type CheckoutReturn = (typeof CheckoutReturn)[keyof typeof CheckoutReturn];

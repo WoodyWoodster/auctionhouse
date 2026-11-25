@@ -2,7 +2,7 @@ import { ListingStatus } from '@auctionhouse/domain'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { Button } from '#/components/ui/button'
-import { formatDateTime } from '#/lib/dates'
+import { formatDateTime } from '@auctionhouse/api-client'
 import { useFocusRequest } from '#/lib/forms/use-focus-request'
 import {
   REPORT_ACTION,
@@ -13,8 +13,8 @@ import {
   LISTING_STATUS_LABEL,
   REPORT_REASON_LABEL,
   REPORT_SOURCE_LABEL,
-} from '#/lib/marketplace/labels'
-import type { ListingReport } from '#/lib/marketplace/types'
+} from '@auctionhouse/api-client'
+import type { ListingReport } from '@auctionhouse/api-client'
 import { ROUTES } from '#/lib/site'
 import { ResolveReportForm } from './ResolveReportForm'
 

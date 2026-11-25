@@ -1,5 +1,5 @@
 import { useAnnouncement } from '#/lib/forms/use-announcement'
-import type { HeldPayout } from '#/lib/marketplace/types'
+import type { HeldPayout } from '@auctionhouse/api-client'
 import { AdminSection } from './AdminSection'
 import { HeldPayoutCard } from './HeldPayoutCard'
 

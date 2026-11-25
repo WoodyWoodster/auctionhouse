@@ -4,7 +4,7 @@ import {
   describeUploadOutcome,
   removePhoto,
 } from './photos'
-import type { ListingImage } from './types'
+import type { ListingImage } from '@auctionhouse/api-client'
 import { usePhotoUploads } from './use-photo-uploads'
 
 export function usePhotoManager(

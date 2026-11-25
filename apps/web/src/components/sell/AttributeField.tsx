@@ -8,8 +8,8 @@ import {
   attributeLabel,
   currentYear,
   usesRadios,
-} from '#/lib/marketplace/attributes'
-import type { CatalogueAttribute } from '#/lib/marketplace/types'
+} from '@auctionhouse/api-client'
+import type { CatalogueAttribute } from '@auctionhouse/api-client'
 import { attributeFieldName } from '#/lib/marketplace/use-listing-classification'
 
 const NO_AUTOCOMPLETE = 'off'

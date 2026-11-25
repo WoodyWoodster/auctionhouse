@@ -6,14 +6,14 @@ import {
   MIN_STATEMENT_OF_REASONS_LENGTH,
 } from '@auctionhouse/domain'
 import type { FieldValidator } from '#/lib/forms/use-form'
-import { formatMoney, parseDollars } from '#/lib/money'
+import { formatMoney, parseDollars } from '@auctionhouse/api-client'
 import {
   LISTING_LIMITS,
   PROBLEM_REPORT_LIMITS,
   SELLER_LIMITS,
   SHIPPING_PROFILE_LIMITS,
   TRACKING_LIMITS,
-} from './limits'
+} from '@auctionhouse/api-client'
 
 const WHOLE_NUMBER_PATTERN = /^\d+$/
 const AMOUNT_FORMAT_MESSAGE =

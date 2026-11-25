@@ -3,7 +3,7 @@ import {
   type BrowseSearch,
   NO_FILTERS,
   readBrowseFilters,
-} from './browse'
+} from '@auctionhouse/api-client'
 import { loadBrowse, toBrowsePage, toFilterGroups } from './browse.server'
 import {
   attributesForVertical,
@@ -14,9 +14,9 @@ import {
   findVertical,
   gradeListings,
   gradesFor,
-} from './catalogue'
+} from '@auctionhouse/api-client'
 import { loadCatalogue } from './catalogue.server'
-import type { CategoryPage, HomePage, SearchPage } from './types'
+import type { CategoryPage, HomePage, SearchPage } from '@auctionhouse/api-client'
 
 const HOME_LISTING_COUNT = 12
 

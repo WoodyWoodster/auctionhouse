@@ -10,10 +10,10 @@ import {
   canReportProblem,
   describePurchaseProgress,
   purchaseHold,
-} from '#/lib/marketplace/fulfilment'
-import { PURCHASE_STATUS_LABEL } from '#/lib/marketplace/labels'
+} from '@auctionhouse/api-client'
+import { PURCHASE_STATUS_LABEL } from '@auctionhouse/api-client'
 import { REVIEW_STATE, type ReviewState } from '#/lib/marketplace/reviews'
-import type { OrderLine, SubOrder } from '#/lib/marketplace/types'
+import type { OrderLine, SubOrder } from '@auctionhouse/api-client'
 import { ConfirmDelivery } from './ConfirmDelivery'
 import { ReportProblem } from './ReportProblem'
 

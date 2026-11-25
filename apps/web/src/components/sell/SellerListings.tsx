@@ -1,4 +1,4 @@
-import type { GradedSellerListing } from '#/lib/marketplace/types'
+import type { GradedSellerListing } from '@auctionhouse/api-client'
 import { SellerListingRow } from './SellerListingRow'
 
 export function SellerListings({

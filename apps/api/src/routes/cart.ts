@@ -1,3 +1,4 @@
+import { CheckoutReturn } from "@auctionhouse/domain";
 import { zValidator } from "@hono/zod-validator";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -6,15 +7,13 @@ import { primaryDatabase } from "../middleware/database";
 import { requireUser } from "../middleware/session";
 import { createStripe } from "../stripe/client";
 import { createStripeGateway } from "../stripe/gateway";
+import { orderReturnUrl } from "./checkout";
 import { imagePath } from "../use-cases/add-listing-image";
 import { addToCart, checkOutCart, removeFromCart, viewCart } from "../use-cases/cart";
 
 const itemBody = z.object({ listingId: z.uuid() });
+const cartCheckoutBody = z.object({ returnTo: z.enum(CheckoutReturn).default(CheckoutReturn.Web) }).default({ returnTo: CheckoutReturn.Web });
 const itemParam = z.object({ listingId: z.uuid() });
-
-function orderUrl(baseUrl: string, orderId: string): string {
-	return new URL(`/orders/${orderId}`, baseUrl).toString();
-}
 
 async function cartResponse(c: { var: AppEnv["Variables"]; env: Env }) {
 	const view = await viewCart(c.var.db, c.env.CART, c.env.LISTING, c.var.user.id);
@@ -43,11 +42,12 @@ export const cartRoutes = new Hono<AppEnv>()
 		await removeFromCart(c.env.CART, c.env.LISTING, c.var.user.id, c.req.valid("param").listingId);
 		return c.json({ cart: await cartResponse(c) });
 	})
-	.post("/checkout", primaryDatabase, requireUser, async (c) => {
+	.post("/checkout", primaryDatabase, requireUser, zValidator("json", cartCheckoutBody), async (c) => {
+		const returnUrl = orderReturnUrl(c.env.BETTER_AUTH_URL, c.req.valid("json").returnTo);
 		const started = await checkOutCart(c.var.db, c.env.CART, c.env.LISTING, createStripeGateway(createStripe(c.env)), {
 			buyerId: c.var.user.id,
-			successUrl: (orderId) => orderUrl(c.env.BETTER_AUTH_URL, orderId),
-			cancelUrl: (orderId) => orderUrl(c.env.BETTER_AUTH_URL, orderId),
+			successUrl: returnUrl,
+			cancelUrl: returnUrl,
 		});
 		return c.json(started, 201);
 	});

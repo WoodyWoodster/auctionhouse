@@ -1,9 +1,9 @@
 import { createServerFn } from '@tanstack/react-start'
 import { listingPath } from '#/lib/site'
 import { loadOwnSellerId } from './account.server'
-import { API_PATH } from './api-paths'
+import { API_PATH } from '@auctionhouse/api-client'
 import { absoluteUrl, findPublic } from './api.server'
-import { BRAND_ATTRIBUTE_KEY, listingDetails } from './attributes'
+import { BRAND_ATTRIBUTE_KEY, listingDetails } from '@auctionhouse/api-client'
 import {
   attributesInCategory,
   categoryTrail,
@@ -11,11 +11,11 @@ import {
   findGrade,
   findVertical,
   gradeListing,
-} from './catalogue'
+} from '@auctionhouse/api-client'
 import { loadCatalogue } from './catalogue.server'
-import { readListingBody, readShopBody } from './read'
+import { readListingBody, readShopBody } from '@auctionhouse/api-client'
 import { productStructuredData } from './structured-data'
-import type { ListingPage } from './types'
+import type { ListingPage } from '@auctionhouse/api-client'
 
 export const getListingPage = createServerFn({ method: 'GET' })
   .validator((id: string) => id)

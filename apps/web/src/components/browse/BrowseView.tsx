@@ -3,12 +3,12 @@ import { Button } from '#/components/ui/button'
 import {
   type BrowseFilters,
   countNarrowingFilters,
-} from '#/lib/marketplace/browse'
+} from '@auctionhouse/api-client'
 import type {
   BrowsePage,
   ConditionGrade,
   FilterGroup,
-} from '#/lib/marketplace/types'
+} from '@auctionhouse/api-client'
 import { cn } from '#/lib/utils'
 import { BrowseFiltersForm } from './BrowseFiltersForm'
 import { BrowseResults } from './BrowseResults'

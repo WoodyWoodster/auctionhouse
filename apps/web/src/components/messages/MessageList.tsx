@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from 'react'
-import type { ConversationSide } from '#/lib/marketplace/conversations'
-import type { ConversationMessage } from '#/lib/marketplace/types'
+import type { ConversationSide } from '@auctionhouse/api-client'
+import type { ConversationMessage } from '@auctionhouse/api-client'
 import { MessageItem } from './MessageItem'
 
 const PINNED_WITHIN_PX = 80

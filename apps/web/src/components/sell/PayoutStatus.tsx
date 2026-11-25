@@ -1,4 +1,4 @@
-import type { Seller } from '#/lib/marketplace/types'
+import type { Seller } from '@auctionhouse/api-client'
 import { PayoutSetupButton } from './PayoutSetupButton'
 
 export function PayoutStatus({ seller }: { seller: Seller }) {

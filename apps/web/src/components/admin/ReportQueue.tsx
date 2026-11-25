@@ -1,5 +1,5 @@
 import { useAnnouncement } from '#/lib/forms/use-announcement'
-import type { ListingReport } from '#/lib/marketplace/types'
+import type { ListingReport } from '@auctionhouse/api-client'
 import { AdminSection } from './AdminSection'
 import { ReportCard } from './ReportCard'
 

@@ -6,7 +6,7 @@ import {
   FieldLegend,
   FieldSet,
 } from '#/components/ui/field'
-import { describeTotal } from '#/lib/marketplace/browse'
+import { describeTotal } from '@auctionhouse/api-client'
 
 export interface FilterOption {
   value: string

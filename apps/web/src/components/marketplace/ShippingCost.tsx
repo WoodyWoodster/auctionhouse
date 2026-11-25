@@ -1,5 +1,5 @@
 import type { Currency } from '@auctionhouse/domain'
-import { formatMoney } from '#/lib/money'
+import { formatMoney } from '@auctionhouse/api-client'
 
 interface ShippingCostProps {
   minorUnits: number

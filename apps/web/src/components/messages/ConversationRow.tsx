@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { StatusBadge } from '#/components/marketplace/StatusBadge'
-import { formatDateTime } from '#/lib/dates'
-import type { ConversationSummary } from '#/lib/marketplace/types'
+import { formatDateTime } from '@auctionhouse/api-client'
+import type { ConversationSummary } from '@auctionhouse/api-client'
 import { ROUTES } from '#/lib/site'
 import { cn } from '#/lib/utils'
 

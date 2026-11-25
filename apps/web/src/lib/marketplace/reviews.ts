@@ -5,9 +5,9 @@ import {
   type ApiFailure,
   type ApiMessages,
   describeApiFailure,
-} from './api-errors'
-import { API_PATH } from './api-paths'
-import type { ReviewSummary, SubOrder } from './types'
+} from '@auctionhouse/api-client'
+import { API_PATH } from '@auctionhouse/api-client'
+import type { ReviewSummary, SubOrder } from '@auctionhouse/api-client'
 
 export const REVIEW_STATE = {
   unavailable: 'unavailable',

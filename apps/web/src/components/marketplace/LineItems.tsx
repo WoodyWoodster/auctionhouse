@@ -1,4 +1,4 @@
-import type { OrderLine } from '#/lib/marketplace/types'
+import type { OrderLine } from '@auctionhouse/api-client'
 
 export function LineItems({ lines }: { lines: readonly OrderLine[] }) {
   return (

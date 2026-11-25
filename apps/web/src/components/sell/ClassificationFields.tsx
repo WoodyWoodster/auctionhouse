@@ -8,7 +8,7 @@ import {
   CLASSIFICATION_FIELD,
   type ListingClassification,
 } from '#/lib/marketplace/use-listing-classification'
-import type { Vertical } from '#/lib/marketplace/types'
+import type { Vertical } from '@auctionhouse/api-client'
 
 interface ClassificationFieldsProps {
   verticals: readonly Vertical[]

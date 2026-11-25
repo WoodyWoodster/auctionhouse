@@ -2,16 +2,16 @@ import { createServerFn } from '@tanstack/react-start'
 import type { SessionUser } from '#/lib/auth/session'
 import { loadSessionUser } from '#/lib/auth/session.server'
 import { loadAccount } from '#/lib/marketplace/account.server'
-import { API_PATH } from '#/lib/marketplace/api-paths'
+import { API_PATH } from '@auctionhouse/api-client'
 import { getAuthed } from '#/lib/marketplace/api.server'
 import { cartListingIds } from '#/lib/marketplace/cart'
 import { loadCatalogue } from '#/lib/marketplace/catalogue.server'
-import { readCartBody } from '#/lib/marketplace/read'
+import { readCartBody } from '@auctionhouse/api-client'
 import type {
   Account,
   CartSnapshot,
   NavVertical,
-} from '#/lib/marketplace/types'
+} from '@auctionhouse/api-client'
 
 export interface Shell {
   user: SessionUser | null

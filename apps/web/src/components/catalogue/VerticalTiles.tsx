@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import type { Vertical } from '#/lib/marketplace/types'
+import type { Vertical } from '@auctionhouse/api-client'
 import { ROUTES } from '#/lib/site'
 
 export function VerticalTiles({ verticals }: { verticals: readonly Vertical[] }) {

@@ -8,7 +8,7 @@ import {
   normalizeBrowseSearch,
   readBrowseFilters,
   toBrowseSearch,
-} from '#/lib/marketplace/browse'
+} from '@auctionhouse/api-client'
 import { getCategoryPage } from '#/lib/marketplace/browse.functions'
 import { pageTitle } from '#/lib/site'
 import { cn } from '#/lib/utils'

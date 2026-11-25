@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { Button } from '#/components/ui/button'
-import type { Category } from '#/lib/marketplace/types'
+import type { Category } from '@auctionhouse/api-client'
 import { ROUTES } from '#/lib/site'
 
 interface SubcategoryLinksProps {

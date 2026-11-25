@@ -1,4 +1,4 @@
-import type { ListingDetail } from '#/lib/marketplace/types'
+import type { ListingDetail } from '@auctionhouse/api-client'
 
 interface ListingDetailsProps {
   conditionLabel: string

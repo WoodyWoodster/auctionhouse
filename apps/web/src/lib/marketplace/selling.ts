@@ -5,15 +5,15 @@ import {
   type ApiFailure,
   type ApiMessages,
   describeApiFailure,
-} from './api-errors'
-import { API_PATH } from './api-paths'
+} from '@auctionhouse/api-client'
+import { API_PATH } from '@auctionhouse/api-client'
 import {
   readCreatedListingIdBody,
   readMinPhotos,
   readPayableBody,
   readRedirectUrlBody,
   readShippingProfileBody,
-} from './read'
+} from '@auctionhouse/api-client'
 
 export interface NewSeller {
   displayName: string

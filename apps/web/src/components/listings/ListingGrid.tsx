@@ -1,4 +1,4 @@
-import type { GradedListing } from '#/lib/marketplace/types'
+import type { GradedListing } from '@auctionhouse/api-client'
 import { cn } from '#/lib/utils'
 import { ListingCard } from './ListingCard'
 

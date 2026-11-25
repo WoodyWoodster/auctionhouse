@@ -14,7 +14,7 @@ import { requireSignedIn } from '#/lib/auth/redirect'
 import {
   CONVERSATION_ROLE,
   OTHER_SIDE,
-} from '#/lib/marketplace/conversations'
+} from '@auctionhouse/api-client'
 import { getConversationPage } from '#/lib/marketplace/messages.functions'
 import { keepOnFailedRefresh, useLastLoaded } from '#/lib/refresh'
 import { ROUTES, pageTitle } from '#/lib/site'

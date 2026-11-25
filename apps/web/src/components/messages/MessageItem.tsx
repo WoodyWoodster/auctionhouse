@@ -1,5 +1,5 @@
-import { formatDateTime } from '#/lib/dates'
-import type { ConversationMessage } from '#/lib/marketplace/types'
+import { formatDateTime } from '@auctionhouse/api-client'
+import type { ConversationMessage } from '@auctionhouse/api-client'
 import { cn } from '#/lib/utils'
 
 interface MessageItemProps {

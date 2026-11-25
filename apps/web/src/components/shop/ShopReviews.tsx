@@ -1,7 +1,7 @@
 import { RatingSummary } from '#/components/marketplace/RatingSummary'
-import { formatDate } from '#/lib/dates'
+import { formatDate } from '@auctionhouse/api-client'
 import { ratingLabel } from '#/lib/marketplace/reviews'
-import type { ReviewSummary, ShopReview } from '#/lib/marketplace/types'
+import type { ReviewSummary, ShopReview } from '@auctionhouse/api-client'
 
 interface ShopReviewsProps {
   summary: ReviewSummary
