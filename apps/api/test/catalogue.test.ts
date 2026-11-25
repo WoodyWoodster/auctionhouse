@@ -241,6 +241,35 @@ describe("a niche added as reference data only", () => {
 		expect((await browse(`vertical=${verticalId}&q=harpsichord`)).total).toBe(0);
 	});
 
+	it("filters a whole niche by an attribute that only some of its categories have", async () => {
+		const client = await payableSeller("Rae");
+		const token = `Scope${crypto.randomUUID().slice(0, 8)}`;
+		const fuzz = await publish(client, {
+			...pedal,
+			title: `${token} fuzz`,
+			attributes: { brand: token, effect_type: "Fuzz" },
+		});
+		await publish(client, {
+			...pedal,
+			title: `${token} guitar`,
+			categoryId: "music-gear/guitars/electric",
+			attributes: { brand: token, handedness: "Left-handed" },
+		});
+
+		const everything = await browse(`vertical=music-gear&attr.brand=${token}`);
+		expect(everything.total).toBe(2);
+		expect(everything.facets.find((facet) => facet.key === "effect_type")?.options).toEqual([{ value: "Fuzz", count: 1 }]);
+		expect(everything.facets.find((facet) => facet.key === "handedness")?.options).toEqual([
+			{ value: "Left-handed", count: 1 },
+		]);
+
+		const fuzzOnly = await browse(`vertical=music-gear&attr.brand=${token}&attr.effect_type=Fuzz`);
+		expect(fuzzOnly.listings.map((listing) => listing.id)).toEqual([fuzz]);
+
+		const guitars = await browse(`category=music-gear/guitars&attr.brand=${token}`);
+		expect(guitars.facets.map((facet) => facet.key)).toEqual(["brand", "handedness"]);
+	});
+
 	it("answers not found for a niche or category that does not exist", async () => {
 		expect((await anonymous("/api/listings?vertical=typewriters")).status).toBe(404);
 		expect((await anonymous("/api/listings?category=music-gear/kazoos")).status).toBe(404);

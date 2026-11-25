@@ -14,7 +14,7 @@ import {
 import {
 	AttributeType,
 	type AttributeValue,
-	attributesForCategory,
+	isWithinCategory,
 	parseAttributeValue,
 } from "@auctionhouse/domain";
 import { UseCaseError, UseCaseErrorCode } from "./errors";
@@ -83,10 +83,17 @@ function definitionsInScope(
 	if (!scope.verticalId) {
 		return [];
 	}
+	const { categoryId } = scope;
 	const inVertical = catalogue.attributes.filter((row) => row.verticalId === scope.verticalId);
-	return scope.categoryId
-		? attributesForCategory(inVertical, scope.categoryId)
-		: inVertical.filter((row) => row.categoryId === null);
+	const reachable = categoryId
+		? inVertical.filter(
+				(row) =>
+					row.categoryId === null ||
+					isWithinCategory(categoryId, row.categoryId) ||
+					isWithinCategory(row.categoryId, categoryId),
+			)
+		: inVertical;
+	return reachable.filter((row, index) => reachable.findIndex((other) => other.key === row.key) === index);
 }
 
 function attributeFilters(
