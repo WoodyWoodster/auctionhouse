@@ -11,7 +11,6 @@ import {
   type ApiFailure,
   type ApiMessages,
   describeApiFailure,
-  HTTP_STATUS,
 } from './api-errors'
 import { API_PATH } from './api-paths'
 import { readListingImageBody } from './read'
@@ -58,8 +57,12 @@ const FILE_FAILURE_CODES: readonly string[] = [
   API_ERROR.tooManyImages,
 ]
 
-const REMOVE_NOT_FOUND =
-  'That photo could not be found on this listing. Reload the page to see its current photos.'
+const REMOVE_MESSAGES: ApiMessages = {
+  [API_ERROR.imageNotFound]:
+    'That photo is no longer on this listing. Reload the page to see its current photos.',
+  [API_ERROR.listingNotFound]:
+    'Photos can no longer be removed from this listing. Reload the page to see its current status.',
+}
 const REMOVE_FALLBACK =
   'The photo could not be removed. Try again in a moment.'
 
@@ -121,9 +124,11 @@ export function describeUploadFailure(failure: ApiFailure): string {
 }
 
 export function describeRemoveFailure(failure: ApiFailure): string {
-  return failure.status === HTTP_STATUS.notFound
-    ? REMOVE_NOT_FOUND
-    : describeApiFailure(failure, {}, REMOVE_FALLBACK)
+  return describeApiFailure(failure, REMOVE_MESSAGES, REMOVE_FALLBACK)
+}
+
+export function chosenPhotoAlt(fileName: string, index: number): string {
+  return `Chosen photo ${index + 1}: ${fileName}`
 }
 
 export function photoAlt(title: string, index: number): string {

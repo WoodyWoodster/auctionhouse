@@ -27,8 +27,10 @@ function SellPage() {
         {seller.displayName}
       </h1>
       <PayoutStatus seller={seller} />
-      <SellerListings listings={listings} />
-      <NewListingForm />
+      <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,32rem)] lg:items-start lg:gap-12">
+        <SellerListings listings={listings} />
+        <NewListingForm />
+      </div>
     </>
   )
 }

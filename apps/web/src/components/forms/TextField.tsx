@@ -10,6 +10,11 @@ import {
   FieldLabel,
 } from '#/components/ui/field'
 import { Input } from '#/components/ui/input'
+import { cn } from '#/lib/utils'
+
+type InputMode = HTMLAttributes<HTMLInputElement>['inputMode']
+
+const NUMERIC_INPUT_MODES: readonly InputMode[] = ['decimal', 'numeric']
 
 interface TextFieldProps {
   label: string
@@ -21,7 +26,7 @@ interface TextFieldProps {
   disabled: boolean
   error: string | undefined
   hint?: string
-  inputMode?: HTMLAttributes<HTMLInputElement>['inputMode']
+  inputMode?: InputMode
 }
 
 export function TextField({
@@ -58,7 +63,10 @@ export function TextField({
         required
         aria-invalid={hasError}
         aria-describedby={describedBy}
-        className="h-11 bg-card px-3"
+        className={cn(
+          'h-11 bg-card px-3',
+          NUMERIC_INPUT_MODES.includes(inputMode) && 'tabular-nums',
+        )}
       />
       {hasHint ? (
         <FieldDescription id={hintId}>{hint}</FieldDescription>

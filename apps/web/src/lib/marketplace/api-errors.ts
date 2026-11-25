@@ -10,6 +10,7 @@ export const API_ERROR = {
   imageTooLarge: 'image_too_large',
   imageTypeUnsupported: 'image_type_unsupported',
   tooManyImages: 'too_many_images',
+  imageNotFound: 'image_not_found',
   subOrderNotFound: 'sub_order_not_found',
   subOrderWrongState: 'sub_order_wrong_state',
   checkoutInProgress: 'checkout_in_progress',

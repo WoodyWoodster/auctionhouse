@@ -7,7 +7,11 @@ import {
   describeApiFailure,
 } from './api-errors'
 import { API_PATH } from './api-paths'
-import { readPayableBody, readRedirectUrlBody } from './read'
+import {
+  readCreatedListingIdBody,
+  readPayableBody,
+  readRedirectUrlBody,
+} from './read'
 
 export interface NewSeller {
   displayName: string
@@ -73,7 +77,7 @@ export function refreshPayoutStatus() {
 }
 
 export function createListing(listing: NewListing) {
-  return postApi(API_PATH.listings, listing, ignoreBody)
+  return postApi(API_PATH.listings, listing, readCreatedListingIdBody)
 }
 
 export function publishListing(listingId: string) {

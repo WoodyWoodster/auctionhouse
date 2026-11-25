@@ -4,7 +4,7 @@ import { PHOTO_ACCEPT, PHOTO_RULES } from '#/lib/marketplace/photos'
 import { cn } from '#/lib/utils'
 
 interface AddPhotosControlProps {
-  listingTitle: string
+  target: string
   isUploading: boolean
   disabled: boolean
   inputRef: Ref<HTMLInputElement>
@@ -12,7 +12,7 @@ interface AddPhotosControlProps {
 }
 
 export function AddPhotosControl({
-  listingTitle,
+  target,
   isUploading,
   disabled,
   inputRef,
@@ -51,7 +51,7 @@ export function AddPhotosControl({
         )}
       >
         {isUploading ? 'Uploading…' : 'Add photos'}
-        <span className="sr-only"> to {listingTitle}</span>
+        <span className="sr-only"> to {target}</span>
       </label>
       <p id={hintId} className="text-sm text-muted-foreground">
         {PHOTO_RULES}

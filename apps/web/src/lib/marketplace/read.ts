@@ -16,7 +16,6 @@ import type {
   OrderLine,
   Sale,
   Seller,
-  SellerListing,
   SubOrder,
 } from './types'
 
@@ -128,17 +127,6 @@ function readListing(value: unknown): Listing {
   }
 }
 
-function readSellerListing(value: unknown): SellerListing {
-  const source = fields(value, 'listing')
-  return {
-    ...readListingSummary(source),
-    images:
-      source.images === undefined
-        ? null
-        : list(source, 'images', readListingImage),
-  }
-}
-
 function readSeller(value: unknown): Seller {
   const source = fields(value, 'seller')
   return {
@@ -200,12 +188,12 @@ export function readListingBody(body: unknown): Listing {
   return readListing(fields(body, 'body').listing)
 }
 
-export function readListingsBody(body: unknown): Listing[] {
-  return list(fields(body, 'body'), 'listings', readListing)
+export function readCreatedListingIdBody(body: unknown): string {
+  return text(fields(fields(body, 'body').listing, 'listing'), 'id')
 }
 
-export function readSellerListingsBody(body: unknown): SellerListing[] {
-  return list(fields(body, 'body'), 'listings', readSellerListing)
+export function readListingsBody(body: unknown): Listing[] {
+  return list(fields(body, 'body'), 'listings', readListing)
 }
 
 export function readListingImageBody(body: unknown): ListingImage {

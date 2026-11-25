@@ -28,10 +28,6 @@ export interface Listing extends ListingSummary {
   images: ListingImage[]
 }
 
-export interface SellerListing extends ListingSummary {
-  images: ListingImage[] | null
-}
-
 export interface ListingPage {
   listing: Listing
   shareImageUrl: string | null
@@ -87,7 +83,7 @@ export interface Sale {
 
 export interface SellerDashboard {
   seller: Seller | null
-  listings: SellerListing[]
+  listings: Listing[]
 }
 
 export interface SellerSales {

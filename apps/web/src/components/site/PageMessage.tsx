@@ -1,6 +1,8 @@
 import { Link } from '@tanstack/react-router'
 import { Button } from '#/components/ui/button'
+import { CONTAINER_CLASS } from '#/lib/layout'
 import { ROUTES } from '#/lib/site'
+import { cn } from '#/lib/utils'
 
 interface PageMessageProps {
   title: string
@@ -9,7 +11,7 @@ interface PageMessageProps {
 
 export function PageMessage({ title, children }: PageMessageProps) {
   return (
-    <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-12 sm:px-6 sm:py-20">
+    <main className={cn(CONTAINER_CLASS, 'flex-1 py-12 sm:py-20')}>
       <h1 className="font-display text-3xl font-bold tracking-tight">
         {title}
       </h1>

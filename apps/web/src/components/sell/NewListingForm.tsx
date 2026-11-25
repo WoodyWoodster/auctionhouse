@@ -24,10 +24,17 @@ import {
   validateQuantity,
   validateTitle,
 } from '#/lib/marketplace/validation'
+import { describeUploadOutcome } from '#/lib/marketplace/photos'
+import { usePhotoPicker } from '#/lib/marketplace/use-photo-picker'
+import type { PhotoFailure } from '#/lib/marketplace/use-photo-uploads'
 import { parseDollars } from '#/lib/money'
+import { NewListingPhotos } from './NewListingPhotos'
+import { PhotoFailureAlert } from './PhotoFailureAlert'
 
 const LISTING_CURRENCY = Currency.USD
 const AMOUNT_HINT = 'US dollars, like 24 or 24.50.'
+const DRAFT_SAVED = 'Draft saved. It is in your listings, ready to publish.'
+const NO_PHOTO_FAILURES: readonly PhotoFailure[] = []
 
 const CONDITION_CHOICES = Object.values(ListingCondition).map((value) => ({
   value,
@@ -80,28 +87,40 @@ function toNewListing(
 export function NewListingForm() {
   const router = useRouter()
   const [savedNotice, setSavedNotice] = useState<string | null>(null)
+  const [photoFailures, setPhotoFailures] = useState(NO_PHOTO_FAILURES)
+  const picker = usePhotoPicker()
   const form = useForm({
     initialValues: INITIAL_VALUES,
     validators: VALIDATORS,
     submit: async (values) => {
       setSavedNotice(null)
+      setPhotoFailures(NO_PHOTO_FAILURES)
       const listing = toNewListing(values)
       if (listing === null) {
         return API_MESSAGE.invalid
       }
       const result = await createListing(listing)
-      return result.ok ? null : describeListingFailure(result.failure)
-    },
-    onSuccess: async () => {
-      await router.invalidate()
+      if (!result.ok) {
+        return describeListingFailure(result.failure)
+      }
+      if (picker.chosen.length === 0) {
+        setSavedNotice(DRAFT_SAVED)
+        return null
+      }
+      const report = await picker.uploadTo(result.value)
+      setPhotoFailures(report.failures)
       setSavedNotice(
-        'Draft saved. It is in your listings above, ready to publish.',
+        report.failures.length === 0
+          ? `${DRAFT_SAVED} ${describeUploadOutcome(report.added, 0)}`
+          : null,
       )
+      return null
     },
+    onSuccess: () => router.invalidate(),
   })
 
   return (
-    <section aria-labelledby="new-listing-heading" className="max-w-xl">
+    <section aria-labelledby="new-listing-heading" className="max-w-xl lg:max-w-none">
       <h2
         id="new-listing-heading"
         className="font-display text-2xl font-bold tracking-tight"
@@ -138,6 +157,7 @@ export function NewListingForm() {
             error={form.errors.description}
             maxLength={LISTING_LIMITS.descriptionMaxLength}
           />
+          <NewListingPhotos picker={picker} disabled={form.isSubmitting} />
           <ChoiceField
             legend="Condition"
             name="condition"
@@ -189,8 +209,13 @@ export function NewListingForm() {
             disabled={form.isSubmitting}
             className="h-11 w-full sm:w-fit sm:px-6"
           >
-            {form.isSubmitting ? 'Saving draft…' : 'Save draft'}
+            {picker.isUploading
+              ? 'Uploading photos…'
+              : form.isSubmitting
+                ? 'Saving draft…'
+                : 'Save draft'}
           </Button>
+          <PhotoFailureAlert failures={photoFailures} />
           <p role="status" className="text-sm empty:hidden">
             {savedNotice}
           </p>

@@ -17,7 +17,7 @@ export function ListingGallery({ title, images }: ListingGalleryProps) {
   }
 
   return (
-    <div className="mb-8 flex flex-col gap-3">
+    <div className="flex flex-col gap-3">
       <div className="aspect-4/3 overflow-hidden rounded-lg border bg-muted">
         <img
           src={selected.url}

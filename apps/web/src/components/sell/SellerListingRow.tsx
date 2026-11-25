@@ -13,16 +13,17 @@ import {
   describePublishFailure,
   publishListing,
 } from '#/lib/marketplace/selling'
-import type { SellerListing } from '#/lib/marketplace/types'
+import type { Listing } from '#/lib/marketplace/types'
 import { useApiAction } from '#/lib/marketplace/use-api-action'
 import { formatMoney } from '#/lib/money'
 import { ROUTES } from '#/lib/site'
+import { ListingPhotos } from './ListingPhotos'
 import { PhotoManager } from './PhotoManager'
 
 const TITLE_LINK_CLASS =
   'rounded-sm underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50'
 
-export function SellerListingRow({ listing }: { listing: SellerListing }) {
+export function SellerListingRow({ listing }: { listing: Listing }) {
   const router = useRouter()
   const publish = useApiAction({
     request: () => publishListing(listing.id),
@@ -48,7 +49,7 @@ export function SellerListingRow({ listing }: { listing: SellerListing }) {
               listing.title
             )}
           </h3>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className="mt-1 text-sm text-muted-foreground tabular-nums">
             {formatMoney(listing.priceMinorUnits, listing.currency)},{' '}
             <ShippingCost
               minorUnits={listing.shippingMinorUnits}
@@ -61,8 +62,10 @@ export function SellerListingRow({ listing }: { listing: SellerListing }) {
         <StatusBadge label={LISTING_STATUS_LABEL[listing.status]} />
       </div>
       {canEditPhotos(listing.status) ? (
-        <PhotoManager key={listing.status} listing={listing} />
-      ) : null}
+        <PhotoManager listing={listing} />
+      ) : (
+        <ListingPhotos listing={listing} />
+      )}
       {isDraft ? (
         <div className="flex flex-col items-start gap-3">
           <Button

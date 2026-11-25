@@ -1,7 +1,7 @@
-import type { SellerListing } from '#/lib/marketplace/types'
+import type { Listing } from '#/lib/marketplace/types'
 import { SellerListingRow } from './SellerListingRow'
 
-export function SellerListings({ listings }: { listings: readonly SellerListing[] }) {
+export function SellerListings({ listings }: { listings: readonly Listing[] }) {
   return (
     <section aria-labelledby="your-listings-heading">
       <h2
@@ -12,7 +12,8 @@ export function SellerListings({ listings }: { listings: readonly SellerListing[
       </h2>
       {listings.length === 0 ? (
         <p className="mt-3 text-muted-foreground">
-          You have no listings yet. Add your first one below.
+          You have no listings yet. Add your first one with the New listing
+          form.
         </p>
       ) : (
         <ul className="mt-2 divide-y border-b">

@@ -1,6 +1,8 @@
 import { Link } from '@tanstack/react-router'
 import type { SessionUser } from '#/lib/auth/session.functions'
+import { CONTAINER_CLASS } from '#/lib/layout'
 import { ROUTES, SITE } from '#/lib/site'
+import { cn } from '#/lib/utils'
 import { AccountMenu } from './AccountMenu'
 import { GuestActions } from './GuestActions'
 import { MainNav } from './MainNav'
@@ -8,7 +10,10 @@ import { MainNav } from './MainNav'
 export function SiteHeader({ user }: { user: SessionUser | null }) {
   return (
     <header className="border-b">
-      <div className="mx-auto flex min-h-14 max-w-5xl flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 sm:px-6">
+      <div className={cn(
+          CONTAINER_CLASS,
+          'flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 py-2',
+        )}>
         <Link
           to={ROUTES.home}
           className="rounded-sm font-display text-lg font-bold tracking-tight outline-none focus-visible:ring-3 focus-visible:ring-ring/50"

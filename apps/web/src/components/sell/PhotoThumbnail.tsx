@@ -1,41 +1,39 @@
 import { Button } from '#/components/ui/button'
-import type { ListingImage } from '#/lib/marketplace/types'
 
 interface PhotoThumbnailProps {
-  photo: ListingImage
+  src: string
   alt: string
-  isRemoving: boolean
-  disabled: boolean
-  onRemove: () => void
+  removal?: {
+    isRemoving: boolean
+    disabled: boolean
+    onRemove: () => void
+  }
 }
 
-export function PhotoThumbnail({
-  photo,
-  alt,
-  isRemoving,
-  disabled,
-  onRemove,
-}: PhotoThumbnailProps) {
+export function PhotoThumbnail({ src, alt, removal }: PhotoThumbnailProps) {
   return (
-    <li className="flex w-28 flex-col gap-2">
+    <li className="flex w-24 flex-col gap-2 sm:w-28">
       <img
-        src={photo.url}
+        src={src}
         alt={alt}
         loading="lazy"
         decoding="async"
         className="aspect-square w-full rounded-md border bg-muted object-cover"
       />
-      <Button
-        variant="outline"
-        size="lg"
-        onClick={onRemove}
-        disabled={disabled}
-        aria-busy={isRemoving}
-        className="h-11"
-      >
-        {isRemoving ? 'Removing…' : 'Remove'}
-        <span className="sr-only">: {alt}</span>
-      </Button>
+      {removal === undefined ? null : (
+        <Button
+          type="button"
+          variant="outline"
+          size="lg"
+          onClick={removal.onRemove}
+          disabled={removal.disabled}
+          aria-busy={removal.isRemoving}
+          className="h-11"
+        >
+          {removal.isRemoving ? 'Removing…' : 'Remove'}
+          <span className="sr-only">: {alt}</span>
+        </Button>
+      )}
     </li>
   )
 }

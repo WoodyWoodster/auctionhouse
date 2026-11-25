@@ -2,7 +2,7 @@ import {
   type PhotoUpload,
   UPLOAD_STATE,
   type UploadState,
-} from '#/lib/marketplace/use-photo-manager'
+} from '#/lib/marketplace/use-photo-uploads'
 import { cn } from '#/lib/utils'
 
 const PROGRESS_LABEL: Record<UploadState, string> = {
