@@ -12,7 +12,7 @@ import type { Category, NavVertical } from '@auctionhouse/api-client'
 import { ROUTES } from '#/lib/site'
 
 const LINK_CLASS =
-  'rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50'
+  'inline-flex min-h-11 items-center rounded-sm underline-offset-4 hover:underline sm:min-h-0'
 
 interface CatalogueBreadcrumbProps {
   vertical: NavVertical
@@ -29,7 +29,7 @@ export function CatalogueBreadcrumb({
 
   return (
     <Breadcrumb aria-label="Breadcrumb">
-      <BreadcrumbList className="text-base">
+      <BreadcrumbList className="text-[0.9375rem]">
         <BreadcrumbItem>
           <BreadcrumbLink asChild className={LINK_CLASS}>
             <Link to={ROUTES.home}>Home</Link>

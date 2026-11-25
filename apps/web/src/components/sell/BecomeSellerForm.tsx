@@ -43,7 +43,10 @@ export function BecomeSellerForm() {
   })
 
   return (
-    <section aria-labelledby="become-seller-heading" className="max-w-sm">
+    <section
+      aria-labelledby="become-seller-heading"
+      className="mx-auto w-full max-w-md rounded-2xl border bg-card p-6 shadow-card sm:p-8"
+    >
       <h1
         id="become-seller-heading"
         className="font-display text-3xl font-bold tracking-tight"

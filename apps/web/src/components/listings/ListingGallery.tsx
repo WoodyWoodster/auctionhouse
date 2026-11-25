@@ -18,7 +18,7 @@ export function ListingGallery({ title, images }: ListingGalleryProps) {
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="aspect-4/3 overflow-hidden rounded-lg border bg-muted">
+      <div className="aspect-4/3 overflow-hidden rounded-2xl border bg-muted">
         <img
           src={selected.url}
           alt={photoAlt(title, selectedIndex)}
@@ -37,10 +37,10 @@ export function ListingGallery({ title, images }: ListingGalleryProps) {
                 aria-label={`Show photo ${index + 1} of ${images.length}`}
                 aria-current={index === selectedIndex ? 'true' : undefined}
                 className={cn(
-                  'block size-16 overflow-hidden rounded-md border bg-muted outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 sm:size-20',
+                  'block size-16 overflow-hidden rounded-lg border bg-muted transition-shadow sm:size-20',
                   index === selectedIndex
-                    ? 'border-foreground ring-1 ring-foreground'
-                    : 'hover:border-input',
+                    ? 'border-primary ring-2 ring-primary'
+                    : 'opacity-80 hover:border-input hover:opacity-100',
                 )}
               >
                 <img

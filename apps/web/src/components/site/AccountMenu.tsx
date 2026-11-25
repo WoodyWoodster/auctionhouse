@@ -20,14 +20,15 @@ export function AccountMenu({ user }: { user: SessionUser }) {
   return (
     <>
       <span
-        className="hidden min-w-0 truncate px-2 text-sm sm:inline"
+        className="hidden max-w-40 min-w-0 truncate px-2 text-sm text-muted-foreground lg:inline"
         title={user.email}
       >
         {user.name}
       </span>
       <Button
-        variant="outline"
+        variant="ghost"
         size="lg"
+        className="h-11 px-3"
         onClick={signOut}
         disabled={isSigningOut}
         aria-busy={isSigningOut}

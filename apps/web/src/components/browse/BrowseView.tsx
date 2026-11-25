@@ -1,3 +1,4 @@
+import { SlidersHorizontalIcon } from 'lucide-react'
 import { useId, useState } from 'react'
 import { Button } from '#/components/ui/button'
 import {
@@ -41,7 +42,7 @@ export function BrowseView({
   const [isOpen, setIsOpen] = useState(false)
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[16rem_minmax(0,1fr)] lg:items-start lg:gap-x-12">
+    <div className="grid gap-8 lg:grid-cols-[17rem_minmax(0,1fr)] lg:items-start lg:gap-x-10">
       <aside aria-label="Search and filters">
         <Button
           type="button"
@@ -52,11 +53,15 @@ export function BrowseView({
           onClick={() => setIsOpen((current) => !current)}
           className="h-11 w-full px-4 lg:hidden"
         >
+          <SlidersHorizontalIcon aria-hidden="true" />
           {toggleLabel(isOpen, countNarrowingFilters(filters))}
         </Button>
         <div
           id={panelId}
-          className={cn('mt-5 lg:mt-0 lg:block', !isOpen && 'hidden')}
+          className={cn(
+            'mt-4 rounded-2xl border bg-card p-5 shadow-control lg:mt-0 lg:block',
+            !isOpen && 'hidden',
+          )}
         >
           <BrowseFiltersForm
             filters={filters}

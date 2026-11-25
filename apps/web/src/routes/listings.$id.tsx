@@ -4,7 +4,9 @@ import { BuyPanel } from '#/components/listings/BuyPanel'
 import { ListingContact } from '#/components/listings/ListingContact'
 import { ListingDetails } from '#/components/listings/ListingDetails'
 import { ListingGallery } from '#/components/listings/ListingGallery'
+import { StickyBuyBar } from '#/components/listings/StickyBuyBar'
 import { SellerLink } from '#/components/listings/SellerLink'
+import { ListingStatus } from '@auctionhouse/domain'
 import { getListingPage } from '#/lib/marketplace/listings.functions'
 import { serializeStructuredData } from '#/lib/marketplace/structured-data'
 import { CONTAINER_CLASS } from '#/lib/layout'
@@ -72,21 +74,30 @@ function ListingPage() {
   } = Route.useLoaderData()
   const { user, cart } = useShell()
   const hasPhotos = listing.images.length > 0
+  const isSignedIn = user !== null
+  const isInCart = cart?.listingIds.includes(listing.id) ?? false
+  const showStickyBar = !isOwnListing && listing.status === ListingStatus.Active
   const buyPanel = (
     <div className="flex flex-col gap-4">
       <BuyPanel
         listing={listing}
-        isSignedIn={user !== null}
-        isInCart={cart?.listingIds.includes(listing.id) ?? false}
+        isSignedIn={isSignedIn}
+        isInCart={isInCart}
       />
       {isOwnListing ? null : (
-        <ListingContact listing={listing} isSignedIn={user !== null} />
+        <ListingContact listing={listing} isSignedIn={isSignedIn} />
       )}
     </div>
   )
 
   return (
-    <main className={cn(CONTAINER_CLASS, 'flex-1 py-8 sm:py-12')}>
+    <main
+      className={cn(
+        CONTAINER_CLASS,
+        'flex-1 py-5 sm:py-10',
+        showStickyBar && 'pb-28 md:pb-10',
+      )}
+    >
       {vertical === null ? null : (
         <CatalogueBreadcrumb
           vertical={vertical}
@@ -96,10 +107,10 @@ function ListingPage() {
       )}
       <article
         className={cn(
-          'mt-6 grid gap-8 md:gap-x-14',
+          'mt-4 grid gap-x-12 gap-y-5 sm:mt-6 md:gap-y-6 lg:gap-x-16',
           hasPhotos
-            ? 'md:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] md:grid-rows-[auto_1fr_auto]'
-            : 'md:grid-cols-[minmax(0,1fr)_20rem] md:grid-rows-[auto_1fr]',
+            ? 'md:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] md:grid-rows-[auto_auto_1fr]'
+            : 'md:grid-cols-[minmax(0,1fr)_24rem] md:grid-rows-[auto_1fr]',
         )}
       >
         {hasPhotos ? (
@@ -112,26 +123,44 @@ function ListingPage() {
           </div>
         ) : null}
         <header className={hasPhotos ? 'md:col-start-2' : 'md:col-start-1'}>
-          <h1
-            className={cn(
-              'font-display text-4xl leading-[1.05] font-bold tracking-tight text-balance',
-              !hasPhotos && 'sm:text-5xl',
-            )}
-          >
+          <h1 className="font-display text-2xl leading-tight font-bold tracking-tight text-balance sm:text-3xl">
             {listing.title}
           </h1>
-          <div className="mt-3 flex flex-col gap-1 text-muted-foreground">
-            <p>Condition: {listing.conditionLabel}</p>
+          <div className="mt-3 flex flex-col gap-2 text-[0.9375rem] text-muted-foreground">
+            <p className="flex items-center gap-2">
+              <span className="sr-only">Condition:</span>
+              <span className="inline-flex rounded-md bg-secondary px-2.5 py-1 text-sm font-semibold text-secondary-foreground">
+                {listing.conditionLabel}
+              </span>
+              {conditionDescription === null ? null : (
+                <span>{conditionDescription}</span>
+              )}
+            </p>
             {shop === null ? null : <SellerLink shop={shop} />}
           </div>
         </header>
         {hasPhotos ? (
-          <div className="md:col-start-2 md:row-start-2">{buyPanel}</div>
+          <div className="md:col-start-2 md:row-span-2 md:row-start-2">
+            {buyPanel}
+          </div>
         ) : null}
-        <div className="flex flex-col gap-10 md:col-start-1">
-          <p className="max-w-prose text-lg whitespace-pre-line">
-            {listing.description}
-          </p>
+        <div
+          className={cn(
+            'flex flex-col gap-10 md:col-start-1 md:mt-4',
+            hasPhotos && 'md:row-start-3',
+          )}
+        >
+          <section aria-labelledby="description-heading" className="max-w-prose">
+            <h2
+              id="description-heading"
+              className="font-display text-xl font-bold tracking-tight"
+            >
+              About this item
+            </h2>
+            <p className="mt-3 leading-relaxed whitespace-pre-line">
+              {listing.description}
+            </p>
+          </section>
           <ListingDetails
             conditionLabel={listing.conditionLabel}
             conditionDescription={conditionDescription}
@@ -144,6 +173,13 @@ function ListingPage() {
           </div>
         )}
       </article>
+      {showStickyBar ? (
+        <StickyBuyBar
+          listing={listing}
+          isSignedIn={isSignedIn}
+          isInCart={isInCart}
+        />
+      ) : null}
     </main>
   )
 }

@@ -1,3 +1,4 @@
+import { StoreIcon } from 'lucide-react'
 import { AmountList } from '#/components/marketplace/AmountList'
 import { CART_CURRENCY } from '#/lib/marketplace/cart'
 import type { CartGroup, CartItem } from '@auctionhouse/api-client'
@@ -20,15 +21,24 @@ export function CartSellerGroup({
   return (
     <section
       aria-labelledby={headingId}
-      className="rounded-lg border bg-card p-5"
+      className="rounded-2xl border bg-card px-5 pt-5 pb-4 shadow-control sm:px-6"
     >
-      <h2 id={headingId} className="font-display text-xl font-bold">
-        <span className="font-sans text-sm font-normal text-muted-foreground">
-          Sold by{' '}
+      <h2
+        id={headingId}
+        className="flex items-center gap-2 font-display text-lg font-bold tracking-tight"
+      >
+        <StoreIcon
+          aria-hidden="true"
+          className="size-5 shrink-0 text-muted-foreground"
+        />
+        <span>
+          <span className="font-sans text-sm font-normal tracking-normal text-muted-foreground">
+            Sold by{' '}
+          </span>
+          {group.sellerName}
         </span>
-        {group.sellerName}
       </h2>
-      <ul className="mt-2 divide-y border-b">
+      <ul className="mt-3 divide-y border-y">
         {group.items.map((item) => (
           <CartItemRow
             key={item.listing.id}
@@ -38,10 +48,11 @@ export function CartSellerGroup({
           />
         ))}
       </ul>
-      <div className="mt-4">
+      <div className="mt-4 flex justify-end">
         {hasBuyableItems ? (
           <AmountList
             currency={CART_CURRENCY}
+            className="w-full sm:w-64"
             rows={[
               { label: 'Items', minorUnits: group.itemsMinorUnits },
               { label: 'Shipping', minorUnits: group.shippingMinorUnits },

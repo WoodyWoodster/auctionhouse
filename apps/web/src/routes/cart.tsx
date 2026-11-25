@@ -30,23 +30,23 @@ function CartPage() {
   )
 
   return (
-    <main className={cn(CONTAINER_CLASS, 'flex-1 py-10 sm:py-16')}>
+    <main className={cn(CONTAINER_CLASS, 'flex-1 py-6 sm:py-12')}>
       <h1
         ref={removal.headingRef}
         tabIndex={-1}
-        className="rounded-sm font-display text-3xl font-bold tracking-tight outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="rounded-sm font-display text-3xl font-bold tracking-tight sm:text-4xl"
       >
         Your cart
       </h1>
-      <p role="status" className="mt-2 min-h-6 text-muted-foreground">
+      <p role="status" className="mt-1 min-h-6 text-muted-foreground">
         {removal.notice}
       </p>
       <FormAlert message={linkNotice} />
       {cart.itemCount === 0 ? (
         <CartEmptyState />
       ) : (
-        <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-x-14">
-          <div className="flex flex-col gap-6">
+        <div className="mt-4 grid gap-6 lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start lg:gap-x-12">
+          <div className="flex flex-col gap-5">
             {cart.groups.map((group) => (
               <CartSellerGroup
                 key={group.sellerId}

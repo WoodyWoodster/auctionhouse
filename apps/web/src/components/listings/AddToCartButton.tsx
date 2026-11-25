@@ -1,14 +1,12 @@
-import { Link, useRouter } from '@tanstack/react-router'
-import { useEffect, useRef, useState } from 'react'
+import { Link } from '@tanstack/react-router'
+import { CheckIcon } from 'lucide-react'
 import { FormAlert } from '#/components/forms/FormAlert'
 import { Button } from '#/components/ui/button'
-import { signInSearch } from '#/lib/auth/redirect'
-import { addToCart, describeAddToCartFailure } from '#/lib/marketplace/cart'
-import { useApiAction } from '#/lib/marketplace/use-api-action'
+import { useAddToCart } from '#/lib/marketplace/use-add-to-cart'
 import { ROUTES } from '#/lib/site'
 
 const CART_LINK_CLASS =
-  'rounded-sm font-medium text-primary underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50'
+  'inline-flex min-h-11 items-center rounded-sm font-semibold text-primary underline underline-offset-4'
 
 interface AddToCartButtonProps {
   listingId: string
@@ -21,60 +19,35 @@ export function AddToCartButton({
   isSignedIn,
   isInCart,
 }: AddToCartButtonProps) {
-  const router = useRouter()
-  const [wasJustAdded, setWasJustAdded] = useState(false)
-  const cartLinkRef = useRef<HTMLAnchorElement>(null)
-  const adding = useApiAction({
-    request: () => addToCart(listingId),
-    describeFailure: describeAddToCartFailure,
-    onSuccess: async () => {
-      await router.invalidate()
-      setWasJustAdded(true)
-    },
-  })
-
-  useEffect(() => {
-    if (wasJustAdded && isInCart) {
-      cartLinkRef.current?.focus()
-    }
-  }, [wasJustAdded, isInCart])
-
-  async function add() {
-    if (!isSignedIn) {
-      await router.navigate({
-        to: ROUTES.signIn,
-        search: signInSearch(router.state.location.href),
-      })
-      return
-    }
-    await adding.run()
-  }
+  const cart = useAddToCart({ listingId, isSignedIn, isInCart })
 
   return (
     <div className="flex flex-col gap-3">
       {isInCart ? (
-        <p className="flex min-h-12 flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg border px-4 py-2">
-          <span className="font-medium">In your cart</span>
-          <Link ref={cartLinkRef} to={ROUTES.cart} className={CART_LINK_CLASS}>
+        <p className="flex min-h-13 flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg border border-primary/30 bg-primary-soft px-4 py-1">
+          <span className="inline-flex items-center gap-2 font-semibold">
+            <CheckIcon aria-hidden="true" className="size-5 text-primary" />
+            In your cart
+          </span>
+          <Link ref={cart.cartLinkRef} to={ROUTES.cart} className={CART_LINK_CLASS}>
             View cart
           </Link>
         </p>
       ) : (
         <Button
-          variant="outline"
           size="lg"
-          onClick={add}
-          disabled={adding.isRunning}
-          aria-busy={adding.isRunning}
-          className="h-12 w-full text-base"
+          onClick={cart.add}
+          disabled={cart.isAdding}
+          aria-busy={cart.isAdding}
+          className="h-13 w-full text-base"
         >
-          {adding.isRunning ? 'Adding…' : 'Add to cart'}
+          {cart.isAdding ? 'Adding…' : 'Add to cart'}
         </Button>
       )}
       <p role="status" className="sr-only">
-        {wasJustAdded && isInCart ? 'Added to your cart.' : null}
+        {cart.announcement}
       </p>
-      <FormAlert message={adding.error} />
+      <FormAlert message={cart.error} />
     </div>
   )
 }

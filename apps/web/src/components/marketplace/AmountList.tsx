@@ -11,17 +11,23 @@ export interface AmountRow {
 interface AmountListProps {
   rows: readonly AmountRow[]
   currency: Currency
+  className?: string
 }
 
-export function AmountList({ rows, currency }: AmountListProps) {
+export function AmountList({ rows, currency, className }: AmountListProps) {
   return (
-    <dl className="grid max-w-xs grid-cols-[1fr_auto] gap-x-6 gap-y-1 text-sm">
+    <dl
+      className={cn(
+        'grid max-w-xs grid-cols-[1fr_auto] gap-x-6 gap-y-1.5 text-[0.9375rem]',
+        className,
+      )}
+    >
       {rows.map((row) => (
         <div
           key={row.label}
           className={cn(
             'col-span-2 grid grid-cols-subgrid',
-            row.isTotal === true && 'mt-1 border-t pt-2 text-base font-bold',
+            row.isTotal === true && 'mt-1.5 border-t pt-3 text-lg font-bold',
           )}
         >
           <dt className={cn(row.isTotal !== true && 'text-muted-foreground')}>

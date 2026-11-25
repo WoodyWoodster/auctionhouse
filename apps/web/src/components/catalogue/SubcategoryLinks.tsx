@@ -21,7 +21,7 @@ export function SubcategoryLinks({
       <ul className="flex flex-wrap gap-2">
         {categories.map((category) => (
           <li key={category.id}>
-            <Button asChild variant="outline" size="lg" className="h-10 px-4">
+            <Button asChild variant="outline" size="lg" className="h-11 rounded-full px-5">
               <Link to={ROUTES.category} params={{ _splat: category.id }}>
                 {category.name}
               </Link>

@@ -7,6 +7,7 @@ import {
 } from '@tanstack/react-router'
 import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools'
 import type { ReactNode } from 'react'
+import { NavigationProgress } from '#/components/site/NavigationProgress'
 import { ErrorPage, NotFoundPage } from '#/components/site/PageMessage'
 import { SiteFooter } from '#/components/site/SiteFooter'
 import { SiteHeader } from '#/components/site/SiteHeader'
@@ -14,6 +15,7 @@ import { useLiveCart } from '#/lib/marketplace/use-live-cart'
 import { keepOnFailedRefresh, useLastLoaded } from '#/lib/refresh'
 import { getShell } from '#/lib/shell.functions'
 import { SITE } from '#/lib/site'
+import { THEME_INIT_SCRIPT } from '#/lib/theme'
 import { ShellProvider } from '#/lib/use-shell'
 import appCss from '../styles.css?url'
 
@@ -26,6 +28,7 @@ export const Route = createRootRoute({
       { name: 'description', content: SITE.description },
     ],
     links: [{ rel: 'stylesheet', href: appCss }],
+    scripts: [{ children: THEME_INIT_SCRIPT }],
   }),
   loader: ({ cause }) => keepOnFailedRefresh(cause, () => getShell()),
   staleTime: Number.POSITIVE_INFINITY,
@@ -36,7 +39,7 @@ export const Route = createRootRoute({
 
 function RootDocument({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
         <HeadContent />
       </head>
@@ -70,6 +73,7 @@ function RootLayout() {
 
   return (
     <ShellProvider value={shell}>
+      <NavigationProgress />
       <SiteHeader
         user={shell.user}
         account={shell.account}

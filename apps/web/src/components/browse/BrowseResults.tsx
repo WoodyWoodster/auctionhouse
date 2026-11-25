@@ -27,8 +27,8 @@ export function BrowseResults({
           {heading}
         </h2>
       )}
-      <div className="mb-5 flex min-h-11 flex-wrap items-center justify-between gap-3">
-        <p role="status" className="text-muted-foreground tabular-nums">
+      <div className="mb-5 flex min-h-11 flex-wrap items-center justify-between gap-3 border-b pb-3">
+        <p role="status" className="font-semibold tabular-nums">
           {describeTotal(page.total)}
         </p>
         {page.total > 1 ? (

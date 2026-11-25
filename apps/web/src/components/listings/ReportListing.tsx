@@ -1,4 +1,5 @@
 import { useRouter } from '@tanstack/react-router'
+import { FlagIcon } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '#/components/ui/button'
 import { signInSearch } from '#/lib/auth/redirect'
@@ -59,7 +60,7 @@ export function ReportListing({ listingId, isSignedIn }: ReportListingProps) {
   return isOpen ? (
     <section
       aria-label="Report this listing"
-      className="rounded-lg border bg-card p-5"
+      className="rounded-2xl border bg-card p-5"
     >
       <ReportListingForm
         listingId={listingId}
@@ -73,8 +74,9 @@ export function ReportListing({ listingId, isSignedIn }: ReportListingProps) {
       variant="link"
       onClick={open}
       aria-expanded={false}
-      className="h-auto self-start px-0 py-1 text-muted-foreground"
+      className="h-11 self-center px-2 font-medium text-muted-foreground"
     >
+      <FlagIcon aria-hidden="true" />
       Report this listing
     </Button>
   )

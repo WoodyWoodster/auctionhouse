@@ -1,4 +1,5 @@
 import { useRouter } from '@tanstack/react-router'
+import { MessageCircleIcon } from 'lucide-react'
 import { FormAlert } from '#/components/forms/FormAlert'
 import { Button } from '#/components/ui/button'
 import { signInSearch } from '#/lib/auth/redirect'
@@ -48,6 +49,7 @@ export function MessageSellerButton({
         aria-busy={starting.isRunning}
         className="h-11 w-full"
       >
+        <MessageCircleIcon aria-hidden="true" />
         {starting.isRunning ? 'Opening…' : 'Message the seller'}
       </Button>
       <FormAlert message={starting.error} />

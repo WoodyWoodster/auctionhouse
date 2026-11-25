@@ -57,15 +57,15 @@ function CategoryPage() {
   }
 
   return (
-    <main className={cn(CONTAINER_CLASS, 'flex-1 py-8 sm:py-12')}>
+    <main className={cn(CONTAINER_CLASS, 'flex-1 py-5 sm:py-10')}>
       <CatalogueBreadcrumb vertical={vertical} trail={trail} endsOnCurrentPage />
-      <header className="mt-5 mb-8 flex flex-col gap-5">
+      <header className="mt-4 mb-6 flex flex-col gap-5 sm:mb-10">
         <div>
-          <h1 className="font-display text-4xl leading-[1.05] font-bold tracking-tight text-balance">
+          <h1 className="font-display text-3xl leading-[1.05] font-bold tracking-tight text-balance sm:text-5xl">
             {name}
           </h1>
           {category === null ? (
-            <p className="mt-3 max-w-prose text-lg text-muted-foreground">
+            <p className="mt-3 max-w-prose text-muted-foreground sm:text-lg">
               {vertical.description}
             </p>
           ) : null}

@@ -1,3 +1,4 @@
+import { StarIcon } from 'lucide-react'
 import {
   averageRatingLabel,
   reviewCountLabel,
@@ -9,7 +10,11 @@ export function RatingSummary({ summary }: { summary: ReviewSummary }) {
   return average === null ? (
     <span>No reviews yet</span>
   ) : (
-    <span className="tabular-nums">
+    <span className="inline-flex items-center gap-1 whitespace-nowrap tabular-nums">
+      <StarIcon
+        aria-hidden="true"
+        className="size-4 fill-tag text-tag"
+      />
       Rated {average} ({reviewCountLabel(summary.count)})
     </span>
   )

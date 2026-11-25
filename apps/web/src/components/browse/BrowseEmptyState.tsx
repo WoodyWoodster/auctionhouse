@@ -33,9 +33,9 @@ export function BrowseEmptyState({ filters, scopeName }: BrowseEmptyStateProps) 
   const filtered = hasCriteria(filters)
 
   return (
-    <div className="rounded-lg border border-dashed p-6 sm:p-8">
-      <h2 className="font-display text-xl font-bold">No listings to show</h2>
-      <p className="mt-2 max-w-prose">{explain(filters, scopeName)}</p>
+    <div className="rounded-2xl border border-dashed border-border-strong p-6 sm:p-10">
+      <h2 className="font-display text-xl font-bold tracking-tight">No listings to show</h2>
+      <p className="mt-2 max-w-prose text-muted-foreground">{explain(filters, scopeName)}</p>
       <div className="mt-5 flex flex-wrap gap-3">
         {filtered ? (
           <Button asChild size="lg" className="h-11 px-4">

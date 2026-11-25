@@ -19,7 +19,7 @@ import { FilterCheckboxGroup } from './FilterCheckboxGroup'
 import { PriceRangeFields } from './PriceRangeFields'
 
 const CLEAR_LINK_CLASS =
-  'rounded-sm text-sm underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50'
+  'inline-flex min-h-11 items-center rounded-sm text-sm font-medium underline underline-offset-4'
 
 interface BrowseFiltersFormProps {
   filters: BrowseFilters
@@ -63,7 +63,7 @@ export function BrowseFiltersForm({
       method="get"
       onSubmit={submit}
       aria-label="Filter listings"
-      className="flex flex-col gap-6"
+      className="flex flex-col gap-5 divide-y *:not-first:pt-5"
     >
       <Field>
         <FieldLabel htmlFor={searchId}>{searchLabel}</FieldLabel>
@@ -75,7 +75,7 @@ export function BrowseFiltersForm({
           maxLength={BROWSE_LIMITS.queryMaxLength}
           value={draft.query}
           onChange={(event) => edit({ ...draft, query: event.target.value })}
-          className="h-11 bg-card px-3"
+          className="h-11 px-3"
         />
       </Field>
       {grades.length === 0 ? null : (
@@ -114,7 +114,7 @@ export function BrowseFiltersForm({
         onMaxPriceChange={(maxPrice) => edit({ ...draft, maxPrice })}
       />
       <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-        <Button type="submit" size="lg" className="h-11 px-5">
+        <Button type="submit" variant="outline" size="lg" className="h-11 px-5">
           Show results
         </Button>
         {hasCriteria(filters) ? (

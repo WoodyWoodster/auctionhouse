@@ -37,6 +37,7 @@ export function BuyNowButton({ listingId, isSignedIn }: BuyNowButtonProps) {
   return (
     <div className="flex flex-col gap-3">
       <Button
+        variant="outline"
         size="lg"
         onClick={buy}
         disabled={checkout.isRunning}
@@ -46,11 +47,11 @@ export function BuyNowButton({ listingId, isSignedIn }: BuyNowButtonProps) {
         {checkout.isRunning ? 'Starting payment…' : 'Buy now'}
       </Button>
       <FormAlert message={checkout.error} />
-      <p className="text-sm text-muted-foreground">
-        {isSignedIn
-          ? 'You pay on a page hosted by Stripe.'
-          : 'You will be asked to sign in first. You pay on a page hosted by Stripe.'}
-      </p>
+      {isSignedIn ? null : (
+        <p className="text-sm text-muted-foreground">
+          You will be asked to sign in before you pay.
+        </p>
+      )}
     </div>
   )
 }

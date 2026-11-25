@@ -1,6 +1,8 @@
 import { useRouter } from '@tanstack/react-router'
+import { LockKeyholeIcon } from 'lucide-react'
 import { FormAlert } from '#/components/forms/FormAlert'
 import { AmountList } from '#/components/marketplace/AmountList'
+import { BuyerReassurance } from '#/components/marketplace/BuyerReassurance'
 import { Button } from '#/components/ui/button'
 import {
   CART_CURRENCY,
@@ -17,6 +19,12 @@ function sum(values: readonly number[]): number {
   return values.reduce((total, value) => total + value, 0)
 }
 
+function describeContents(itemCount: number, sellerCount: number): string {
+  const items = itemCount === 1 ? '1 item' : `${itemCount} items`
+  const sellers = sellerCount === 1 ? '1 seller' : `${sellerCount} sellers`
+  return `${items} from ${sellers}, one payment.`
+}
+
 export function CartSummary({ cart }: { cart: Cart }) {
   const router = useRouter()
   const checkout = useApiAction({
@@ -31,13 +39,22 @@ export function CartSummary({ cart }: { cart: Cart }) {
   return (
     <aside
       aria-labelledby={HEADING_ID}
-      className="flex flex-col gap-5 rounded-lg border bg-card p-5"
+      className="flex flex-col gap-5 rounded-2xl border bg-card p-5 shadow-card sm:p-6 lg:sticky lg:top-6"
     >
-      <h2 id={HEADING_ID} className="font-display text-xl font-bold">
-        Order summary
-      </h2>
+      <div>
+        <h2
+          id={HEADING_ID}
+          className="font-display text-xl font-bold tracking-tight"
+        >
+          Order summary
+        </h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {describeContents(cart.itemCount, cart.groups.length)}
+        </p>
+      </div>
       <AmountList
         currency={CART_CURRENCY}
+        className="max-w-none"
         rows={[
           {
             label: 'Items',
@@ -59,8 +76,9 @@ export function CartSummary({ cart }: { cart: Cart }) {
           disabled={!hasBuyableItems || checkout.isRunning}
           aria-busy={checkout.isRunning}
           aria-describedby={EXPLANATION_ID}
-          className="h-12 w-full text-base"
+          className="h-13 w-full text-base"
         >
+          <LockKeyholeIcon aria-hidden="true" />
           {checkout.isRunning ? 'Starting payment…' : 'Pay for everything'}
         </Button>
         <FormAlert message={checkout.error} />
@@ -70,6 +88,7 @@ export function CartSummary({ cart }: { cart: Cart }) {
             : 'Nothing in your cart can be bought right now, so there is nothing to pay for. Remove the unavailable items or add something else.'}
         </p>
       </div>
+      <BuyerReassurance className="border-t pt-5" />
     </aside>
   )
 }

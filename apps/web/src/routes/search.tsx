@@ -46,9 +46,9 @@ function SearchPage() {
   }
 
   return (
-    <main className={cn(CONTAINER_CLASS, 'flex-1 py-8 sm:py-12')}>
+    <main className={cn(CONTAINER_CLASS, 'flex-1 py-6 sm:py-10')}>
       <header className="mb-8 flex flex-col gap-5">
-        <h1 className="font-display text-4xl leading-[1.05] font-bold tracking-tight text-balance">
+        <h1 className="font-display text-3xl leading-[1.05] font-bold tracking-tight text-balance sm:text-5xl">
           {filters.query === ''
             ? 'All listings'
             : `Results for "${filters.query}"`}
@@ -58,7 +58,7 @@ function SearchPage() {
             <ul className="flex flex-wrap items-center gap-2">
               {verticals.map((vertical) => (
                 <li key={vertical.id}>
-                  <Button asChild variant="outline" size="lg" className="h-10 px-4">
+                  <Button asChild variant="outline" size="lg" className="h-11 rounded-full px-5">
                     <Link
                       to={ROUTES.category}
                       params={{ _splat: vertical.id }}

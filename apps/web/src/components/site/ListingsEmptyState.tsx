@@ -1,28 +1,29 @@
 import { Link } from '@tanstack/react-router'
+import { StoreIcon } from 'lucide-react'
 import { Button } from '#/components/ui/button'
 import { ROUTES } from '#/lib/site'
 
 export function ListingsEmptyState() {
   return (
-    <div className="flex flex-col items-start gap-8 sm:flex-row sm:items-center sm:gap-12">
-      <div
+    <div className="flex flex-col items-start gap-4 rounded-2xl border border-dashed border-border-strong p-6 sm:p-10">
+      <span
         aria-hidden="true"
-        className="lot-tag relative ml-1 flex h-28 w-64 shrink-0 -rotate-3 items-center bg-tag pr-6 pl-14 text-tag-foreground"
+        className="flex size-12 items-center justify-center rounded-full bg-tag-soft text-tag-foreground dark:text-tag"
       >
-        <span className="absolute top-1/2 left-6 size-3 -translate-y-1/2 rounded-full bg-background" />
-        <span className="font-display text-xl leading-tight font-bold">
-          Nothing listed yet
-        </span>
-      </div>
+        <StoreIcon className="size-6" />
+      </span>
       <div className="max-w-md">
-        <p className="text-lg">
-          No one has an item for sale right now, so there is nothing to browse
-          or buy today.
+        <p className="font-display text-xl font-bold tracking-tight">
+          Nothing listed yet
         </p>
-        <Button asChild size="lg" className="mt-5 h-11 px-4">
-          <Link to={ROUTES.sell}>List an item</Link>
-        </Button>
+        <p className="mt-1 text-muted-foreground">
+          No one has an item for sale right now. Be the first seller buyers
+          see when they arrive.
+        </p>
       </div>
+      <Button asChild size="lg" className="h-11 px-5">
+        <Link to={ROUTES.sell}>List an item</Link>
+      </Button>
     </div>
   )
 }

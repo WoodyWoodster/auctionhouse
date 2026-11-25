@@ -1,6 +1,8 @@
+import { ImageOffIcon } from 'lucide-react'
 import type { ListingImage } from '@auctionhouse/api-client'
 
-const FRAME_CLASS = 'aspect-4/3 w-full border-b bg-muted'
+const FRAME_CLASS =
+  'aspect-4/3 w-full overflow-hidden rounded-xl border bg-muted'
 
 interface ListingCardPhotoProps {
   photo: ListingImage | undefined
@@ -10,13 +12,15 @@ interface ListingCardPhotoProps {
 export function ListingCardPhoto({ photo, reserveSpace }: ListingCardPhotoProps) {
   if (photo !== undefined) {
     return (
-      <img
-        src={photo.url}
-        alt=""
-        loading="lazy"
-        decoding="async"
-        className={`${FRAME_CLASS} object-cover`}
-      />
+      <div className={FRAME_CLASS}>
+        <img
+          src={photo.url}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          className="size-full object-cover transition-transform duration-300 ease-out group-hover/card:scale-[1.04]"
+        />
+      </div>
     )
   }
   if (!reserveSpace) {
@@ -25,8 +29,9 @@ export function ListingCardPhoto({ photo, reserveSpace }: ListingCardPhotoProps)
   return (
     <div
       aria-hidden="true"
-      className={`${FRAME_CLASS} flex items-center justify-center text-sm text-muted-foreground`}
+      className={`${FRAME_CLASS} flex flex-col items-center justify-center gap-1 text-sm text-muted-foreground`}
     >
+      <ImageOffIcon className="size-5" />
       No photo
     </div>
   )

@@ -1,4 +1,4 @@
-const FRAME_CLASS = 'aspect-4/3 w-24 shrink-0 rounded-md border bg-muted'
+const FRAME_CLASS = 'aspect-square w-20 shrink-0 rounded-xl border bg-muted sm:w-24'
 
 export function CartItemPhoto({ imageUrl }: { imageUrl: string | null }) {
   if (imageUrl === null) {
