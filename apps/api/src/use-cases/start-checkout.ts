@@ -5,6 +5,7 @@ import {
 	findListingsByIds,
 	findSellersByIds,
 	insertPendingOrder,
+	listFeeRules,
 	type Listing,
 	listPendingCheckouts,
 	type NewSubOrder,
@@ -14,10 +15,10 @@ import {
 	CHECKOUT_HOLD_TTL_MS,
 	CHECKOUT_SESSION_TTL_MS,
 	HoldOutcome,
-	LAUNCH_FEE_RULE,
 	ListingStatus,
 	MAX_CART_LINES,
 	MAX_PENDING_CHECKOUTS_PER_BUYER,
+	resolveFeeRule,
 	splitSubOrder,
 } from "@auctionhouse/domain";
 import { UseCaseError, UseCaseErrorCode } from "./errors";
@@ -77,6 +78,18 @@ export async function startCheckout(
 		throw new UseCaseError(UseCaseErrorCode.OwnListing);
 	}
 
+	const feeRules = await listFeeRules(db);
+	const feeLines = new Map(
+		found.map((listing) => {
+			const seller = sellers.find((candidate) => candidate.id === listing.sellerId);
+			const rule = seller && resolveFeeRule(feeRules, { region: seller.region, verticalId: listing.verticalId });
+			if (!rule) {
+				throw new Error(`no fee rule applies to listing ${listing.id}`);
+			}
+			return [listing.id, { grossMinorUnits: listing.priceMinorUnits + listing.shippingMinorUnits, rule }] as const;
+		}),
+	);
+
 	let pendingElsewhere = 0;
 	for (const pending of await listPendingCheckouts(db, input.buyerId)) {
 		if (!pending.listingIds.some((listingId) => listingIds.includes(listingId))) {
@@ -127,7 +140,7 @@ export async function startCheckout(
 			subOrders.push({
 				sellerId: seller.id,
 				...amounts,
-				...splitSubOrder(amounts, LAUNCH_FEE_RULE),
+				...splitSubOrder(sold.flatMap((listing) => feeLines.get(listing.id) ?? [])),
 				lines: sold.map((listing) => ({
 					listingId: listing.id,
 					holdId: holdIdFor(orderId, listing.id),

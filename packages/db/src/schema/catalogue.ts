@@ -1,4 +1,4 @@
-import { AttributeType, ListingCondition } from "@auctionhouse/domain";
+import { AttributeType, ListingCondition, Region } from "@auctionhouse/domain";
 import { sql } from "drizzle-orm";
 import {
 	type AnyPgColumn,
@@ -10,6 +10,7 @@ import {
 	pgTable,
 	primaryKey,
 	text,
+	timestamp,
 	uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { oneOf } from "./checks";
@@ -86,5 +87,25 @@ export const attributeDefinition = pgTable(
 			"attribute_definition_choice_has_options",
 			sql`${table.type} <> 'choice' or jsonb_array_length(${table.options}) > 0`,
 		),
+	],
+);
+
+export const feeRule = pgTable(
+	"fee_rule",
+	{
+		id: text("id")
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		region: text("region").$type<Region>(),
+		verticalId: text("vertical_id").references(() => vertical.id, { onDelete: "restrict" }),
+		rateBasisPoints: integer("rate_basis_points").notNull(),
+		minimumMinorUnits: integer("minimum_minor_units").notNull(),
+		createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+	},
+	(table) => [
+		uniqueIndex("fee_rule_scope_idx").on(sql`coalesce(${table.region}, '')`, sql`coalesce(${table.verticalId}, '')`),
+		check("fee_rule_region_valid", sql`${table.region} is null or ${oneOf("region", Region)}`),
+		check("fee_rule_rate_valid", sql`${table.rateBasisPoints} between 0 and 10000`),
+		check("fee_rule_minimum_not_negative", sql`${table.minimumMinorUnits} >= 0`),
 	],
 );

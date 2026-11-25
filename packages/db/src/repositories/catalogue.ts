@@ -1,6 +1,6 @@
 import { asc, eq } from "drizzle-orm";
 import type { Database } from "../client";
-import { attributeDefinition, category, conditionGrade, vertical } from "../schema";
+import { attributeDefinition, category, conditionGrade, feeRule, vertical } from "../schema";
 
 export type Vertical = typeof vertical.$inferSelect;
 export type Category = typeof category.$inferSelect;
@@ -33,4 +33,10 @@ export async function loadCatalogue(db: Database): Promise<Catalogue> {
 export async function findVerticalById(db: Database, verticalId: string): Promise<Vertical | undefined> {
 	const rows = await db.select().from(vertical).where(eq(vertical.id, verticalId)).limit(1);
 	return rows[0];
+}
+
+export type FeeRuleRow = typeof feeRule.$inferSelect;
+
+export async function listFeeRules(db: Database): Promise<FeeRuleRow[]> {
+	return db.select().from(feeRule);
 }

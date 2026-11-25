@@ -239,6 +239,52 @@ describe("universal cart", () => {
 		});
 	});
 
+	it("charges a niche its own fee rate when a rule exists for it", async () => {
+		await withDatabase(env.DB.connectionString, async (db) => {
+			const verticalId = `test-${crypto.randomUUID()}`;
+			const categoryId = `${verticalId}/amps`;
+			await db.insert(schema.vertical).values({ id: verticalId, name: "Amps", description: "Test niche.", position: 99 });
+			await db.insert(schema.category).values({ id: categoryId, verticalId, name: "Amps", position: 0 });
+			await db.insert(schema.conditionGrade).values({
+				verticalId,
+				id: "used",
+				label: "Used",
+				description: "Used.",
+				condition: ListingCondition.Used,
+				position: 0,
+			});
+			await db.insert(schema.feeRule).values({ verticalId, rateBasisPoints: 500, minimumMinorUnits: 50 });
+
+			const seller = await newSeller(db, "Mixed Goods");
+			const mug = await newListing(db, seller.sellerId, "Stoneware mug", 3000, 0);
+			const amp = crypto.randomUUID();
+			await db.insert(schema.listing).values({
+				id: amp,
+				sellerId: seller.sellerId,
+				title: "Tube amp",
+				description: "Test item.",
+				verticalId,
+				categoryId,
+				condition: ListingCondition.Used,
+				conditionGrade: "used",
+				status: ListingStatus.Active,
+				currency: Currency.USD,
+				priceMinorUnits: 10000,
+				shippingMinorUnits: 0,
+				quantity: 1,
+			});
+			await env.LISTING.get(env.LISTING.idFromName(amp)).setQuantity(1);
+			const buyer = await newUser(db);
+			await addToCart(db, env.CART, buyer, mug);
+			await addToCart(db, env.CART, buyer, amp);
+
+			const started = await checkOutCart(db, env.CART, env.LISTING, fakePayments(), { buyerId: buyer, ...urls });
+			const details = await findOrderDetails(db, started.orderId);
+			expect(details?.subOrders).toHaveLength(1);
+			expect(details?.subOrders[0]).toMatchObject({ commissionMinorUnits: 710, sellerTransferMinorUnits: 12290 });
+		});
+	});
+
 	it("refuses to check out an empty cart", async () => {
 		await withDatabase(env.DB.connectionString, async (db) => {
 			const buyer = await newUser(db);
