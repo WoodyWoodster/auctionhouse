@@ -1,0 +1,232 @@
+import { attachStripeAccount, schema, setTransfersActive, withDatabase } from "@auctionhouse/db";
+import { Currency, OrderStatus, ReportReason, SubOrderStatus, TraderStatus } from "@auctionhouse/domain";
+import { env } from "cloudflare:test";
+import { describe, expect, it } from "vitest";
+import { png } from "./fixtures";
+import { anonymous, signUp, type TestClient } from "./helpers";
+
+const pedal = {
+	title: "Tape echo pedal",
+	description: "Warm repeats.",
+	categoryId: "music-gear/effects-pedals",
+	conditionGrade: "excellent",
+	attributes: { brand: "Strymon", effect_type: "Delay" },
+	priceMinorUnits: 9000,
+	shippingMinorUnits: 900,
+	quantity: 1,
+};
+
+interface Shop {
+	readonly client: TestClient;
+	readonly sellerId: string;
+	readonly listingId: string;
+}
+
+async function userId(client: TestClient): Promise<string> {
+	const response = await client.request("/api/auth/get-session");
+	return (await response.json<{ user: { id: string } }>()).user.id;
+}
+
+async function shop(name: string): Promise<Shop> {
+	const client = await signUp(name);
+	const created = await client.request("/api/sellers", {
+		method: "POST",
+		body: { displayName: `${name}'s gear`, traderStatus: TraderStatus.Private },
+	});
+	const { seller } = await created.json<{ seller: { id: string } }>();
+	const stripeAccountId = `acct_test_${crypto.randomUUID()}`;
+	await withDatabase(env.DB.connectionString, async (db) => {
+		await attachStripeAccount(db, seller.id, stripeAccountId);
+		await setTransfersActive(db, stripeAccountId, true);
+	});
+	const draft = await client.request("/api/listings", { method: "POST", body: pedal });
+	const { listing } = await draft.json<{ listing: { id: string } }>();
+	await client.upload(`/api/listings/${listing.id}/images`, png());
+	await client.request(`/api/listings/${listing.id}/publish`, { method: "POST" });
+	return { client, sellerId: seller.id, listingId: listing.id };
+}
+
+async function asAdmin(client: TestClient, path: string, options: { method?: string; body?: unknown } = {}) {
+	return client.requestAs({ ADMIN_USER_IDS: await userId(client) }, path, options);
+}
+
+async function deliveredSubOrder(buyerId: string, sellerId: string, status: SubOrderStatus): Promise<string> {
+	return withDatabase(env.DB.connectionString, async (db) => {
+		const [order] = await db
+			.insert(schema.order)
+			.values({ buyerId, status: OrderStatus.Paid, currency: Currency.USD, totalMinorUnits: 9900 })
+			.returning({ id: schema.order.id });
+		if (!order) throw new Error("order was not created");
+		const [subOrder] = await db
+			.insert(schema.subOrder)
+			.values({
+				orderId: order.id,
+				sellerId,
+				status,
+				itemsMinorUnits: 9000,
+				shippingMinorUnits: 900,
+				commissionMinorUnits: 693,
+				sellerTransferMinorUnits: 9207,
+			})
+			.returning({ id: schema.subOrder.id });
+		if (!subOrder) throw new Error("sub-order was not created");
+		return subOrder.id;
+	});
+}
+
+describe("messages between buyer and seller", () => {
+	it("lets a buyer ask about a listing and the seller reply, tracking what each has read", async () => {
+		const seller = await shop("Sam");
+		const buyer = await signUp("Tess");
+
+		const started = await buyer.request("/api/conversations", { method: "POST", body: { listingId: seller.listingId } });
+		expect(started.status).toBe(201);
+		const { conversation } = await started.json<{ conversation: { id: string } }>();
+		const again = await buyer.request("/api/conversations", { method: "POST", body: { listingId: seller.listingId } });
+		expect((await again.json<{ conversation: { id: string } }>()).conversation.id).toBe(conversation.id);
+
+		const path = `/api/conversations/${conversation.id}`;
+		expect((await buyer.request(`${path}/messages`, { method: "POST", body: { body: "Is the box included?" } })).status).toBe(201);
+
+		const sellerMe = await seller.client.request("/api/me");
+		expect(await sellerMe.json()).toMatchObject({ unreadConversations: 1, admin: false });
+		const inbox = await seller.client.request("/api/conversations");
+		const { conversations } = await inbox.json<{ conversations: { unread: boolean; side: string; lastMessage: string }[] }>();
+		expect(conversations[0]).toMatchObject({ unread: true, side: "seller", lastMessage: "Is the box included?" });
+
+		const opened = await seller.client.request(path);
+		expect((await opened.json<{ messages: { body: string }[] }>()).messages.map((m) => m.body)).toEqual(["Is the box included?"]);
+		expect((await (await seller.client.request("/api/me")).json<{ unreadConversations: number }>()).unreadConversations).toBe(0);
+
+		await seller.client.request(`${path}/messages`, { method: "POST", body: { body: "Yes, box and manual." } });
+		expect((await (await buyer.request("/api/me")).json<{ unreadConversations: number }>()).unreadConversations).toBe(1);
+	});
+
+	it("keeps a conversation private to its two participants and refuses messaging your own listing", async () => {
+		const seller = await shop("Uma");
+		const buyer = await signUp("Vic");
+		const stranger = await signUp("Wes");
+		const started = await buyer.request("/api/conversations", { method: "POST", body: { listingId: seller.listingId } });
+		const { conversation } = await started.json<{ conversation: { id: string } }>();
+
+		expect((await stranger.request(`/api/conversations/${conversation.id}`)).status).toBe(404);
+		const intrusion = await stranger.request(`/api/conversations/${conversation.id}/messages`, {
+			method: "POST",
+			body: { body: "Hello" },
+		});
+		expect(intrusion.status).toBe(404);
+		expect((await anonymous(`/api/conversations/${conversation.id}`)).status).toBe(401);
+		const own = await seller.client.request("/api/conversations", { method: "POST", body: { listingId: seller.listingId } });
+		expect(own.status).toBe(409);
+	});
+});
+
+describe("reviews", () => {
+	it("lets a buyer review a delivered order once and shows it on the shop", async () => {
+		const seller = await shop("Xan");
+		const buyer = await signUp("Yas");
+		const subOrderId = await deliveredSubOrder(await userId(buyer), seller.sellerId, SubOrderStatus.PaidOut);
+
+		const review = await buyer.request(`/api/sub-orders/${subOrderId}/review`, {
+			method: "POST",
+			body: { rating: 4, body: "Well packed, as described." },
+		});
+		expect(review.status).toBe(201);
+		const twice = await buyer.request(`/api/sub-orders/${subOrderId}/review`, { method: "POST", body: { rating: 1 } });
+		expect(twice.status).toBe(409);
+
+		const shown = await anonymous(`/api/shops/${seller.sellerId}/reviews`);
+		expect(await shown.json()).toMatchObject({
+			count: 1,
+			average: 4,
+			reviews: [{ rating: 4, body: "Well packed, as described.", buyerName: "Yas" }],
+		});
+		const profile = await anonymous(`/api/shops/${seller.sellerId}`);
+		expect((await profile.json<{ shop: { reviews: object } }>()).shop.reviews).toEqual({ count: 1, average: 4 });
+		const mine = await buyer.request(`/api/reviews/mine?subOrderId=${subOrderId}`);
+		expect(await mine.json()).toEqual({ reviewedSubOrderIds: [subOrderId] });
+	});
+
+	it("refuses a review before delivery, from someone else, or with a rating out of range", async () => {
+		const seller = await shop("Zed");
+		const buyer = await signUp("Abe");
+		const other = await signUp("Bea");
+		const shipped = await deliveredSubOrder(await userId(buyer), seller.sellerId, SubOrderStatus.Shipped);
+		const delivered = await deliveredSubOrder(await userId(buyer), seller.sellerId, SubOrderStatus.Delivered);
+
+		expect((await buyer.request(`/api/sub-orders/${shipped}/review`, { method: "POST", body: { rating: 5 } })).status).toBe(409);
+		expect((await other.request(`/api/sub-orders/${delivered}/review`, { method: "POST", body: { rating: 5 } })).status).toBe(409);
+		expect((await buyer.request(`/api/sub-orders/${delivered}/review`, { method: "POST", body: { rating: 6 } })).status).toBe(400);
+	});
+});
+
+describe("reports and takedowns", () => {
+	it("queues a report for staff, who can remove the listing with a statement of reasons the seller can read", async () => {
+		const seller = await shop("Cal");
+		const reporter = await signUp("Dee");
+		const staff = await signUp("Eve");
+
+		const report = await reporter.request(`/api/listings/${seller.listingId}/reports`, {
+			method: "POST",
+			body: { reason: ReportReason.Counterfeit, details: "The logo is wrong for this year." },
+		});
+		expect(report.status).toBe(201);
+		const duplicate = await reporter.request(`/api/listings/${seller.listingId}/reports`, {
+			method: "POST",
+			body: { reason: ReportReason.Other },
+		});
+		expect(duplicate.status).toBe(409);
+
+		expect((await reporter.request("/api/admin/reports")).status).toBe(404);
+		const queue = await asAdmin(staff, "/api/admin/reports");
+		const { reports } = await queue.json<{ reports: { report: { id: string; listingId: string }; listingTitle: string }[] }>();
+		const queued = reports.find((row) => row.report.listingId === seller.listingId);
+		expect(queued?.listingTitle).toBe("Tape echo pedal");
+
+		const statement = "Removed as a suspected counterfeit under the prohibited items policy.";
+		const short = await asAdmin(staff, `/api/admin/reports/${queued?.report.id}/takedown`, {
+			method: "POST",
+			body: { statementOfReasons: "Fake." },
+		});
+		expect(short.status).toBe(400);
+		const removed = await asAdmin(staff, `/api/admin/reports/${queued?.report.id}/takedown`, {
+			method: "POST",
+			body: { statementOfReasons: statement },
+		});
+		expect(removed.status).toBe(200);
+
+		expect((await anonymous(`/api/listings/${seller.listingId}`)).status).toBe(404);
+		expect(await env.LISTING.get(env.LISTING.idFromName(seller.listingId)).status()).toMatchObject({ quantity: 0 });
+		const mine = await seller.client.request("/api/sellers/me/listings");
+		const { listings } = await mine.json<{ listings: { id: string; status: string; removalReason: string | null }[] }>();
+		expect(listings.find((row) => row.id === seller.listingId)).toMatchObject({ status: "removed", removalReason: statement });
+
+		const again = await asAdmin(staff, `/api/admin/reports/${queued?.report.id}/takedown`, {
+			method: "POST",
+			body: { statementOfReasons: statement },
+		});
+		expect(again.status).toBe(409);
+	});
+
+	it("lets staff dismiss a report and leaves the listing for sale", async () => {
+		const seller = await shop("Flo");
+		const reporter = await signUp("Gil");
+		const staff = await signUp("Hana");
+		await reporter.request(`/api/listings/${seller.listingId}/reports`, {
+			method: "POST",
+			body: { reason: ReportReason.Misleading, details: "Photos look stock." },
+		});
+		const queue = await asAdmin(staff, "/api/admin/reports");
+		const { reports } = await queue.json<{ reports: { report: { id: string; listingId: string } }[] }>();
+		const id = reports.find((row) => row.report.listingId === seller.listingId)?.report.id;
+
+		const dismissed = await asAdmin(staff, `/api/admin/reports/${id}/dismiss`, {
+			method: "POST",
+			body: { note: "Photos are the seller's own." },
+		});
+		expect(dismissed.status).toBe(200);
+		expect((await anonymous(`/api/listings/${seller.listingId}`)).status).toBe(200);
+		expect((await asAdmin(staff, "/api/me")).status).toBe(200);
+		expect(await (await asAdmin(staff, "/api/me")).json()).toMatchObject({ admin: true });
+	});
+});

@@ -1,4 +1,4 @@
-import { findSellerById, loadCatalogue } from "@auctionhouse/db";
+import { findSellerById, loadCatalogue, summariseReviews } from "@auctionhouse/db";
 import { zValidator } from "@hono/zod-validator";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -22,6 +22,7 @@ export const catalogueRoutes = new Hono<AppEnv>()
 				region: seller.region,
 				traderStatus: seller.traderStatus,
 				createdAt: seller.createdAt,
+				reviews: await summariseReviews(c.var.db, seller.id),
 			},
 		});
 	});

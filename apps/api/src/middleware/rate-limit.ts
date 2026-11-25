@@ -4,7 +4,7 @@ const CLIENT_IP_HEADER = "cf-connecting-ip";
 const UNKNOWN_CLIENT = "unknown";
 const WRITE_METHOD = "POST";
 
-type Limiters = Pick<Env, "AUTH_RATE_LIMIT" | "AGENT_RATE_LIMIT">;
+type Limiters = Pick<Env, "AUTH_RATE_LIMIT" | "AGENT_RATE_LIMIT" | "MESSAGE_RATE_LIMIT">;
 
 function limitByClient(select: (env: Limiters) => RateLimit, applies: (method: string) => boolean) {
 	return createMiddleware<{ Bindings: Limiters }>(async (c, next) => {
@@ -27,5 +27,10 @@ export const limitAuthAttempts = limitByClient(
 
 export const limitAgentRequests = limitByClient(
 	(env) => env.AGENT_RATE_LIMIT,
+	() => true,
+);
+
+export const limitMessages = limitByClient(
+	(env) => env.MESSAGE_RATE_LIMIT,
 	() => true,
 );

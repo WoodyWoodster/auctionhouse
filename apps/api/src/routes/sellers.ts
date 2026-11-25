@@ -1,5 +1,10 @@
-import { findSellerByUserId, listListingsBySeller, listSubOrdersForSeller } from "@auctionhouse/db";
-import { TraderStatus } from "@auctionhouse/domain";
+import {
+	findSellerByUserId,
+	listListingsBySeller,
+	listRestrictionsForListings,
+	listSubOrdersForSeller,
+} from "@auctionhouse/db";
+import { ListingStatus, TraderStatus } from "@auctionhouse/domain";
 import { zValidator } from "@hono/zod-validator";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -35,8 +40,16 @@ export const sellerRoutes = new Hono<AppEnv>()
 	})
 	.get("/me/listings", async (c) => {
 		const seller = await findSellerByUserId(c.var.db, c.var.user.id);
+		const listings = seller ? await withImages(c.var.db, await listListingsBySeller(c.var.db, seller.id)) : [];
+		const restrictions = await listRestrictionsForListings(
+			c.var.db,
+			listings.filter((listing) => listing.status === ListingStatus.Removed).map((listing) => listing.id),
+		);
 		return c.json({
-			listings: seller ? await withImages(c.var.db, await listListingsBySeller(c.var.db, seller.id)) : [],
+			listings: listings.map((listing) => ({
+				...listing,
+				removalReason: restrictions.find((row) => row.listingId === listing.id)?.statementOfReasons ?? null,
+			})),
 		});
 	})
 	.get("/me/sub-orders", async (c) => {

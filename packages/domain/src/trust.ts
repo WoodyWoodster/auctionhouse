@@ -1,0 +1,29 @@
+export const ReportReason = {
+	Counterfeit: "counterfeit",
+	Prohibited: "prohibited",
+	Misleading: "misleading",
+	IntellectualProperty: "intellectual_property",
+	Other: "other",
+} as const;
+export type ReportReason = (typeof ReportReason)[keyof typeof ReportReason];
+
+export const ReportStatus = {
+	Open: "open",
+	Dismissed: "dismissed",
+	ActionTaken: "action_taken",
+} as const;
+export type ReportStatus = (typeof ReportStatus)[keyof typeof ReportStatus];
+
+export const ReportSource = {
+	User: "user",
+	Automated: "automated",
+} as const;
+export type ReportSource = (typeof ReportSource)[keyof typeof ReportSource];
+
+export const MIN_RATING = 1;
+export const MAX_RATING = 5;
+export const MAX_MESSAGE_LENGTH = 2000;
+export const MAX_REVIEW_LENGTH = 2000;
+export const MAX_REPORT_DETAILS_LENGTH = 2000;
+export const MIN_STATEMENT_OF_REASONS_LENGTH = 20;
+export const PROBLEM_REPORT_LIMITS = { min: 10, max: 2000 } as const;

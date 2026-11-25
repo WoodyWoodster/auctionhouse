@@ -1,4 +1,5 @@
 import { listReconciliationRuns } from "@auctionhouse/db";
+import { PROBLEM_REPORT_LIMITS } from "@auctionhouse/domain";
 import { zValidator } from "@hono/zod-validator";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -21,7 +22,9 @@ import { reviewTaxExposure } from "../use-cases/tax-exposure";
 
 const RECONCILIATION_HISTORY = 30;
 const subOrderParam = z.object({ id: z.uuid() });
-const problemBody = z.object({ description: z.string().trim().min(10).max(2000) });
+const problemBody = z.object({
+	description: z.string().trim().min(PROBLEM_REPORT_LIMITS.min).max(PROBLEM_REPORT_LIMITS.max),
+});
 const shipBody = z.object({ trackingNumber: z.string().trim().min(3).max(64) });
 
 export const fulfilmentRoutes = new Hono<AppEnv>()

@@ -85,6 +85,13 @@
       "when": 1795634366360,
       "tag": "0011_reconciliation",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1795635039901,
+      "tag": "0012_trust_and_messaging",
+      "breakpoints": true
     }
   ]
 }

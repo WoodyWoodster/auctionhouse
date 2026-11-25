@@ -6,6 +6,8 @@ const JSON_HEADERS = { "content-type": "application/json", origin: ORIGIN };
 
 let clientCounter = 0;
 
+export type BindingOverrides = Readonly<Record<string, string>>;
+
 export interface RequestOptions {
 	readonly method?: string;
 	readonly body?: unknown;
@@ -14,12 +16,13 @@ export interface RequestOptions {
 export interface TestClient {
 	readonly email: string;
 	request(path: string, options?: RequestOptions): Promise<Response>;
+	requestAs(overrides: BindingOverrides, path: string, options?: RequestOptions): Promise<Response>;
 	upload(path: string, bytes: Uint8Array): Promise<Response>;
 }
 
-async function send(path: string, init: RequestInit): Promise<Response> {
+async function send(path: string, init: RequestInit, overrides: BindingOverrides = {}): Promise<Response> {
 	const ctx = createExecutionContext();
-	const response = await app.request(path, init, env, ctx);
+	const response = await app.request(path, init, { ...env, ...overrides }, ctx);
 	await waitOnExecutionContext(ctx);
 	return response;
 }
@@ -45,6 +48,12 @@ export async function signUp(name: string): Promise<TestClient> {
 		.map((value) => value.split(";")[0])
 		.join("; ");
 
+	const jsonRequest = (options: RequestOptions): RequestInit => ({
+		method: options.method ?? "GET",
+		headers: { ...JSON_HEADERS, cookie, "cf-connecting-ip": address },
+		...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
+	});
+
 	return {
 		email,
 		upload: (path, bytes) =>
@@ -53,11 +62,7 @@ export async function signUp(name: string): Promise<TestClient> {
 				headers: { origin: ORIGIN, cookie, "cf-connecting-ip": address, "content-type": "application/octet-stream" },
 				body: bytes,
 			}),
-		request: (path, options = {}) =>
-			send(path, {
-				method: options.method ?? "GET",
-				headers: { ...JSON_HEADERS, cookie, "cf-connecting-ip": address },
-				...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
-			}),
+		request: (path, options = {}) => send(path, jsonRequest(options)),
+		requestAs: (overrides, path, options = {}) => send(path, jsonRequest(options), overrides),
 	};
 }
