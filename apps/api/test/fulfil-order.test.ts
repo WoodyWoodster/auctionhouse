@@ -264,19 +264,26 @@ describe("refunds", () => {
 		});
 	});
 
-	it("puts the order back to delivered when the transfer fails, so the payout can be retried", async () => {
+	it("keeps the payout claimed when the transfer outcome is unknown, blocks refunds, and finishes on retry", async () => {
 		await paidOrder(async (p) => {
 			await markShipped(p.db, { sellerUserId: p.sellerUserId, subOrderId: p.subOrderId, trackingNumber: "1Z999" });
-			p.payments.failNextTransfer = true;
+			p.payments.loseNextTransferResponse = true;
 
 			await expect(
 				confirmDelivery(p.db, p.payments, { buyerId: p.buyerId, subOrderId: p.subOrderId }),
-			).rejects.toThrow("payment provider unavailable");
-			expect(await p.status()).toBe(SubOrderStatus.Delivered);
+			).rejects.toThrow("connection lost");
+			expect(await p.status()).toBe(SubOrderStatus.PayingOut);
 
-			await payOutSubOrder(p.db, p.payments, p.subOrderId);
+			await expect(refundSubOrder(p.db, p.payments, p.subOrderId)).rejects.toThrow("sub_order_wrong_state");
+			expect(p.payments.refunds).toHaveLength(0);
+
+			await confirmDelivery(p.db, p.payments, { buyerId: p.buyerId, subOrderId: p.subOrderId });
 			expect(await p.status()).toBe(SubOrderStatus.PaidOut);
 			expect(p.payments.transfers).toHaveLength(1);
+
+			await refundSubOrder(p.db, p.payments, p.subOrderId);
+			expect(p.payments.reversals).toHaveLength(1);
+			expect(await p.ledgerTotal()).toBe(0);
 		});
 	});
 });

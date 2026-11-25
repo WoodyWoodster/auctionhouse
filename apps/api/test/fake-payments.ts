@@ -18,6 +18,7 @@ export interface FakePayments extends PaymentsGateway {
 	failNextCheckout: boolean;
 	failNextRefund: boolean;
 	failNextTransfer: boolean;
+	loseNextTransferResponse: boolean;
 	pay(sessionId: string, override?: Partial<CheckoutResult>): void;
 }
 
@@ -41,6 +42,7 @@ export function fakePayments(): FakePayments {
 		failNextCheckout: false,
 		failNextRefund: false,
 		failNextTransfer: false,
+		loseNextTransferResponse: false,
 
 		async createSellerAccount({ sellerId }) {
 			const id = `acct_fake_${sellerId}`;
@@ -93,6 +95,12 @@ export function fakePayments(): FakePayments {
 			}
 			return `re_fake_${request.idempotencyKey}`;
 		},
+		async findTransfer({ orderId, stripeAccountId }) {
+			const made = transfers.find(
+				(transfer) => transfer.orderId === orderId && transfer.stripeAccountId === stripeAccountId,
+			);
+			return made ? `tr_fake_${made.idempotencyKey}` : null;
+		},
 		async transfer(request) {
 			if (this.failNextTransfer) {
 				this.failNextTransfer = false;
@@ -100,6 +108,10 @@ export function fakePayments(): FakePayments {
 			}
 			if (!transfers.some((made) => made.idempotencyKey === request.idempotencyKey)) {
 				transfers.push(request);
+			}
+			if (this.loseNextTransferResponse) {
+				this.loseNextTransferResponse = false;
+				throw new Error("connection lost after the transfer was made");
 			}
 			return `tr_fake_${request.idempotencyKey}`;
 		},

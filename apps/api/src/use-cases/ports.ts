@@ -70,6 +70,7 @@ export interface PaymentsGateway {
 	getCheckout(sessionId: string): Promise<CheckoutResult>;
 	expireCheckout(sessionId: string): Promise<void>;
 	refund(request: RefundRequest): Promise<string>;
+	findTransfer(request: { readonly orderId: string; readonly stripeAccountId: string }): Promise<string | null>;
 	transfer(request: TransferRequest): Promise<string>;
 	reverseTransfer(request: TransferReversalRequest): Promise<string>;
 }

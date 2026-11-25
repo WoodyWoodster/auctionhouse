@@ -38,6 +38,10 @@ describe("sub-order transitions", () => {
 		expect(canTransition(SubOrderStatus.Refunding, SubOrderStatus.PaidOut)).toBe(false);
 	});
 
+	it("never returns from paying out to delivered, because the transfer may already exist", () => {
+		expect(canTransition(SubOrderStatus.PayingOut, SubOrderStatus.Delivered)).toBe(false);
+	});
+
 	it("only reaches refunded through refunding", () => {
 		for (const from of Object.values(SubOrderStatus)) {
 			expect(canTransition(from, SubOrderStatus.Refunded)).toBe(from === SubOrderStatus.Refunding);

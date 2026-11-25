@@ -62,7 +62,10 @@ export async function confirmDelivery(
 		await transitionSubOrder(db, input.subOrderId, SubOrderStatus.Shipped, SubOrderStatus.Delivered, {
 			deliveredAt: new Date(),
 		});
-	} else if (context.subOrder.status !== SubOrderStatus.Delivered) {
+	} else if (
+		context.subOrder.status !== SubOrderStatus.Delivered &&
+		context.subOrder.status !== SubOrderStatus.PayingOut
+	) {
 		throw new UseCaseError(UseCaseErrorCode.SubOrderWrongState);
 	}
 	await payOutSubOrder(db, payments, input.subOrderId);
@@ -88,25 +91,30 @@ export async function payOutSubOrder(db: Database, payments: PaymentsGateway, su
 		}
 	}
 
-	let transferId: string;
-	try {
-		transferId = await payments.transfer({
+	const existing = resuming
+		? await payments.findTransfer({ orderId: order.id, stripeAccountId: seller.stripeAccountId })
+		: null;
+	const transferId =
+		existing ??
+		(await payments.transfer({
 			stripeAccountId: seller.stripeAccountId,
 			amountMinorUnits: subOrder.sellerTransferMinorUnits,
 			currency: order.currency,
 			orderId: order.id,
 			chargeId,
 			idempotencyKey: `payout:${subOrder.id}`,
-		});
-	} catch (error) {
-		await transitionSubOrder(db, subOrder.id, SubOrderStatus.PayingOut, SubOrderStatus.Delivered);
-		throw error;
-	}
+		}));
 
-	await transitionSubOrder(db, subOrder.id, SubOrderStatus.PayingOut, SubOrderStatus.PaidOut, {
+	const moved = await transitionSubOrder(db, subOrder.id, SubOrderStatus.PayingOut, SubOrderStatus.PaidOut, {
 		stripeTransferId: transferId,
 		paidOutAt: new Date(),
 	});
+	if (!moved) {
+		const current = await requireSubOrder(db, subOrderId);
+		if (current.subOrder.status !== SubOrderStatus.PaidOut || current.subOrder.stripeTransferId !== transferId) {
+			throw new Error(`sub-order ${subOrder.id} has transfer ${transferId} but is ${current.subOrder.status}`);
+		}
+	}
 	await insertLedgerEntries(db, [
 		{
 			orderId: order.id,

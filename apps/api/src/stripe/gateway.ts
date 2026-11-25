@@ -104,6 +104,11 @@ export function createStripeGateway(stripe: Stripe): PaymentsGateway {
 			return refund.id;
 		},
 
+		async findTransfer({ orderId, stripeAccountId }) {
+			const transfers = await stripe.transfers.list({ transfer_group: orderId, destination: stripeAccountId, limit: 1 });
+			return transfers.data[0]?.id ?? null;
+		},
+
 		async transfer({ stripeAccountId, amountMinorUnits, currency, orderId, chargeId, idempotencyKey }) {
 			const transfer = await stripe.transfers.create(
 				{

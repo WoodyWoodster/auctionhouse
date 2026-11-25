@@ -5,7 +5,7 @@ const ALLOWED: Readonly<Record<SubOrderStatus, readonly SubOrderStatus[]>> = {
 	[SubOrderStatus.Paid]: [SubOrderStatus.Shipped, SubOrderStatus.Refunding],
 	[SubOrderStatus.Shipped]: [SubOrderStatus.Delivered, SubOrderStatus.Refunding],
 	[SubOrderStatus.Delivered]: [SubOrderStatus.PayingOut, SubOrderStatus.Refunding],
-	[SubOrderStatus.PayingOut]: [SubOrderStatus.PaidOut, SubOrderStatus.Delivered],
+	[SubOrderStatus.PayingOut]: [SubOrderStatus.PaidOut],
 	[SubOrderStatus.PaidOut]: [SubOrderStatus.Refunding],
 	[SubOrderStatus.Refunding]: [SubOrderStatus.Refunded],
 	[SubOrderStatus.Refunded]: [],
