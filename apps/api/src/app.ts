@@ -5,6 +5,7 @@ import { authRoutes } from "./routes/auth";
 import { cartRoutes } from "./routes/cart";
 import { catalogueRoutes } from "./routes/catalogue";
 import { checkoutRoutes } from "./routes/checkout";
+import { easyPostWebhook } from "./routes/easypost-webhook";
 import { fulfilmentRoutes } from "./routes/fulfilment";
 import { imageRoutes } from "./routes/images";
 import { listingRoutes } from "./routes/listings";
@@ -27,6 +28,7 @@ export const app = new Hono<AppEnv>()
 	.route("/api/images", imageRoutes)
 	.route("/api/cart", cartRoutes)
 	.route("/api/webhooks/stripe", stripeWebhook)
+	.route("/api/webhooks/easypost", easyPostWebhook)
 	.route("/api", agentRoutes)
 	.route("/api", catalogueRoutes)
 	.route("/api", checkoutRoutes)

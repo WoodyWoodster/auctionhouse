@@ -253,6 +253,7 @@ export type SubOrderChanges = Partial<
 	Pick<
 		SubOrder,
 		| "trackingNumber"
+		| "carrierTrackerId"
 		| "shippedAt"
 		| "deliveredAt"
 		| "deliverySource"
@@ -392,20 +393,26 @@ export async function updateSubOrder(db: Database, subOrderId: string, changes: 
 	await db.update(subOrder).set(changes).where(eq(subOrder.id, subOrderId));
 }
 
+export async function markOrderFullyRefunded(db: Database, orderId: string): Promise<void> {
+	await db
+		.update(order)
+		.set({ fullyRefundedAt: new Date() })
+		.where(and(eq(order.id, orderId), isNull(order.fullyRefundedAt)));
+}
+
 export async function listSubOrdersDueForPayout(db: Database, deliveredBefore: Date): Promise<string[]> {
 	const rows = await db
 		.select({ id: subOrder.id })
 		.from(subOrder)
 		.innerJoin(order, eq(order.id, subOrder.orderId))
 		.where(
-			and(
-				or(isNull(order.disputeStatus), ne(order.disputeStatus, DisputeStatus.Open)),
-				or(
-					eq(subOrder.status, SubOrderStatus.PayingOut),
-					and(
-						eq(subOrder.status, SubOrderStatus.Delivered),
-						or(eq(subOrder.deliverySource, DeliverySource.Buyer), lte(subOrder.deliveredAt, deliveredBefore)),
-					),
+			or(
+				eq(subOrder.status, SubOrderStatus.PayingOut),
+				and(
+					eq(subOrder.status, SubOrderStatus.Delivered),
+					isNull(order.fullyRefundedAt),
+					or(isNull(order.disputeStatus), eq(order.disputeStatus, DisputeStatus.Won)),
+					or(eq(subOrder.deliverySource, DeliverySource.Buyer), lte(subOrder.deliveredAt, deliveredBefore)),
 				),
 			),
 		);
@@ -418,4 +425,13 @@ export async function sumLedger(db: Database, orderId: string, type: LedgerEntry
 		.from(ledgerEntry)
 		.where(and(eq(ledgerEntry.orderId, orderId), eq(ledgerEntry.type, type)));
 	return rows[0]?.total ?? 0;
+}
+
+export async function findSubOrderIdByTracker(db: Database, carrierTrackerId: string): Promise<string | undefined> {
+	const rows = await db
+		.select({ id: subOrder.id })
+		.from(subOrder)
+		.where(eq(subOrder.carrierTrackerId, carrierTrackerId))
+		.limit(1);
+	return rows[0]?.id;
 }

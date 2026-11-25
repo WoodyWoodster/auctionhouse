@@ -12,6 +12,7 @@ const LOCAL_WEB_PORT = 3000;
 const LOCAL_URL = `http://localhost:${LOCAL_WEB_PORT}`;
 const DATABASE_REGION = "aws:us-west-2";
 const PAYOUT_SWEEP_CRON = "17 * * * *";
+const NOT_CONFIGURED = Redacted.make("");
 const POSTGRES_DEFAULT_PORT = 5432;
 const DEVELOPMENT_STAGE = "dev";
 const LOCAL_DATABASE = {
@@ -96,6 +97,10 @@ export default Alchemy.Stack(
 				BETTER_AUTH_SECRET: yield* Config.Redacted("BETTER_AUTH_SECRET"),
 				STRIPE_SECRET_KEY: yield* Config.Redacted("STRIPE_SECRET_KEY"),
 				STRIPE_WEBHOOK_SECRET: yield* Config.Redacted("STRIPE_WEBHOOK_SECRET"),
+				EASYPOST_API_KEY: yield* Config.Redacted("EASYPOST_API_KEY").pipe(Config.withDefault(NOT_CONFIGURED)),
+				EASYPOST_WEBHOOK_SECRET: yield* Config.Redacted("EASYPOST_WEBHOOK_SECRET").pipe(
+					Config.withDefault(NOT_CONFIGURED),
+				),
 			},
 		});
 

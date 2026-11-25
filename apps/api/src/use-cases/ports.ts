@@ -81,3 +81,7 @@ export interface PayoutScheduler {
 	start(subOrderId: string): Promise<void>;
 	notifyDelivered(subOrderId: string, source: DeliverySource): Promise<void>;
 }
+
+export interface CarrierTracking {
+	track(trackingNumber: string): Promise<string | null>;
+}

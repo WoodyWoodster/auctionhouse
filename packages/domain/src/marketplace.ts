@@ -66,6 +66,7 @@ export const LedgerEntryType = {
 export type LedgerEntryType = (typeof LedgerEntryType)[keyof typeof LedgerEntryType];
 
 export const DisputeStatus = {
+	Inquiry: "inquiry",
 	Open: "open",
 	Won: "won",
 	Lost: "lost",

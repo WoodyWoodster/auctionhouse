@@ -3,14 +3,16 @@ import {
 	findSellerById,
 	findSellerByUserId,
 	findSubOrderContext,
+	findSubOrderIdByTracker,
 	insertLedgerEntries,
 	type NewLedgerEntry,
 	type SubOrderContext,
 	transitionSubOrder,
+	updateSubOrder,
 } from "@auctionhouse/db";
 import { canTransition, DeliverySource, DisputeStatus, LedgerEntryType, SubOrderStatus } from "@auctionhouse/domain";
 import { UseCaseError, UseCaseErrorCode } from "./errors";
-import type { PaymentsGateway, PayoutScheduler } from "./ports";
+import type { CarrierTracking, PaymentsGateway, PayoutScheduler } from "./ports";
 
 async function requireSubOrder(db: Database, subOrderId: string): Promise<SubOrderContext> {
 	const context = await findSubOrderContext(db, subOrderId);
@@ -28,9 +30,19 @@ function requireChargeId(context: SubOrderContext): string {
 	return chargeId;
 }
 
+async function trackWithCarrier(carrier: CarrierTracking, trackingNumber: string): Promise<string | null> {
+	try {
+		return await carrier.track(trackingNumber);
+	} catch (error) {
+		console.error(JSON.stringify({ message: "carrier_tracking_failed", error: String(error) }));
+		return null;
+	}
+}
+
 export async function markShipped(
 	db: Database,
 	scheduler: PayoutScheduler,
+	carrier: CarrierTracking | null,
 	input: { readonly sellerUserId: string; readonly subOrderId: string; readonly trackingNumber: string },
 ): Promise<void> {
 	const context = await requireSubOrder(db, input.subOrderId);
@@ -49,6 +61,24 @@ export async function markShipped(
 		throw new UseCaseError(UseCaseErrorCode.SubOrderWrongState);
 	}
 	await scheduler.start(input.subOrderId);
+	const carrierTrackerId = carrier ? await trackWithCarrier(carrier, input.trackingNumber) : null;
+	if (carrierTrackerId) {
+		await updateSubOrder(db, input.subOrderId, { carrierTrackerId });
+	}
+}
+
+export async function recordCarrierDelivery(
+	db: Database,
+	scheduler: PayoutScheduler,
+	carrierTrackerId: string,
+): Promise<boolean> {
+	const subOrderId = await findSubOrderIdByTracker(db, carrierTrackerId);
+	if (!subOrderId) {
+		return false;
+	}
+	await recordDelivery(db, subOrderId, DeliverySource.Carrier);
+	await scheduler.notifyDelivered(subOrderId, DeliverySource.Carrier);
+	return true;
 }
 
 export async function confirmDelivery(
@@ -103,8 +133,9 @@ export async function payOutIfDue(
 	subOrderId: string,
 ): Promise<DuePayoutOutcome> {
 	const { subOrder, order } = await requireSubOrder(db, subOrderId);
-	const payable = subOrder.status === SubOrderStatus.Delivered || subOrder.status === SubOrderStatus.PayingOut;
-	if (!payable || order.disputeStatus === DisputeStatus.Open) {
+	const resuming = subOrder.status === SubOrderStatus.PayingOut;
+	const due = subOrder.status === SubOrderStatus.Delivered && payoutBlockOf(order) === null;
+	if (!resuming && !due) {
 		return DuePayoutOutcome.NotDue;
 	}
 	await payOutSubOrder(db, payments, subOrderId);
@@ -158,7 +189,7 @@ export async function payOutSubOrder(db: Database, payments: PaymentsGateway, su
 	if (!resuming && subOrder.status !== SubOrderStatus.Delivered) {
 		throw new UseCaseError(UseCaseErrorCode.SubOrderWrongState);
 	}
-	if (order.disputeStatus === DisputeStatus.Open) {
+	if (!resuming && payoutBlockOf(order) !== null) {
 		throw new UseCaseError(UseCaseErrorCode.OrderDisputed);
 	}
 	const seller = await findSellerById(db, subOrder.sellerId);
@@ -208,12 +239,82 @@ export async function payOutSubOrder(db: Database, payments: PaymentsGateway, su
 			stripeObjectId: transferId,
 		},
 	]);
+	await enforcePayoutBlock(db, payments, subOrderId);
+}
+
+export const PayoutBlock = {
+	Hold: "hold",
+	Frozen: "frozen",
+	Void: "void",
+} as const;
+export type PayoutBlock = (typeof PayoutBlock)[keyof typeof PayoutBlock];
+
+export function payoutBlockOf(order: SubOrderContext["order"]): PayoutBlock | null {
+	if (order.fullyRefundedAt !== null || order.disputeStatus === DisputeStatus.Lost) {
+		return PayoutBlock.Void;
+	}
+	if (order.disputeStatus === DisputeStatus.Open) {
+		return PayoutBlock.Frozen;
+	}
+	return order.disputeStatus === DisputeStatus.Inquiry ? PayoutBlock.Hold : null;
+}
+
+export async function enforcePayoutBlock(db: Database, payments: PaymentsGateway, subOrderId: string): Promise<void> {
+	const { order, subOrder } = await requireSubOrder(db, subOrderId);
+	const block = payoutBlockOf(order);
+	if (block === null || block === PayoutBlock.Hold) {
+		return;
+	}
+	const entries: NewLedgerEntry[] = [];
+
+	if (subOrder.stripeTransferId && !subOrder.payoutReversedAt) {
+		const reversalId = await payments.reverseTransfer({
+			transferId: subOrder.stripeTransferId,
+			amountMinorUnits: subOrder.sellerTransferMinorUnits,
+			idempotencyKey: `blocked-payout-reversal:${subOrder.stripeTransferId}`,
+		});
+		await updateSubOrder(db, subOrder.id, { payoutReversedAt: new Date() });
+		entries.push({
+			orderId: order.id,
+			subOrderId: subOrder.id,
+			type: LedgerEntryType.TransferReversal,
+			currency: order.currency,
+			amountMinorUnits: subOrder.sellerTransferMinorUnits,
+			stripeObjectId: reversalId,
+		});
+	}
+
+	if (block === PayoutBlock.Void && canTransition(subOrder.status, SubOrderStatus.Refunding)) {
+		const claimed = await transitionSubOrder(db, subOrder.id, subOrder.status, SubOrderStatus.Refunding);
+		if (claimed) {
+			await transitionSubOrder(db, subOrder.id, SubOrderStatus.Refunding, SubOrderStatus.Refunded);
+			entries.push({
+				orderId: order.id,
+				subOrderId: subOrder.id,
+				type: LedgerEntryType.Commission,
+				currency: order.currency,
+				amountMinorUnits: -subOrder.commissionMinorUnits,
+				stripeObjectId: `void:${subOrder.id}:commission`,
+			});
+			if (order.fullyRefundedAt !== null) {
+				entries.push({
+					orderId: order.id,
+					subOrderId: subOrder.id,
+					type: LedgerEntryType.Refund,
+					currency: order.currency,
+					amountMinorUnits: -(subOrder.itemsMinorUnits + subOrder.shippingMinorUnits),
+					stripeObjectId: `external-refund:${subOrder.id}`,
+				});
+			}
+		}
+	}
+	await insertLedgerEntries(db, entries);
 }
 
 export async function refundSubOrder(db: Database, payments: PaymentsGateway, subOrderId: string): Promise<void> {
 	const before = await requireSubOrder(db, subOrderId);
 	const chargeId = requireChargeId(before);
-	if (before.order.disputeStatus === DisputeStatus.Open) {
+	if (before.subOrder.status !== SubOrderStatus.Refunding && payoutBlockOf(before.order) !== null) {
 		throw new UseCaseError(UseCaseErrorCode.OrderDisputed);
 	}
 	if (before.subOrder.status !== SubOrderStatus.Refunding) {

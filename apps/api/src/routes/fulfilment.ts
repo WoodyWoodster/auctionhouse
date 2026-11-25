@@ -5,6 +5,7 @@ import type { AppEnv } from "../context";
 import { requireAdmin } from "../middleware/admin";
 import { primaryDatabase } from "../middleware/database";
 import { requireUser } from "../middleware/session";
+import { createEasyPostTracking } from "../shipping/easypost";
 import { createStripe } from "../stripe/client";
 import { createStripeGateway } from "../stripe/gateway";
 import {
@@ -23,7 +24,7 @@ const shipBody = z.object({ trackingNumber: z.string().trim().min(3).max(64) });
 
 export const fulfilmentRoutes = new Hono<AppEnv>()
 	.post("/sub-orders/:id/ship", primaryDatabase, requireUser, zValidator("param", subOrderParam), zValidator("json", shipBody), async (c) => {
-		await markShipped(c.var.db, createPayoutScheduler(c.env.PAYOUT_WORKFLOW), {
+		await markShipped(c.var.db, createPayoutScheduler(c.env.PAYOUT_WORKFLOW), createEasyPostTracking(c.env.EASYPOST_API_KEY), {
 			sellerUserId: c.var.user.id,
 			subOrderId: c.req.valid("param").id,
 			trackingNumber: c.req.valid("json").trackingNumber,

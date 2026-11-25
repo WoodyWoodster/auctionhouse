@@ -131,7 +131,7 @@ async function paidOrder(run: (paid: PaidOrder) => Promise<void>): Promise<void>
 describe("fulfilment and payout", () => {
 	it("pays the seller their share once the buyer confirms delivery", async () => {
 		await paidOrder(async (p) => {
-			await markShipped(p.db, p.scheduler, { sellerUserId: p.sellerUserId, subOrderId: p.subOrderId, trackingNumber: "1Z999" });
+			await markShipped(p.db, p.scheduler, null, { sellerUserId: p.sellerUserId, subOrderId: p.subOrderId, trackingNumber: "1Z999" });
 			expect(await p.status()).toBe(SubOrderStatus.Shipped);
 
 			await confirmDelivery(p.db, p.payments, p.scheduler, { buyerId: p.buyerId, subOrderId: p.subOrderId });
@@ -150,7 +150,7 @@ describe("fulfilment and payout", () => {
 	it("never pays out before delivery", async () => {
 		await paidOrder(async (p) => {
 			await expect(payOutSubOrder(p.db, p.payments, p.subOrderId)).rejects.toThrow("sub_order_wrong_state");
-			await markShipped(p.db, p.scheduler, { sellerUserId: p.sellerUserId, subOrderId: p.subOrderId, trackingNumber: "1Z999" });
+			await markShipped(p.db, p.scheduler, null, { sellerUserId: p.sellerUserId, subOrderId: p.subOrderId, trackingNumber: "1Z999" });
 			await expect(payOutSubOrder(p.db, p.payments, p.subOrderId)).rejects.toThrow("sub_order_wrong_state");
 			expect(p.payments.transfers).toHaveLength(0);
 		});
@@ -158,7 +158,7 @@ describe("fulfilment and payout", () => {
 
 	it("pays out once even if delivery is confirmed twice", async () => {
 		await paidOrder(async (p) => {
-			await markShipped(p.db, p.scheduler, { sellerUserId: p.sellerUserId, subOrderId: p.subOrderId, trackingNumber: "1Z999" });
+			await markShipped(p.db, p.scheduler, null, { sellerUserId: p.sellerUserId, subOrderId: p.subOrderId, trackingNumber: "1Z999" });
 			await confirmDelivery(p.db, p.payments, p.scheduler, { buyerId: p.buyerId, subOrderId: p.subOrderId });
 			await expect(
 				confirmDelivery(p.db, p.payments, p.scheduler, { buyerId: p.buyerId, subOrderId: p.subOrderId }),
@@ -176,9 +176,9 @@ describe("fulfilment and payout", () => {
 		await paidOrder(async (p) => {
 			const stranger = await newUser(p.db);
 			await expect(
-				markShipped(p.db, p.scheduler, { sellerUserId: stranger, subOrderId: p.subOrderId, trackingNumber: "X" }),
+				markShipped(p.db, p.scheduler, null, { sellerUserId: stranger, subOrderId: p.subOrderId, trackingNumber: "X" }),
 			).rejects.toThrow("sub_order_not_found");
-			await markShipped(p.db, p.scheduler, { sellerUserId: p.sellerUserId, subOrderId: p.subOrderId, trackingNumber: "1Z999" });
+			await markShipped(p.db, p.scheduler, null, { sellerUserId: p.sellerUserId, subOrderId: p.subOrderId, trackingNumber: "1Z999" });
 			await expect(
 				confirmDelivery(p.db, p.payments, p.scheduler, { buyerId: stranger, subOrderId: p.subOrderId }),
 			).rejects.toThrow("sub_order_not_found");
@@ -191,7 +191,7 @@ describe("fulfilment and payout", () => {
 
 	it("holds the payout, and can retry it, while the seller cannot receive transfers", async () => {
 		await paidOrder(async (p) => {
-			await markShipped(p.db, p.scheduler, { sellerUserId: p.sellerUserId, subOrderId: p.subOrderId, trackingNumber: "1Z999" });
+			await markShipped(p.db, p.scheduler, null, { sellerUserId: p.sellerUserId, subOrderId: p.subOrderId, trackingNumber: "1Z999" });
 			await setTransfersActive(p.db, p.sellerAccountId, false);
 
 			await expect(
@@ -209,7 +209,7 @@ describe("fulfilment and payout", () => {
 
 describe("delayed payout", () => {
 	const ship = (p: PaidOrder) =>
-		markShipped(p.db, p.scheduler, { sellerUserId: p.sellerUserId, subOrderId: p.subOrderId, trackingNumber: "1Z999" });
+		markShipped(p.db, p.scheduler, null, { sellerUserId: p.sellerUserId, subOrderId: p.subOrderId, trackingNumber: "1Z999" });
 
 	it("starts the payout timer when the seller ships and tells it when the buyer confirms", async () => {
 		await paidOrder(async (p) => {
@@ -295,7 +295,7 @@ describe("refunds", () => {
 
 	it("takes the seller's share back when refunding after payout", async () => {
 		await paidOrder(async (p) => {
-			await markShipped(p.db, p.scheduler, { sellerUserId: p.sellerUserId, subOrderId: p.subOrderId, trackingNumber: "1Z999" });
+			await markShipped(p.db, p.scheduler, null, { sellerUserId: p.sellerUserId, subOrderId: p.subOrderId, trackingNumber: "1Z999" });
 			await confirmDelivery(p.db, p.payments, p.scheduler, { buyerId: p.buyerId, subOrderId: p.subOrderId });
 
 			await refundSubOrder(p.db, p.payments, p.subOrderId);
@@ -317,7 +317,7 @@ describe("refunds", () => {
 
 	it("never leaves the seller paid when a refund and a payout are requested together", async () => {
 		await paidOrder(async (p) => {
-			await markShipped(p.db, p.scheduler, { sellerUserId: p.sellerUserId, subOrderId: p.subOrderId, trackingNumber: "1Z999" });
+			await markShipped(p.db, p.scheduler, null, { sellerUserId: p.sellerUserId, subOrderId: p.subOrderId, trackingNumber: "1Z999" });
 
 			await Promise.allSettled([
 				withDatabase(env.DB.connectionString, (db) =>
@@ -358,7 +358,7 @@ describe("refunds", () => {
 
 	it("keeps the payout claimed when the transfer outcome is unknown, blocks refunds, and finishes on retry", async () => {
 		await paidOrder(async (p) => {
-			await markShipped(p.db, p.scheduler, { sellerUserId: p.sellerUserId, subOrderId: p.subOrderId, trackingNumber: "1Z999" });
+			await markShipped(p.db, p.scheduler, null, { sellerUserId: p.sellerUserId, subOrderId: p.subOrderId, trackingNumber: "1Z999" });
 			p.payments.loseNextTransferResponse = true;
 
 			await expect(
@@ -382,18 +382,19 @@ describe("refunds", () => {
 
 describe("card disputes", () => {
 	const deliver = async (p: PaidOrder) => {
-		await markShipped(p.db, p.scheduler, { sellerUserId: p.sellerUserId, subOrderId: p.subOrderId, trackingNumber: "1Z999" });
+		await markShipped(p.db, p.scheduler, null, { sellerUserId: p.sellerUserId, subOrderId: p.subOrderId, trackingNumber: "1Z999" });
 		await confirmDelivery(p.db, p.payments, p.scheduler, { buyerId: p.buyerId, subOrderId: p.subOrderId });
 	};
 	const dispute = (p: PaidOrder) => ({
 		chargeId: `ch_fake_${p.orderId}`,
 		disputeId: `dp_fake_${p.orderId}`,
 		amountMinorUnits: TOTAL,
+		fundsWithdrawn: true,
 	});
 
 	it("blocks the payout and refunds while a dispute is open", async () => {
 		await paidOrder(async (p) => {
-			await markShipped(p.db, p.scheduler, { sellerUserId: p.sellerUserId, subOrderId: p.subOrderId, trackingNumber: "1Z999" });
+			await markShipped(p.db, p.scheduler, null, { sellerUserId: p.sellerUserId, subOrderId: p.subOrderId, trackingNumber: "1Z999" });
 			expect(await openDispute(p.db, p.payments, dispute(p))).toBe(DisputeOutcome.Recorded);
 
 			await expect(
@@ -421,7 +422,7 @@ describe("card disputes", () => {
 		await paidOrder(async (p) => {
 			await deliver(p);
 			await openDispute(p.db, p.payments, dispute(p));
-			await closeDispute(p.db, p.payments, { disputeId: dispute(p).disputeId, won: false, amountMinorUnits: TOTAL });
+			await closeDispute(p.db, p.payments, { ...dispute(p), won: false });
 
 			expect(await p.status()).toBe(SubOrderStatus.Refunded);
 			expect(await p.ledgerTotal()).toBe(0);
@@ -433,7 +434,7 @@ describe("card disputes", () => {
 		await paidOrder(async (p) => {
 			await deliver(p);
 			await openDispute(p.db, p.payments, dispute(p));
-			await closeDispute(p.db, p.payments, { disputeId: dispute(p).disputeId, won: true, amountMinorUnits: TOTAL });
+			await closeDispute(p.db, p.payments, { ...dispute(p), won: true });
 
 			expect(await p.status()).toBe(SubOrderStatus.PaidOut);
 			expect(p.payments.transfers).toHaveLength(2);
@@ -443,9 +444,87 @@ describe("card disputes", () => {
 		});
 	});
 
+	it("holds the payout during an inquiry without taking money back, and releases it when the inquiry closes", async () => {
+		await paidOrder(async (p) => {
+			await deliver(p);
+			await openDispute(p.db, p.payments, { ...dispute(p), fundsWithdrawn: false });
+			expect(p.payments.reversals).toHaveLength(0);
+			expect(await p.ledgerTotal()).toBe(TOTAL + COMMISSION - SELLER_SHARE);
+			await expect(refundSubOrder(p.db, p.payments, p.subOrderId)).rejects.toThrow("order_disputed");
+
+			await closeDispute(p.db, p.payments, { ...dispute(p), won: true });
+			expect(p.payments.transfers).toHaveLength(1);
+			expect(await p.ledgerTotal()).toBe(TOTAL + COMMISSION - SELLER_SHARE);
+			await refundSubOrder(p.db, p.payments, p.subOrderId);
+			expect(await p.status()).toBe(SubOrderStatus.Refunded);
+		});
+	});
+
+	it("takes money back when an inquiry escalates to a chargeback", async () => {
+		await paidOrder(async (p) => {
+			await deliver(p);
+			await openDispute(p.db, p.payments, { ...dispute(p), fundsWithdrawn: false });
+			await openDispute(p.db, p.payments, { ...dispute(p), fundsWithdrawn: true });
+			await openDispute(p.db, p.payments, { ...dispute(p), fundsWithdrawn: false });
+
+			expect(p.payments.reversals).toHaveLength(1);
+			expect(await p.ledgerTotal()).toBe(COMMISSION);
+		});
+	});
+
+	it("handles a lost dispute whose closing notice arrives first, and ignores the late opening notice", async () => {
+		await paidOrder(async (p) => {
+			await deliver(p);
+			await closeDispute(p.db, p.payments, { ...dispute(p), won: false });
+			expect(await p.status()).toBe(SubOrderStatus.Refunded);
+			expect(p.payments.reversals).toHaveLength(1);
+			expect(await p.ledgerTotal()).toBe(0);
+
+			expect(await openDispute(p.db, p.payments, dispute(p))).toBe(DisputeOutcome.AlreadyClosed);
+			expect(await p.ledgerTotal()).toBe(0);
+		});
+	});
+
+	it("never leaves a seller paid on a lost dispute, even when the payout was in flight", async () => {
+		await paidOrder(async (p) => {
+			await markShipped(p.db, p.scheduler, null, { sellerUserId: p.sellerUserId, subOrderId: p.subOrderId, trackingNumber: "1Z999" });
+			await recordDelivery(p.db, p.subOrderId, DeliverySource.Carrier);
+			p.payments.loseNextTransferResponse = true;
+			await expect(payOutSubOrder(p.db, p.payments, p.subOrderId)).rejects.toThrow();
+			expect(await p.status()).toBe(SubOrderStatus.PayingOut);
+
+			await openDispute(p.db, p.payments, dispute(p));
+			await closeDispute(p.db, p.payments, { ...dispute(p), won: false });
+			expect(await p.status()).toBe(SubOrderStatus.PayingOut);
+
+			await payDueSubOrders(p.db, p.payments, new Date());
+			expect(await p.status()).toBe(SubOrderStatus.Refunded);
+			expect(p.payments.reversals).toHaveLength(1);
+			expect(await p.ledgerTotal()).toBe(0);
+		});
+	});
+
+	it("does not pay out a delivered order after its dispute was lost", async () => {
+		await paidOrder(async (p) => {
+			await markShipped(p.db, p.scheduler, null, { sellerUserId: p.sellerUserId, subOrderId: p.subOrderId, trackingNumber: "1Z999" });
+			await openDispute(p.db, p.payments, dispute(p));
+			await closeDispute(p.db, p.payments, { ...dispute(p), won: false });
+
+			expect(await p.status()).toBe(SubOrderStatus.Refunded);
+			await payDueSubOrders(p.db, p.payments, new Date(Date.now() + 30 * 86_400_000));
+			expect(p.payments.transfers.filter((transfer) => transfer.orderId === p.orderId)).toHaveLength(0);
+			expect(await p.ledgerTotal()).toBe(0);
+		});
+	});
+
 	it("ignores a dispute on a charge it does not know", async () => {
 		await paidOrder(async (p) => {
-			const outcome = await openDispute(p.db, p.payments, { chargeId: "ch_unknown", disputeId: "dp_unknown", amountMinorUnits: 1 });
+			const outcome = await openDispute(p.db, p.payments, {
+				chargeId: "ch_unknown",
+				disputeId: "dp_unknown",
+				amountMinorUnits: 1,
+				fundsWithdrawn: true,
+			});
 			expect(outcome).toBe(DisputeOutcome.UnknownCharge);
 		});
 	});
@@ -454,7 +533,7 @@ describe("card disputes", () => {
 describe("refunds made outside the app", () => {
 	it("records a full refund made in the payment dashboard and takes the payout back", async () => {
 		await paidOrder(async (p) => {
-			await markShipped(p.db, p.scheduler, { sellerUserId: p.sellerUserId, subOrderId: p.subOrderId, trackingNumber: "1Z999" });
+			await markShipped(p.db, p.scheduler, null, { sellerUserId: p.sellerUserId, subOrderId: p.subOrderId, trackingNumber: "1Z999" });
 			await confirmDelivery(p.db, p.payments, p.scheduler, { buyerId: p.buyerId, subOrderId: p.subOrderId });
 			const refund = { chargeId: `ch_fake_${p.orderId}`, amountRefundedMinorUnits: TOTAL, fullyRefunded: true };
 
@@ -491,7 +570,8 @@ describe("a refund notice that arrives while the app's own refund is still in pr
 			expect(await p.status()).toBe(SubOrderStatus.Refunding);
 
 			const notice = { chargeId: `ch_fake_${p.orderId}`, amountRefundedMinorUnits: TOTAL, fullyRefunded: true };
-			expect(await recordExternalRefund(p.db, p.payments, notice)).toBe(ExternalRefundOutcome.AlreadyRecorded);
+			expect(await recordExternalRefund(p.db, p.payments, notice)).toBe(ExternalRefundOutcome.Recorded);
+			expect(await p.status()).toBe(SubOrderStatus.Refunding);
 
 			await refundSubOrder(p.db, p.payments, p.subOrderId);
 			expect(await p.ledgerTotal()).toBe(0);
@@ -504,7 +584,7 @@ describe("hourly payout sweep", () => {
 
 	it("pays deliveries whose problem window has ended and leaves the rest", async () => {
 		await paidOrder(async (p) => {
-			await markShipped(p.db, p.scheduler, { sellerUserId: p.sellerUserId, subOrderId: p.subOrderId, trackingNumber: "1Z999" });
+			await markShipped(p.db, p.scheduler, null, { sellerUserId: p.sellerUserId, subOrderId: p.subOrderId, trackingNumber: "1Z999" });
 			await recordDelivery(p.db, p.subOrderId, DeliverySource.Carrier);
 
 			await payDueSubOrders(p.db, p.payments, new Date(Date.now() + DAY));
@@ -518,15 +598,16 @@ describe("hourly payout sweep", () => {
 
 	it("retries a payout that failed and skips disputed orders", async () => {
 		await paidOrder(async (p) => {
-			await markShipped(p.db, p.scheduler, { sellerUserId: p.sellerUserId, subOrderId: p.subOrderId, trackingNumber: "1Z999" });
+			await markShipped(p.db, p.scheduler, null, { sellerUserId: p.sellerUserId, subOrderId: p.subOrderId, trackingNumber: "1Z999" });
 			await recordDelivery(p.db, p.subOrderId, DeliverySource.Timeout);
 			const later = new Date(Date.now() + 4 * DAY);
 
-			await openDispute(p.db, p.payments, { chargeId: `ch_fake_${p.orderId}`, disputeId: `dp_fake_${p.orderId}`, amountMinorUnits: TOTAL });
+			const notice = { chargeId: `ch_fake_${p.orderId}`, disputeId: `dp_fake_${p.orderId}`, amountMinorUnits: TOTAL };
+			await openDispute(p.db, p.payments, { ...notice, fundsWithdrawn: true });
 			await payDueSubOrders(p.db, p.payments, later);
 			expect(await p.status()).toBe(SubOrderStatus.Delivered);
 
-			await closeDispute(p.db, p.payments, { disputeId: `dp_fake_${p.orderId}`, won: true, amountMinorUnits: TOTAL });
+			await closeDispute(p.db, p.payments, { ...notice, won: true });
 			p.payments.failNextTransfer = true;
 			await payDueSubOrders(p.db, p.payments, later);
 			await payDueSubOrders(p.db, p.payments, later);

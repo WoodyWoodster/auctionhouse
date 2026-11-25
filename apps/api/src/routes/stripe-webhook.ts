@@ -7,7 +7,9 @@ import { closeDispute, openDispute, recordExternalRefund } from "../use-cases/di
 import { abandonCheckout, settleCheckout } from "../use-cases/settle-checkout";
 
 const SIGNATURE_HEADER = "stripe-signature";
-const DISPUTE_WON = "won";
+const DISPUTE_LOST = "lost";
+const WON_STATUSES: readonly string[] = ["won", "warning_closed"];
+const INQUIRY_STATUS_PREFIX = "warning_";
 
 function stripeId(reference: string | { readonly id: string }): string {
 	return typeof reference === "string" ? reference : reference.id;
@@ -18,6 +20,7 @@ const HandledEvent = {
 	CheckoutAsyncPaymentSucceeded: "checkout.session.async_payment_succeeded",
 	CheckoutExpired: "checkout.session.expired",
 	DisputeCreated: "charge.dispute.created",
+	DisputeFundsWithdrawn: "charge.dispute.funds_withdrawn",
 	DisputeClosed: "charge.dispute.closed",
 	ChargeRefunded: "charge.refunded",
 } as const;
@@ -57,22 +60,29 @@ export const stripeWebhook = new Hono<{ Bindings: Env }>().post("/", async (c) =
 			}
 			break;
 		}
-		case HandledEvent.DisputeCreated: {
+		case HandledEvent.DisputeCreated:
+		case HandledEvent.DisputeFundsWithdrawn: {
 			const dispute = event.data.object;
 			await openDispute(db, createStripeGateway(stripe), {
 				chargeId: stripeId(dispute.charge),
 				disputeId: dispute.id,
 				amountMinorUnits: dispute.amount,
+				fundsWithdrawn:
+					event.type === HandledEvent.DisputeFundsWithdrawn || !dispute.status.startsWith(INQUIRY_STATUS_PREFIX),
 			});
 			break;
 		}
 		case HandledEvent.DisputeClosed: {
 			const dispute = event.data.object;
-			await closeDispute(db, createStripeGateway(stripe), {
-				disputeId: dispute.id,
-				won: dispute.status === DISPUTE_WON,
-				amountMinorUnits: dispute.amount,
-			});
+			const won = WON_STATUSES.includes(dispute.status);
+			if (won || dispute.status === DISPUTE_LOST) {
+				await closeDispute(db, createStripeGateway(stripe), {
+					chargeId: stripeId(dispute.charge),
+					disputeId: dispute.id,
+					amountMinorUnits: dispute.amount,
+					won,
+				});
+			}
 			break;
 		}
 		case HandledEvent.ChargeRefunded: {
