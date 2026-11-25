@@ -6,10 +6,22 @@ import * as Effect from "effect/Effect";
 import { Path } from "effect/Path";
 import * as Redacted from "effect/Redacted";
 
-const COMPATIBILITY = { flags: ["nodejs_compat"], date: "2026-11-23" };
+const COMPATIBILITY = { flags: ["nodejs_compat"], date: "2026-11-01" };
+const LOCAL_API_PORT = 8787;
+const LOCAL_WEB_PORT = 3000;
+const LOCAL_URL = `http://localhost:${LOCAL_WEB_PORT}`;
 const DATABASE_REGION = "aws:us-west-2";
 const POSTGRES_DEFAULT_PORT = 5432;
 const DEVELOPMENT_STAGE = "dev";
+const LOCAL_DATABASE = {
+	scheme: "postgres",
+	host: "localhost",
+	port: POSTGRES_DEFAULT_PORT,
+	database: "auctionhouse",
+	user: "postgres",
+	password: Redacted.make("postgres"),
+	sslmode: "disable",
+} as const;
 const DEVELOPMENT_URL = "https://auctionhouse-web.auctionhouse-web.workers.dev";
 
 function databaseOrigin(connectionString: Redacted.Redacted<string>) {
@@ -40,10 +52,12 @@ export default Alchemy.Stack(
 			name: named("auctionhouse-db"),
 			origin,
 			caching: { disabled: true },
+			dev: LOCAL_DATABASE,
 		});
 		const readDatabase = yield* Cloudflare.Hyperdrive.Connection("ReadDatabase", {
 			name: named("auctionhouse-db-read"),
 			origin,
+			dev: LOCAL_DATABASE,
 		});
 
 		const images = yield* Cloudflare.R2.Bucket("Images", { name: named("auctionhouse-images") });
@@ -54,6 +68,7 @@ export default Alchemy.Stack(
 			compatibility: COMPATIBILITY,
 			placement: { region: DATABASE_REGION },
 			workersDev: false,
+			dev: { port: LOCAL_API_PORT, strictPort: true },
 			env: {
 				LISTING: Cloudflare.DurableObject("ListingDO"),
 				DB: database,
@@ -63,7 +78,9 @@ export default Alchemy.Stack(
 					namespaceId: 1001,
 					simple: { limit: 20, period: 60 },
 				}),
-				BETTER_AUTH_URL: yield* Config.String("BETTER_AUTH_URL").pipe(Config.withDefault(DEVELOPMENT_URL)),
+				BETTER_AUTH_URL: yield* Config.String("BETTER_AUTH_URL").pipe(
+					Config.withDefault(stack.stage === DEVELOPMENT_STAGE ? DEVELOPMENT_URL : LOCAL_URL),
+				),
 				ADMIN_USER_IDS: yield* Config.String("ADMIN_USER_IDS").pipe(Config.withDefault("")),
 				BETTER_AUTH_SECRET: yield* Config.Redacted("BETTER_AUTH_SECRET"),
 				STRIPE_SECRET_KEY: yield* Config.Redacted("STRIPE_SECRET_KEY"),
@@ -76,6 +93,7 @@ export default Alchemy.Stack(
 			rootDir: path.resolve(import.meta.dirname, "apps/web"),
 			compatibility: COMPATIBILITY,
 			main: "src/server.ts",
+			dev: { port: LOCAL_WEB_PORT, strictPort: true },
 			env: { API: api },
 		});
 

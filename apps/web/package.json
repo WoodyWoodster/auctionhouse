@@ -6,8 +6,6 @@
 		"#/*": "./src/*"
 	},
 	"scripts": {
-		"generate-routes": "vite build",
-		"build": "vite build",
 		"cf-typegen": "wrangler types",
 		"typecheck": "tsc --noEmit"
 	},
