@@ -12,6 +12,11 @@ import { UseCaseError, UseCaseErrorCode } from "./errors";
 const IMAGE_KEY_PREFIX = "listings";
 const EDITABLE_STATUSES: readonly ListingStatus[] = [ListingStatus.Draft, ListingStatus.Active];
 
+export function imagePath(storageKey: string): string {
+	const [, listingId, file] = storageKey.split("/");
+	return `/api/images/${listingId}/${file}`;
+}
+
 export function imageStorageKey(listingId: string, fileName: string): string {
 	return `${IMAGE_KEY_PREFIX}/${listingId}/${fileName}`;
 }

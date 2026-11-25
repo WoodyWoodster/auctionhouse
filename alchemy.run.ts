@@ -79,6 +79,10 @@ export default Alchemy.Stack(
 					namespaceId: 1001,
 					simple: { limit: 20, period: 60 },
 				}),
+				AGENT_RATE_LIMIT: Cloudflare.RateLimit("AGENT_RATE_LIMIT", {
+					namespaceId: 1002,
+					simple: { limit: 120, period: 60 },
+				}),
 				BETTER_AUTH_URL: yield* Config.String("BETTER_AUTH_URL").pipe(
 					Config.withDefault(stack.stage === DEVELOPMENT_STAGE ? DEVELOPMENT_URL : LOCAL_URL),
 				),

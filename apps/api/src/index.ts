@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import type { AppEnv } from "./context";
+import { agentRoutes } from "./routes/agents";
 import { authRoutes } from "./routes/auth";
 import { cartRoutes } from "./routes/cart";
 import { catalogueRoutes } from "./routes/catalogue";
@@ -29,6 +30,7 @@ const app = new Hono<AppEnv>()
 	.route("/api/images", imageRoutes)
 	.route("/api/cart", cartRoutes)
 	.route("/api/webhooks/stripe", stripeWebhook)
+	.route("/api", agentRoutes)
 	.route("/api", catalogueRoutes)
 	.route("/api", checkoutRoutes)
 	.route("/api", fulfilmentRoutes);

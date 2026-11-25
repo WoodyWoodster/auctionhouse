@@ -34,6 +34,7 @@ export interface BrowseInput {
 	readonly maxPriceMinorUnits?: number;
 	readonly sort?: ListingSort;
 	readonly page: number;
+	readonly pageSize?: number;
 }
 
 export interface FacetOption {
@@ -137,9 +138,10 @@ export async function browseListings(db: Database, input: BrowseInput, now: Date
 	};
 	const sort = input.sort ?? (query ? ListingSort.Relevance : ListingSort.Newest);
 	const facetable = definitions.filter((row) => row.facetable);
+	const pageSize = input.pageSize ?? BROWSE_PAGE_SIZE;
 
 	const [listings, total, counts] = await Promise.all([
-		searchListings(db, filters, { sort, limit: BROWSE_PAGE_SIZE, offset: (input.page - 1) * BROWSE_PAGE_SIZE }),
+		searchListings(db, filters, { sort, limit: pageSize, offset: (input.page - 1) * pageSize }),
 		countListings(db, filters),
 		facetable.length > 0 ? countListingAttributes(db, filters) : Promise.resolve([]),
 	]);
@@ -148,7 +150,7 @@ export async function browseListings(db: Database, input: BrowseInput, now: Date
 		listings,
 		total,
 		page: input.page,
-		pageSize: BROWSE_PAGE_SIZE,
+		pageSize,
 		sort,
 		facets: facetable
 			.map((definition) => ({

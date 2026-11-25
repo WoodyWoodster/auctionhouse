@@ -4,14 +4,28 @@ const CLIENT_IP_HEADER = "cf-connecting-ip";
 const UNKNOWN_CLIENT = "unknown";
 const WRITE_METHOD = "POST";
 
-export const limitAuthAttempts = createMiddleware<{ Bindings: Pick<Env, "AUTH_RATE_LIMIT"> }>(async (c, next) => {
-	if (c.req.method !== WRITE_METHOD) {
+type Limiters = Pick<Env, "AUTH_RATE_LIMIT" | "AGENT_RATE_LIMIT">;
+
+function limitByClient(select: (env: Limiters) => RateLimit, applies: (method: string) => boolean) {
+	return createMiddleware<{ Bindings: Limiters }>(async (c, next) => {
+		if (!applies(c.req.method)) {
+			return next();
+		}
+		const client = c.req.header(CLIENT_IP_HEADER) ?? UNKNOWN_CLIENT;
+		const { success } = await select(c.env).limit({ key: client });
+		if (!success) {
+			return c.json({ error: "too_many_attempts" }, 429);
+		}
 		return next();
-	}
-	const client = c.req.header(CLIENT_IP_HEADER) ?? UNKNOWN_CLIENT;
-	const { success } = await c.env.AUTH_RATE_LIMIT.limit({ key: client });
-	if (!success) {
-		return c.json({ error: "too_many_attempts" }, 429);
-	}
-	return next();
-});
+	});
+}
+
+export const limitAuthAttempts = limitByClient(
+	(env) => env.AUTH_RATE_LIMIT,
+	(method) => method === WRITE_METHOD,
+);
+
+export const limitAgentRequests = limitByClient(
+	(env) => env.AGENT_RATE_LIMIT,
+	() => true,
+);

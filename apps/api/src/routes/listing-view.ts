@@ -1,5 +1,5 @@
 import { type Database, type Listing, listListingImages } from "@auctionhouse/db";
-import { imageUrl } from "./images";
+import { imagePath } from "../use-cases/add-listing-image";
 
 export async function withImages(db: Database, listings: readonly Listing[]) {
 	const images = await listListingImages(
@@ -10,6 +10,6 @@ export async function withImages(db: Database, listings: readonly Listing[]) {
 		...listing,
 		images: images
 			.filter((image) => image.listingId === listing.id)
-			.map((image) => ({ url: imageUrl(image.storageKey), position: image.position })),
+			.map((image) => ({ url: imagePath(image.storageKey), position: image.position })),
 	}));
 }

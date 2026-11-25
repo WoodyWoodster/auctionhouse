@@ -11,11 +11,6 @@ export const imageFileName = z.string().regex(/^[0-9a-f-]{36}\.(jpg|png|webp)$/)
 
 const imageParam = z.object({ listingId: z.uuid(), file: imageFileName });
 
-export function imageUrl(storageKey: string): string {
-	const [, listingId, file] = storageKey.split("/");
-	return `/api/images/${listingId}/${file}`;
-}
-
 export const imageRoutes = new Hono<AppEnv>().get("/:listingId/:file", zValidator("param", imageParam), async (c) => {
 	const { listingId, file } = c.req.valid("param");
 	const object = await c.env.IMAGES.get(imageStorageKey(listingId, file));

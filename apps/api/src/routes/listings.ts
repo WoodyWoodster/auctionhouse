@@ -6,12 +6,12 @@ import { z } from "zod";
 import type { AppEnv } from "../context";
 import { primaryDatabase, readDatabase } from "../middleware/database";
 import { requireUser } from "../middleware/session";
-import { addListingImage, removeListingImage } from "../use-cases/add-listing-image";
+import { addListingImage, imagePath, removeListingImage } from "../use-cases/add-listing-image";
 import { browseListings } from "../use-cases/browse-listings";
 import { createListing } from "../use-cases/create-listing";
 import { UseCaseError, UseCaseErrorCode } from "../use-cases/errors";
 import { publishListing } from "../use-cases/publish-listing";
-import { imageFileName, imageUrl } from "./images";
+import { imageFileName } from "./images";
 import { withImages } from "./listing-view";
 
 const MAX_PRICE_MINOR_UNITS = 100_000_00;
@@ -114,7 +114,7 @@ export const listingRoutes = new Hono<AppEnv>()
 			listingId: c.req.valid("param").id,
 			bytes: await readLimited(c.req.raw, MAX_IMAGE_BYTES),
 		});
-		return c.json({ image: { url: imageUrl(image.storageKey), position: image.position } }, 201);
+		return c.json({ image: { url: imagePath(image.storageKey), position: image.position } }, 201);
 	})
 	.delete("/:id/images/:file", primaryDatabase, requireUser, zValidator("param", imageParam), async (c) => {
 		const { id, file } = c.req.valid("param");

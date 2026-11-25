@@ -6,8 +6,8 @@ import { primaryDatabase } from "../middleware/database";
 import { requireUser } from "../middleware/session";
 import { createStripe } from "../stripe/client";
 import { createStripeGateway } from "../stripe/gateway";
+import { imagePath } from "../use-cases/add-listing-image";
 import { addToCart, checkOutCart, removeFromCart, viewCart } from "../use-cases/cart";
-import { imageUrl } from "./images";
 
 const itemBody = z.object({ listingId: z.uuid() });
 const itemParam = z.object({ listingId: z.uuid() });
@@ -24,7 +24,7 @@ async function cartResponse(c: { var: AppEnv["Variables"]; env: Env }) {
 			...group,
 			items: group.items.map(({ imageStorageKey, ...item }) => ({
 				...item,
-				imageUrl: imageStorageKey ? imageUrl(imageStorageKey) : null,
+				imageUrl: imageStorageKey ? imagePath(imageStorageKey) : null,
 			})),
 		})),
 	};
