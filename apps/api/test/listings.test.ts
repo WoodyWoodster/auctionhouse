@@ -35,6 +35,13 @@ async function createDraft(client: TestClient): Promise<ListingBody["listing"]> 
 	return (await response.json<ListingBody>()).listing;
 }
 
+describe("unknown API paths", () => {
+	it("answers not found without requiring sign-in or touching the database", async () => {
+		expect((await anonymous("/api/health/database")).status).toBe(404);
+		expect((await anonymous("/api/nothing-here")).status).toBe(404);
+	});
+});
+
 describe("sellers", () => {
 	it("requires sign-in", async () => {
 		expect((await anonymous("/api/sellers/me")).status).toBe(401);

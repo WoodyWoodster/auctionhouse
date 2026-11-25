@@ -13,8 +13,7 @@ const subOrderParam = z.object({ id: z.uuid() });
 const shipBody = z.object({ trackingNumber: z.string().trim().min(3).max(64) });
 
 export const fulfilmentRoutes = new Hono<AppEnv>()
-	.use("/*", primaryDatabase, requireUser)
-	.post("/sub-orders/:id/ship", zValidator("param", subOrderParam), zValidator("json", shipBody), async (c) => {
+	.post("/sub-orders/:id/ship", primaryDatabase, requireUser, zValidator("param", subOrderParam), zValidator("json", shipBody), async (c) => {
 		await markShipped(c.var.db, {
 			sellerUserId: c.var.user.id,
 			subOrderId: c.req.valid("param").id,
@@ -22,14 +21,14 @@ export const fulfilmentRoutes = new Hono<AppEnv>()
 		});
 		return c.json({ shipped: true });
 	})
-	.post("/sub-orders/:id/confirm-delivery", zValidator("param", subOrderParam), async (c) => {
+	.post("/sub-orders/:id/confirm-delivery", primaryDatabase, requireUser, zValidator("param", subOrderParam), async (c) => {
 		await confirmDelivery(c.var.db, createStripeGateway(createStripe(c.env)), {
 			buyerId: c.var.user.id,
 			subOrderId: c.req.valid("param").id,
 		});
 		return c.json({ delivered: true });
 	})
-	.post("/admin/sub-orders/:id/refund", requireAdmin, zValidator("param", subOrderParam), async (c) => {
+	.post("/admin/sub-orders/:id/refund", primaryDatabase, requireUser, requireAdmin, zValidator("param", subOrderParam), async (c) => {
 		await refundSubOrder(c.var.db, createStripeGateway(createStripe(c.env)), c.req.valid("param").id);
 		return c.json({ refunded: true });
 	});

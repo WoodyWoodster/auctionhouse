@@ -18,8 +18,7 @@ function orderUrl(baseUrl: string, orderId: string): string {
 }
 
 export const checkoutRoutes = new Hono<AppEnv>()
-	.use("/*", primaryDatabase, requireUser)
-	.post("/checkout", zValidator("json", checkoutBody), async (c) => {
+	.post("/checkout", primaryDatabase, requireUser, zValidator("json", checkoutBody), async (c) => {
 		const started = await startCheckout(c.var.db, c.env.LISTING, createStripeGateway(createStripe(c.env)), {
 			buyerId: c.var.user.id,
 			listingId: c.req.valid("json").listingId,
@@ -28,8 +27,8 @@ export const checkoutRoutes = new Hono<AppEnv>()
 		});
 		return c.json(started, 201);
 	})
-	.get("/orders", async (c) => c.json({ orders: await listOrdersForBuyer(c.var.db, c.var.user.id) }))
-	.get("/orders/:id", zValidator("param", orderParam), async (c) => {
+	.get("/orders", primaryDatabase, requireUser, async (c) => c.json({ orders: await listOrdersForBuyer(c.var.db, c.var.user.id) }))
+	.get("/orders/:id", primaryDatabase, requireUser, zValidator("param", orderParam), async (c) => {
 		const details = await findOrderDetails(c.var.db, c.req.valid("param").id);
 		if (!details || details.order.buyerId !== c.var.user.id) {
 			throw new UseCaseError(UseCaseErrorCode.OrderNotFound);
