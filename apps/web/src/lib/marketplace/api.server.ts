@@ -51,6 +51,10 @@ export async function findPublic<Value>(
   return readOk(path, response, read)
 }
 
+export function absoluteUrl(path: string): string {
+  return new URL(path, getRequest().url).toString()
+}
+
 const SIGNED_OUT = { signedIn: false } as const
 
 export async function getAuthed<Value>(

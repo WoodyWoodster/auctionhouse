@@ -6,17 +6,22 @@ import {
   SubOrderStatus,
   TraderStatus,
 } from '@auctionhouse/domain'
+import { API_PATH } from './api-paths'
 import type {
   Listing,
+  ListingImage,
+  ListingSummary,
   Order,
   OrderDetails,
   OrderLine,
   Sale,
   Seller,
+  SellerListing,
   SubOrder,
 } from './types'
 
 const SECURE_PROTOCOL = 'https:'
+const IMAGE_PATH_PREFIX = `${API_PATH.images}/`
 
 export class MalformedResponseError extends Error {
   constructor(field: string) {
@@ -92,8 +97,16 @@ function list<Item>(
   return value.map(readItem)
 }
 
-function readListing(value: unknown): Listing {
-  const source = fields(value, 'listing')
+function readListingImage(value: unknown): ListingImage {
+  const source = fields(value, 'image')
+  const url = text(source, 'url')
+  if (!url.startsWith(IMAGE_PATH_PREFIX)) {
+    throw new MalformedResponseError('url')
+  }
+  return { url, position: integer(source, 'position') }
+}
+
+function readListingSummary(source: Fields): ListingSummary {
   return {
     id: text(source, 'id'),
     title: text(source, 'title'),
@@ -104,6 +117,25 @@ function readListing(value: unknown): Listing {
     priceMinorUnits: integer(source, 'priceMinorUnits'),
     shippingMinorUnits: integer(source, 'shippingMinorUnits'),
     quantity: integer(source, 'quantity'),
+  }
+}
+
+function readListing(value: unknown): Listing {
+  const source = fields(value, 'listing')
+  return {
+    ...readListingSummary(source),
+    images: list(source, 'images', readListingImage),
+  }
+}
+
+function readSellerListing(value: unknown): SellerListing {
+  const source = fields(value, 'listing')
+  return {
+    ...readListingSummary(source),
+    images:
+      source.images === undefined
+        ? null
+        : list(source, 'images', readListingImage),
   }
 }
 
@@ -170,6 +202,14 @@ export function readListingBody(body: unknown): Listing {
 
 export function readListingsBody(body: unknown): Listing[] {
   return list(fields(body, 'body'), 'listings', readListing)
+}
+
+export function readSellerListingsBody(body: unknown): SellerListing[] {
+  return list(fields(body, 'body'), 'listings', readSellerListing)
+}
+
+export function readListingImageBody(body: unknown): ListingImage {
+  return readListingImage(fields(body, 'body').image)
 }
 
 export function readSellerBody(body: unknown): Seller | null {

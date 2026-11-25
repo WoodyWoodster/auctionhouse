@@ -8,6 +8,10 @@ export const API_PATH = {
   listings: path('listings'),
   listing: (id: string) => path('listings', id),
   publishListing: (id: string) => path('listings', id, 'publish'),
+  listingImages: (id: string) => path('listings', id, 'images'),
+  listingImage: (id: string, file: string) =>
+    path('listings', id, 'images', file),
+  images: path('images'),
   sellers: path('sellers'),
   seller: path('sellers', 'me'),
   sellerListings: path('sellers', 'me', 'listings'),

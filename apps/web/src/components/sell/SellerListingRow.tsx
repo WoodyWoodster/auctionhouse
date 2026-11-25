@@ -8,19 +8,21 @@ import {
   CONDITION_LABEL,
   LISTING_STATUS_LABEL,
 } from '#/lib/marketplace/labels'
+import { canEditPhotos } from '#/lib/marketplace/photos'
 import {
   describePublishFailure,
   publishListing,
 } from '#/lib/marketplace/selling'
-import type { Listing } from '#/lib/marketplace/types'
+import type { SellerListing } from '#/lib/marketplace/types'
 import { useApiAction } from '#/lib/marketplace/use-api-action'
 import { formatMoney } from '#/lib/money'
 import { ROUTES } from '#/lib/site'
+import { PhotoManager } from './PhotoManager'
 
 const TITLE_LINK_CLASS =
   'rounded-sm underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50'
 
-export function SellerListingRow({ listing }: { listing: Listing }) {
+export function SellerListingRow({ listing }: { listing: SellerListing }) {
   const router = useRouter()
   const publish = useApiAction({
     request: () => publishListing(listing.id),
@@ -58,6 +60,9 @@ export function SellerListingRow({ listing }: { listing: Listing }) {
         </div>
         <StatusBadge label={LISTING_STATUS_LABEL[listing.status]} />
       </div>
+      {canEditPhotos(listing.status) ? (
+        <PhotoManager key={listing.status} listing={listing} />
+      ) : null}
       {isDraft ? (
         <div className="flex flex-col items-start gap-3">
           <Button

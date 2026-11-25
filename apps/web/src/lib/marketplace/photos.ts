@@ -1,0 +1,143 @@
+import {
+  detectImageFormat,
+  ImageFormat,
+  ListingStatus,
+  MAX_IMAGE_BYTES,
+  MAX_IMAGES_PER_LISTING,
+} from '@auctionhouse/domain'
+import { deleteApi, ignoreBody, uploadApi } from './api-client'
+import {
+  API_ERROR,
+  type ApiFailure,
+  type ApiMessages,
+  describeApiFailure,
+  HTTP_STATUS,
+} from './api-errors'
+import { API_PATH } from './api-paths'
+import { readListingImageBody } from './read'
+import type { ListingImage } from './types'
+
+const BYTES_PER_MB = 1024 * 1024
+const MAX_IMAGE_MB = MAX_IMAGE_BYTES / BYTES_PER_MB
+const SIGNATURE_PROBE_BYTES = 16
+const PATH_SEPARATOR = '/'
+
+const PHOTO_EDITABLE_STATUSES: readonly ListingStatus[] = [
+  ListingStatus.Draft,
+  ListingStatus.Active,
+]
+
+export const PHOTO_ACCEPT = Object.values(ImageFormat)
+  .map((format) => format.contentType)
+  .join(',')
+
+export const PHOTO_RULES = `JPEG, PNG or WebP, up to ${MAX_IMAGE_MB} MB each. A listing can have up to ${MAX_IMAGES_PER_LISTING} photos.`
+
+export const PHOTO_MESSAGE = {
+  tooLarge: `Too large. Photos can be up to ${MAX_IMAGE_MB} MB each.`,
+  unsupported: 'Not a JPEG, PNG or WebP image, so it cannot be used.',
+  unreadable: 'Your browser could not read this file. Choose it again.',
+  limitReached: `Not added. A listing can have up to ${MAX_IMAGES_PER_LISTING} photos, and this one is full. Remove a photo to add another.`,
+  skipped: 'Not uploaded, because an earlier photo failed. Add it again.',
+} as const
+
+const UPLOAD_MESSAGES: ApiMessages = {
+  [API_ERROR.imageTooLarge]: PHOTO_MESSAGE.tooLarge,
+  [API_ERROR.imageTypeUnsupported]: PHOTO_MESSAGE.unsupported,
+  [API_ERROR.tooManyImages]: PHOTO_MESSAGE.limitReached,
+  [API_ERROR.listingNotFound]:
+    'Photos can no longer be added to this listing. Reload the page to see its current status.',
+  [API_ERROR.notSignedIn]: 'You are signed out. Sign in again, then add it.',
+}
+
+const UPLOAD_FALLBACK = 'Could not be uploaded. Try again in a moment.'
+
+const FILE_FAILURE_CODES: readonly string[] = [
+  API_ERROR.imageTooLarge,
+  API_ERROR.imageTypeUnsupported,
+  API_ERROR.tooManyImages,
+]
+
+const REMOVE_NOT_FOUND =
+  'That photo could not be found on this listing. Reload the page to see its current photos.'
+const REMOVE_FALLBACK =
+  'The photo could not be removed. Try again in a moment.'
+
+export type PhotoCheck =
+  | { ok: true; format: ImageFormat }
+  | { ok: false; message: string }
+
+function rejected(message: string): PhotoCheck {
+  return { ok: false, message }
+}
+
+export function canEditPhotos(status: ListingStatus): boolean {
+  return PHOTO_EDITABLE_STATUSES.includes(status)
+}
+
+export function isPhotoLimitReached(count: number): boolean {
+  return count >= MAX_IMAGES_PER_LISTING
+}
+
+export async function checkPhotoFile(file: File): Promise<PhotoCheck> {
+  if (file.size > MAX_IMAGE_BYTES) {
+    return rejected(PHOTO_MESSAGE.tooLarge)
+  }
+  try {
+    const signature = await file.slice(0, SIGNATURE_PROBE_BYTES).arrayBuffer()
+    const format = detectImageFormat(new Uint8Array(signature))
+    return format === undefined
+      ? rejected(PHOTO_MESSAGE.unsupported)
+      : { ok: true, format }
+  } catch {
+    return rejected(PHOTO_MESSAGE.unreadable)
+  }
+}
+
+export function uploadPhoto(listingId: string, file: File, format: ImageFormat) {
+  return uploadApi(
+    API_PATH.listingImages(listingId),
+    file,
+    format.contentType,
+    readListingImageBody,
+  )
+}
+
+export function removePhoto(listingId: string, photo: ListingImage) {
+  const file = photo.url.slice(photo.url.lastIndexOf(PATH_SEPARATOR) + 1)
+  return deleteApi(API_PATH.listingImage(listingId, file), ignoreBody)
+}
+
+export function isPhotoLimitFailure(failure: ApiFailure): boolean {
+  return failure.code === API_ERROR.tooManyImages
+}
+
+export function isFileFailure(failure: ApiFailure): boolean {
+  return failure.code !== null && FILE_FAILURE_CODES.includes(failure.code)
+}
+
+export function describeUploadFailure(failure: ApiFailure): string {
+  return describeApiFailure(failure, UPLOAD_MESSAGES, UPLOAD_FALLBACK)
+}
+
+export function describeRemoveFailure(failure: ApiFailure): string {
+  return failure.status === HTTP_STATUS.notFound
+    ? REMOVE_NOT_FOUND
+    : describeApiFailure(failure, {}, REMOVE_FALLBACK)
+}
+
+export function photoAlt(title: string, index: number): string {
+  return `Photo ${index + 1} of ${title}`
+}
+
+export function describeUploadOutcome(added: number, failed: number): string {
+  const addedText = added === 1 ? '1 photo added.' : `${added} photos added.`
+  if (failed === 0) {
+    return addedText
+  }
+  const failedText =
+    failed === 1
+      ? '1 photo was not added. The reason is listed above.'
+      : `${failed} photos were not added. The reasons are listed above.`
+  return added === 0 ? failedText : `${addedText} ${failedText}`
+}

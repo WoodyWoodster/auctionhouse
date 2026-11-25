@@ -7,7 +7,12 @@ import type {
   TraderStatus,
 } from '@auctionhouse/domain'
 
-export interface Listing {
+export interface ListingImage {
+  url: string
+  position: number
+}
+
+export interface ListingSummary {
   id: string
   title: string
   description: string
@@ -17,6 +22,19 @@ export interface Listing {
   priceMinorUnits: number
   shippingMinorUnits: number
   quantity: number
+}
+
+export interface Listing extends ListingSummary {
+  images: ListingImage[]
+}
+
+export interface SellerListing extends ListingSummary {
+  images: ListingImage[] | null
+}
+
+export interface ListingPage {
+  listing: Listing
+  shareImageUrl: string | null
 }
 
 export interface Seller {
@@ -69,7 +87,7 @@ export interface Sale {
 
 export interface SellerDashboard {
   seller: Seller | null
-  listings: Listing[]
+  listings: SellerListing[]
 }
 
 export interface SellerSales {

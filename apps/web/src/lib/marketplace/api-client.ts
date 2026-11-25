@@ -1,8 +1,9 @@
 import type { ApiFailure } from './api-errors'
 import { readErrorCode } from './read'
 
-const JSON_HEADERS = { 'content-type': 'application/json' } as const
-const POST = 'POST'
+const CONTENT_TYPE_HEADER = 'content-type'
+const JSON_HEADERS = { [CONTENT_TYPE_HEADER]: 'application/json' } as const
+const METHOD = { post: 'POST', delete: 'DELETE' } as const
 
 export type ApiResult<Value> =
   | { ok: true; value: Value }
@@ -20,25 +21,20 @@ async function readBody(response: Response): Promise<unknown> {
   }
 }
 
-async function send(path: string, payload: unknown): Promise<Response | null> {
+async function send(path: string, init: RequestInit): Promise<Response | null> {
   try {
-    return await fetch(
-      path,
-      payload === undefined
-        ? { method: POST }
-        : { method: POST, headers: JSON_HEADERS, body: JSON.stringify(payload) },
-    )
+    return await fetch(path, init)
   } catch {
     return null
   }
 }
 
-export async function postApi<Value>(
+async function callApi<Value>(
   path: string,
-  payload: unknown,
+  init: RequestInit,
   read: (body: unknown) => Value,
 ): Promise<ApiResult<Value>> {
-  const response = await send(path, payload)
+  const response = await send(path, init)
   if (response === null) {
     return failed({ status: null, code: null })
   }
@@ -51,6 +47,48 @@ export async function postApi<Value>(
   } catch {
     return failed({ status: response.status, code: null })
   }
+}
+
+export function postApi<Value>(
+  path: string,
+  payload: unknown,
+  read: (body: unknown) => Value,
+): Promise<ApiResult<Value>> {
+  return callApi(
+    path,
+    payload === undefined
+      ? { method: METHOD.post }
+      : {
+          method: METHOD.post,
+          headers: JSON_HEADERS,
+          body: JSON.stringify(payload),
+        },
+    read,
+  )
+}
+
+export function uploadApi<Value>(
+  path: string,
+  file: Blob,
+  contentType: string,
+  read: (body: unknown) => Value,
+): Promise<ApiResult<Value>> {
+  return callApi(
+    path,
+    {
+      method: METHOD.post,
+      headers: { [CONTENT_TYPE_HEADER]: contentType },
+      body: file,
+    },
+    read,
+  )
+}
+
+export function deleteApi<Value>(
+  path: string,
+  read: (body: unknown) => Value,
+): Promise<ApiResult<Value>> {
+  return callApi(path, { method: METHOD.delete }, read)
 }
 
 export function ignoreBody(): null {
