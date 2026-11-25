@@ -5,7 +5,7 @@ import {
 	OrderStatus,
 	SubOrderStatus,
 } from "@auctionhouse/domain";
-import { and, count, desc, eq, inArray, isNull, ne } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNull, ne, notInArray } from "drizzle-orm";
 import type { Database } from "../client";
 import { ledgerEntry, order, orderLine, stripeEvent, subOrder, user } from "../schema";
 
@@ -280,7 +280,12 @@ export async function listSubOrdersForSeller(db: Database, sellerId: string): Pr
 	const rows = await db
 		.select()
 		.from(subOrder)
-		.where(and(eq(subOrder.sellerId, sellerId), ne(subOrder.status, SubOrderStatus.Pending)))
+		.where(
+			and(
+				eq(subOrder.sellerId, sellerId),
+				notInArray(subOrder.status, [SubOrderStatus.Pending, SubOrderStatus.Cancelled]),
+			),
+		)
 		.orderBy(desc(subOrder.createdAt));
 	return withLines(db, rows);
 }

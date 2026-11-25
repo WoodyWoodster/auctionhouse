@@ -2,7 +2,9 @@ import {
 	type Database,
 	findListingById,
 	findOrderDetails,
+	findSellerByUserId,
 	listLedgerEntries,
+	listSubOrdersForSeller,
 	schema,
 	withDatabase,
 } from "@auctionhouse/db";
@@ -317,6 +319,26 @@ describe("checkout", () => {
 				heldItems += (await env.LISTING.get(env.LISTING.idFromName(listingId)).status()).held;
 			}
 			expect(heldItems).toBe(MAX_PENDING_CHECKOUTS_PER_BUYER);
+		});
+	});
+
+	it("shows a seller their real sales, not checkouts that were abandoned or are still unpaid", async () => {
+		await market(async (m) => {
+			const seller = await findSellerByUserId(m.db, m.sellerUserId);
+			if (!seller) throw new Error("seller was not found");
+
+			const abandoned = await m.checkout(await m.newBuyer());
+			await abandonCheckout(m.db, env.LISTING, abandoned.orderId);
+			const unpaid = await m.checkout(await m.newBuyer());
+			expect(await listSubOrdersForSeller(m.db, seller.id)).toHaveLength(0);
+
+			m.payments.pay(unpaid.sessionId);
+			await settleCheckout(m.db, env.LISTING, m.payments, unpaid.sessionId);
+
+			const sales = await listSubOrdersForSeller(m.db, seller.id);
+			expect(sales).toHaveLength(1);
+			expect(sales[0]?.subOrder.status).toBe(SubOrderStatus.Paid);
+			expect(sales[0]?.lines[0]?.titleSnapshot).toBe("Hand-thrown stoneware mug");
 		});
 	});
 });
