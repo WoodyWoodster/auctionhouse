@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import type { AppEnv } from "./context";
 import { authRoutes } from "./routes/auth";
+import { cartRoutes } from "./routes/cart";
 import { checkoutRoutes } from "./routes/checkout";
 import { fulfilmentRoutes } from "./routes/fulfilment";
 import { imageRoutes } from "./routes/images";
@@ -9,6 +10,7 @@ import { sellerRoutes } from "./routes/sellers";
 import { stripeWebhook } from "./routes/stripe-webhook";
 import { UseCaseError } from "./use-cases/errors";
 
+export { CartDO } from "./durable-objects/cart-do";
 export { ListingDO } from "./durable-objects/listing-do";
 
 const app = new Hono<AppEnv>()
@@ -24,6 +26,7 @@ const app = new Hono<AppEnv>()
 	.route("/api/sellers", sellerRoutes)
 	.route("/api/listings", listingRoutes)
 	.route("/api/images", imageRoutes)
+	.route("/api/cart", cartRoutes)
 	.route("/api/webhooks/stripe", stripeWebhook)
 	.route("/api", checkoutRoutes)
 	.route("/api", fulfilmentRoutes);

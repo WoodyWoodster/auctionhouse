@@ -21,7 +21,7 @@ export const checkoutRoutes = new Hono<AppEnv>()
 	.post("/checkout", primaryDatabase, requireUser, zValidator("json", checkoutBody), async (c) => {
 		const started = await startCheckout(c.var.db, c.env.LISTING, createStripeGateway(createStripe(c.env)), {
 			buyerId: c.var.user.id,
-			listingId: c.req.valid("json").listingId,
+			listingIds: [c.req.valid("json").listingId],
 			successUrl: (orderId) => orderUrl(c.env.BETTER_AUTH_URL, orderId),
 			cancelUrl: (orderId) => orderUrl(c.env.BETTER_AUTH_URL, orderId),
 		});

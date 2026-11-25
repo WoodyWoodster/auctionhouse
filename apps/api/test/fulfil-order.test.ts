@@ -85,13 +85,13 @@ async function paidOrder(run: (paid: PaidOrder) => Promise<void>): Promise<void>
 		const payments = fakePayments();
 		const started = await startCheckout(db, env.LISTING, payments, {
 			buyerId,
-			listingId: listing.id,
+			listingIds: [listing.id],
 			successUrl: (orderId) => `https://app.example/orders/${orderId}`,
 			cancelUrl: (orderId) => `https://app.example/orders/${orderId}`,
 		});
 		const sessionId = started.url.replace("https://pay.example/", "");
 		payments.pay(sessionId);
-		await settleCheckout(db, env.LISTING, payments, sessionId);
+		await settleCheckout(db, env.LISTING, env.CART, payments, sessionId);
 		const subOrder = (await findOrderDetails(db, started.orderId))?.subOrders[0];
 		if (!subOrder) throw new Error("sub-order was not created");
 

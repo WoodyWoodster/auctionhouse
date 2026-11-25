@@ -39,7 +39,7 @@ export const stripeWebhook = new Hono<{ Bindings: Env }>().post("/", async (c) =
 	switch (event.type) {
 		case HandledEvent.CheckoutCompleted:
 		case HandledEvent.CheckoutAsyncPaymentSucceeded:
-			await settleCheckout(db, c.env.LISTING, createStripeGateway(stripe), event.data.object.id);
+			await settleCheckout(db, c.env.LISTING, c.env.CART, createStripeGateway(stripe), event.data.object.id);
 			break;
 		case HandledEvent.CheckoutExpired: {
 			const orderId = event.data.object.client_reference_id;

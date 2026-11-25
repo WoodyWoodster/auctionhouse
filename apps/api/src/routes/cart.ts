@@ -1,0 +1,50 @@
+import { zValidator } from "@hono/zod-validator";
+import { Hono } from "hono";
+import { z } from "zod";
+import type { AppEnv } from "../context";
+import { primaryDatabase } from "../middleware/database";
+import { requireUser } from "../middleware/session";
+import { createStripe } from "../stripe/client";
+import { createStripeGateway } from "../stripe/gateway";
+import { addToCart, checkOutCart, removeFromCart, viewCart } from "../use-cases/cart";
+import { imageUrl } from "./images";
+
+const itemBody = z.object({ listingId: z.uuid() });
+const itemParam = z.object({ listingId: z.uuid() });
+
+function orderUrl(baseUrl: string, orderId: string): string {
+	return new URL(`/orders/${orderId}`, baseUrl).toString();
+}
+
+async function cartResponse(c: { var: AppEnv["Variables"]; env: Env }) {
+	const view = await viewCart(c.var.db, c.env.CART, c.var.user.id);
+	return {
+		...view,
+		groups: view.groups.map((group) => ({
+			...group,
+			items: group.items.map(({ imageStorageKey, ...item }) => ({
+				...item,
+				imageUrl: imageStorageKey ? imageUrl(imageStorageKey) : null,
+			})),
+		})),
+	};
+}
+
+export const cartRoutes = new Hono<AppEnv>()
+	.get("/", primaryDatabase, requireUser, async (c) => c.json({ cart: await cartResponse(c) }))
+	.post("/items", primaryDatabase, requireUser, zValidator("json", itemBody), async (c) => {
+		await addToCart(c.var.db, c.env.CART, c.var.user.id, c.req.valid("json").listingId);
+		return c.json({ cart: await cartResponse(c) }, 201);
+	})
+	.delete("/items/:listingId", primaryDatabase, requireUser, zValidator("param", itemParam), async (c) => {
+		await removeFromCart(c.env.CART, c.var.user.id, c.req.valid("param").listingId);
+		return c.json({ cart: await cartResponse(c) });
+	})
+	.post("/checkout", primaryDatabase, requireUser, async (c) => {
+		const started = await checkOutCart(c.var.db, c.env.CART, c.env.LISTING, createStripeGateway(createStripe(c.env)), {
+			buyerId: c.var.user.id,
+			successUrl: (orderId) => orderUrl(c.env.BETTER_AUTH_URL, orderId),
+			cancelUrl: (orderId) => orderUrl(c.env.BETTER_AUTH_URL, orderId),
+		});
+		return c.json(started, 201);
+	});

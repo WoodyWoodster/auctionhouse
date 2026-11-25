@@ -1,0 +1,231 @@
+import { type Database, findListingById, findOrderDetails, listLedgerEntries, schema, withDatabase } from "@auctionhouse/db";
+import {
+	Currency,
+	LedgerEntryType,
+	ListingCondition,
+	ListingStatus,
+	OrderStatus,
+	Region,
+	SubOrderStatus,
+	TraderStatus,
+} from "@auctionhouse/domain";
+import { env } from "cloudflare:test";
+import { describe, expect, it } from "vitest";
+import { addToCart, checkOutCart, removeFromCart, viewCart } from "../src/use-cases/cart";
+import { settleCheckout } from "../src/use-cases/settle-checkout";
+import { startCheckout } from "../src/use-cases/start-checkout";
+import { fakePayments } from "./fake-payments";
+
+const urls = {
+	successUrl: (orderId: string) => `https://app.example/orders/${orderId}`,
+	cancelUrl: (orderId: string) => `https://app.example/orders/${orderId}`,
+};
+
+async function newUser(db: Database): Promise<string> {
+	const id = crypto.randomUUID();
+	await db.insert(schema.user).values({ id, name: "Test User", email: `${id}@example.com` });
+	return id;
+}
+
+async function newSeller(db: Database, displayName: string) {
+	const userId = await newUser(db);
+	const rows = await db
+		.insert(schema.seller)
+		.values({
+			userId,
+			displayName,
+			region: Region.US,
+			traderStatus: TraderStatus.Private,
+			stripeAccountId: `acct_fake_${userId}`,
+			transfersActive: true,
+		})
+		.returning({ id: schema.seller.id });
+	const seller = rows[0];
+	if (!seller) throw new Error("seller was not created");
+	return { userId, sellerId: seller.id };
+}
+
+async function newListing(db: Database, sellerId: string, title: string, price: number, shipping: number) {
+	const rows = await db
+		.insert(schema.listing)
+		.values({
+			sellerId,
+			title,
+			description: "Test item.",
+			condition: ListingCondition.Used,
+			status: ListingStatus.Active,
+			currency: Currency.USD,
+			priceMinorUnits: price,
+			shippingMinorUnits: shipping,
+			quantity: 1,
+		})
+		.returning({ id: schema.listing.id });
+	const listing = rows[0];
+	if (!listing) throw new Error("listing was not created");
+	await env.LISTING.get(env.LISTING.idFromName(listing.id)).setQuantity(1);
+	return listing.id;
+}
+
+function stock(listingId: string) {
+	return env.LISTING.get(env.LISTING.idFromName(listingId)).status();
+}
+
+describe("universal cart", () => {
+	it("holds items from several sellers, grouped by seller with a single total", async () => {
+		await withDatabase(env.DB.connectionString, async (db) => {
+			const potter = await newSeller(db, "Kiln and Clay");
+			const luthier = await newSeller(db, "Second Fret");
+			const mug = await newListing(db, potter.sellerId, "Stoneware mug", 3200, 600);
+			const bowl = await newListing(db, potter.sellerId, "Serving bowl", 5400, 900);
+			const pedal = await newListing(db, luthier.sellerId, "Fuzz pedal", 12000, 1000);
+			const buyer = await newUser(db);
+
+			await addToCart(db, env.CART, buyer, mug);
+			await addToCart(db, env.CART, buyer, pedal);
+			await addToCart(db, env.CART, buyer, bowl);
+			await addToCart(db, env.CART, buyer, mug);
+
+			const cart = await viewCart(db, env.CART, buyer);
+			expect(cart.itemCount).toBe(3);
+			expect(cart.groups).toHaveLength(2);
+			const potterGroup = cart.groups.find((group) => group.sellerId === potter.sellerId);
+			expect(potterGroup?.items.map((item) => item.listing.id)).toEqual([mug, bowl]);
+			expect(potterGroup).toMatchObject({ itemsMinorUnits: 8600, shippingMinorUnits: 1500 });
+			expect(cart.totalMinorUnits).toBe(8600 + 1500 + 12000 + 1000);
+
+			await removeFromCart(env.CART, buyer, bowl);
+			expect((await viewCart(db, env.CART, buyer)).itemCount).toBe(2);
+		});
+	});
+
+	it("refuses a seller's own listing and listings that are not on sale", async () => {
+		await withDatabase(env.DB.connectionString, async (db) => {
+			const seller = await newSeller(db, "Own Goods");
+			const own = await newListing(db, seller.sellerId, "Own item", 1000, 0);
+			await expect(addToCart(db, env.CART, seller.userId, own)).rejects.toThrow("own_listing");
+			await expect(addToCart(db, env.CART, await newUser(db), crypto.randomUUID())).rejects.toThrow(
+				"listing_not_found",
+			);
+		});
+	});
+
+	it("takes one payment for the whole cart and splits it into one order per seller", async () => {
+		await withDatabase(env.DB.connectionString, async (db) => {
+			const potter = await newSeller(db, "Kiln and Clay");
+			const luthier = await newSeller(db, "Second Fret");
+			const mug = await newListing(db, potter.sellerId, "Stoneware mug", 3200, 600);
+			const bowl = await newListing(db, potter.sellerId, "Serving bowl", 5400, 900);
+			const pedal = await newListing(db, luthier.sellerId, "Fuzz pedal", 12000, 1000);
+			const buyer = await newUser(db);
+			const payments = fakePayments();
+			for (const listingId of [mug, bowl, pedal]) {
+				await addToCart(db, env.CART, buyer, listingId);
+			}
+
+			const started = await checkOutCart(db, env.CART, env.LISTING, payments, { buyerId: buyer, ...urls });
+
+			expect(payments.checkouts).toHaveLength(1);
+			const charged = payments.checkouts[0]?.lines.reduce(
+				(sum, line) => sum + line.unitAmountMinorUnits * line.quantity,
+				0,
+			);
+			expect(charged).toBe(23100);
+			expect(payments.checkouts[0]?.lines.map((line) => line.name)).toContain("Shipping from Second Fret");
+			for (const listingId of [mug, bowl, pedal]) {
+				expect(await stock(listingId)).toEqual({ quantity: 1, held: 1, available: 0 });
+			}
+
+			const sessionId = started.url.replace("https://pay.example/", "");
+			payments.pay(sessionId);
+			await settleCheckout(db, env.LISTING, env.CART, payments, sessionId);
+
+			const details = await findOrderDetails(db, started.orderId);
+			expect(details?.order).toMatchObject({ status: OrderStatus.Paid, totalMinorUnits: 23100 });
+			expect(details?.subOrders).toHaveLength(2);
+			const potterOrder = details?.subOrders.find((sub) => sub.sellerId === potter.sellerId);
+			const luthierOrder = details?.subOrders.find((sub) => sub.sellerId === luthier.sellerId);
+			expect(potterOrder).toMatchObject({
+				status: SubOrderStatus.Paid,
+				itemsMinorUnits: 8600,
+				shippingMinorUnits: 1500,
+				commissionMinorUnits: 707,
+				sellerTransferMinorUnits: 9393,
+			});
+			expect(luthierOrder).toMatchObject({ commissionMinorUnits: 910, sellerTransferMinorUnits: 12090 });
+
+			const ledger = await listLedgerEntries(db, started.orderId);
+			expect(ledger.filter((entry) => entry.type === LedgerEntryType.Charge)).toHaveLength(1);
+			expect(
+				ledger
+					.filter((entry) => entry.type === LedgerEntryType.Commission)
+					.reduce((sum, entry) => sum + entry.amountMinorUnits, 0),
+			).toBe(707 + 910);
+			for (const listingId of [mug, bowl, pedal]) {
+				expect((await findListingById(db, listingId))?.status).toBe(ListingStatus.Sold);
+			}
+			expect((await viewCart(db, env.CART, buyer)).itemCount).toBe(0);
+		});
+	});
+
+	it("reserves nothing if any item in the cart is already being bought", async () => {
+		await withDatabase(env.DB.connectionString, async (db) => {
+			const potter = await newSeller(db, "Kiln and Clay");
+			const luthier = await newSeller(db, "Second Fret");
+			const mug = await newListing(db, potter.sellerId, "Stoneware mug", 3200, 600);
+			const pedal = await newListing(db, luthier.sellerId, "Fuzz pedal", 12000, 1000);
+			const payments = fakePayments();
+			const rival = await newUser(db);
+			await startCheckout(db, env.LISTING, payments, { buyerId: rival, listingIds: [pedal], ...urls });
+
+			const buyer = await newUser(db);
+			await addToCart(db, env.CART, buyer, mug);
+			await addToCart(db, env.CART, buyer, pedal);
+			await expect(
+				checkOutCart(db, env.CART, env.LISTING, payments, { buyerId: buyer, ...urls }),
+			).rejects.toThrow("listing_unavailable");
+
+			expect(await stock(mug)).toEqual({ quantity: 1, held: 0, available: 1 });
+			expect(payments.checkouts).toHaveLength(1);
+			expect((await viewCart(db, env.CART, buyer)).itemCount).toBe(2);
+		});
+	});
+
+	it("leaves sold items in the cart marked as no longer buyable, and checks out the rest", async () => {
+		await withDatabase(env.DB.connectionString, async (db) => {
+			const potter = await newSeller(db, "Kiln and Clay");
+			const mug = await newListing(db, potter.sellerId, "Stoneware mug", 3200, 600);
+			const bowl = await newListing(db, potter.sellerId, "Serving bowl", 5400, 900);
+			const buyer = await newUser(db);
+			const payments = fakePayments();
+			await addToCart(db, env.CART, buyer, mug);
+			await addToCart(db, env.CART, buyer, bowl);
+
+			const rival = await newUser(db);
+			const rivalCheckout = await startCheckout(db, env.LISTING, payments, {
+				buyerId: rival,
+				listingIds: [bowl],
+				...urls,
+			});
+			const rivalSession = rivalCheckout.url.replace("https://pay.example/", "");
+			payments.pay(rivalSession);
+			await settleCheckout(db, env.LISTING, env.CART, payments, rivalSession);
+
+			const cart = await viewCart(db, env.CART, buyer);
+			expect(cart.itemCount).toBe(2);
+			expect(cart.purchasableCount).toBe(1);
+			expect(cart.totalMinorUnits).toBe(3800);
+
+			const started = await checkOutCart(db, env.CART, env.LISTING, payments, { buyerId: buyer, ...urls });
+			expect((await findOrderDetails(db, started.orderId))?.order.totalMinorUnits).toBe(3800);
+		});
+	});
+
+	it("refuses to check out an empty cart", async () => {
+		await withDatabase(env.DB.connectionString, async (db) => {
+			const buyer = await newUser(db);
+			await expect(
+				checkOutCart(db, env.CART, env.LISTING, fakePayments(), { buyerId: buyer, ...urls }),
+			).rejects.toThrow("cart_empty");
+		});
+	});
+});

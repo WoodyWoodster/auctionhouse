@@ -23,6 +23,7 @@ export type SettlementOutcome = (typeof SettlementOutcome)[keyof typeof Settleme
 export async function settleCheckout(
 	db: Database,
 	listings: Env["LISTING"],
+	carts: Env["CART"],
 	payments: PaymentsGateway,
 	sessionId: string,
 ): Promise<SettlementOutcome> {
@@ -66,12 +67,22 @@ export async function settleCheckout(
 		throw new Error(`order ${order.id} expected ${order.totalMinorUnits} but checkout charged ${checkout.amountTotalMinorUnits}`);
 	}
 
+	const committedHoldIds = new Set<string>();
 	const failedSubOrderIds = new Set<string>();
 	for (const line of lines) {
-		const stock = listings.get(listings.idFromName(line.listingId));
-		const outcome = await stock.commit(line.holdId);
-		if (outcome !== CommitOutcome.Committed) {
+		const outcome = await listings.get(listings.idFromName(line.listingId)).commit(line.holdId);
+		if (outcome === CommitOutcome.Committed) {
+			committedHoldIds.add(line.holdId);
+		} else {
 			failedSubOrderIds.add(line.subOrderId);
+		}
+	}
+	for (const line of lines) {
+		const stock = listings.get(listings.idFromName(line.listingId));
+		if (failedSubOrderIds.has(line.subOrderId)) {
+			if (committedHoldIds.has(line.holdId)) {
+				await stock.uncommit(line.holdId);
+			}
 			continue;
 		}
 		const { quantity } = await stock.status();
@@ -128,6 +139,9 @@ export async function settleCheckout(
 		return SettlementOutcome.AlreadySettled;
 	}
 	await insertLedgerEntries(db, entries);
+	await carts.get(carts.idFromName(order.buyerId)).remove(
+		lines.filter((line) => !failedSubOrderIds.has(line.subOrderId)).map((line) => line.listingId),
+	);
 	return SettlementOutcome.Settled;
 }
 

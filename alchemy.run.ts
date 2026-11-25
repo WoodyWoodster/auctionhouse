@@ -71,6 +71,7 @@ export default Alchemy.Stack(
 			dev: { port: LOCAL_API_PORT, strictPort: true },
 			env: {
 				LISTING: Cloudflare.DurableObject("ListingDO"),
+				CART: Cloudflare.DurableObject("CartDO"),
 				DB: database,
 				DB_READ: readDatabase,
 				IMAGES: images,

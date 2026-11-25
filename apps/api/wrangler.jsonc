@@ -23,7 +23,13 @@
 	],
 	"r2_buckets": [{ "binding": "IMAGES", "bucket_name": "auctionhouse-images" }],
 	"durable_objects": {
-		"bindings": [{ "name": "LISTING", "class_name": "ListingDO" }]
+		"bindings": [
+			{ "name": "LISTING", "class_name": "ListingDO" },
+			{ "name": "CART", "class_name": "CartDO" }
+		]
 	},
-	"migrations": [{ "tag": "v1", "new_sqlite_classes": ["ListingDO"] }]
+	"migrations": [
+		{ "tag": "v1", "new_sqlite_classes": ["ListingDO"] },
+		{ "tag": "v2", "new_sqlite_classes": ["CartDO"] }
+	]
 }

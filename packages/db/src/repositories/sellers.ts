@@ -1,5 +1,5 @@
 import type { Region, TraderStatus } from "@auctionhouse/domain";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import type { Database } from "../client";
 import { seller } from "../schema";
 
@@ -33,4 +33,14 @@ export async function attachStripeAccount(db: Database, sellerId: string, stripe
 
 export async function setTransfersActive(db: Database, stripeAccountId: string, active: boolean): Promise<void> {
 	await db.update(seller).set({ transfersActive: active }).where(eq(seller.stripeAccountId, stripeAccountId));
+}
+
+export async function findSellersByIds(db: Database, sellerIds: readonly string[]): Promise<Seller[]> {
+	if (sellerIds.length === 0) {
+		return [];
+	}
+	return db
+		.select()
+		.from(seller)
+		.where(inArray(seller.id, [...sellerIds]));
 }

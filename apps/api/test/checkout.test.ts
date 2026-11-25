@@ -112,7 +112,7 @@ async function market(run: (market: Market) => Promise<void>): Promise<void> {
 			async checkoutAnotherListing(buyerId) {
 				await startCheckout(db, env.LISTING, payments, {
 					buyerId,
-					listingId: await newListing(),
+					listingIds: [await newListing()],
 					successUrl: (orderId) => `https://app.example/orders/${orderId}`,
 					cancelUrl: (orderId) => `https://app.example/orders/${orderId}`,
 				});
@@ -121,7 +121,7 @@ async function market(run: (market: Market) => Promise<void>): Promise<void> {
 			async checkout(buyerId) {
 				const started = await startCheckout(db, env.LISTING, payments, {
 					buyerId,
-					listingId: listing.id,
+					listingIds: [listing.id],
 					successUrl: (orderId) => `https://app.example/orders/${orderId}`,
 					cancelUrl: (orderId) => `https://app.example/orders/${orderId}`,
 				});
@@ -142,7 +142,7 @@ describe("checkout", () => {
 			expect((await findOrderDetails(m.db, orderId))?.order.status).toBe(OrderStatus.Pending);
 
 			m.payments.pay(sessionId);
-			expect(await settleCheckout(m.db, env.LISTING, m.payments, sessionId)).toBe(SettlementOutcome.Settled);
+			expect(await settleCheckout(m.db, env.LISTING, env.CART, m.payments, sessionId)).toBe(SettlementOutcome.Settled);
 
 			const details = await findOrderDetails(m.db, orderId);
 			expect(details?.order.status).toBe(OrderStatus.Paid);
@@ -169,8 +169,8 @@ describe("checkout", () => {
 			const { orderId, sessionId } = await m.checkout(await m.newBuyer());
 			m.payments.pay(sessionId);
 
-			await settleCheckout(m.db, env.LISTING, m.payments, sessionId);
-			const again = await settleCheckout(m.db, env.LISTING, m.payments, sessionId);
+			await settleCheckout(m.db, env.LISTING, env.CART, m.payments, sessionId);
+			const again = await settleCheckout(m.db, env.LISTING, env.CART, m.payments, sessionId);
 
 			expect(again).toBe(SettlementOutcome.AlreadySettled);
 			expect(await listLedgerEntries(m.db, orderId)).toHaveLength(2);
@@ -181,7 +181,7 @@ describe("checkout", () => {
 	it("does nothing while the payment has not gone through", async () => {
 		await market(async (m) => {
 			const { orderId, sessionId } = await m.checkout(await m.newBuyer());
-			expect(await settleCheckout(m.db, env.LISTING, m.payments, sessionId)).toBe(SettlementOutcome.NotPaid);
+			expect(await settleCheckout(m.db, env.LISTING, env.CART, m.payments, sessionId)).toBe(SettlementOutcome.NotPaid);
 			expect((await findOrderDetails(m.db, orderId))?.order.status).toBe(OrderStatus.Pending);
 		});
 	});
@@ -230,7 +230,7 @@ describe("checkout", () => {
 			await env.LISTING.get(env.LISTING.idFromName(m.listingId)).release(holdIdFor(orderId, m.listingId));
 
 			m.payments.pay(sessionId);
-			expect(await settleCheckout(m.db, env.LISTING, m.payments, sessionId)).toBe(SettlementOutcome.Settled);
+			expect(await settleCheckout(m.db, env.LISTING, env.CART, m.payments, sessionId)).toBe(SettlementOutcome.Settled);
 
 			expect(m.payments.refunds).toHaveLength(1);
 			expect(m.payments.refunds[0]?.amountMinorUnits).toBe(TOTAL);
@@ -247,7 +247,7 @@ describe("checkout", () => {
 			const { orderId, sessionId } = await m.checkout(await m.newBuyer());
 			m.payments.pay(sessionId, { amountTotalMinorUnits: TOTAL - 1 });
 
-			await expect(settleCheckout(m.db, env.LISTING, m.payments, sessionId)).rejects.toThrow("expected");
+			await expect(settleCheckout(m.db, env.LISTING, env.CART, m.payments, sessionId)).rejects.toThrow("expected");
 			expect((await findOrderDetails(m.db, orderId))?.order.status).toBe(OrderStatus.Pending);
 		});
 	});
@@ -283,7 +283,7 @@ describe("checkout", () => {
 			await abandonCheckout(m.db, env.LISTING, orderId);
 
 			m.payments.pay(sessionId);
-			const outcome = await settleCheckout(m.db, env.LISTING, m.payments, sessionId);
+			const outcome = await settleCheckout(m.db, env.LISTING, env.CART, m.payments, sessionId);
 
 			expect(outcome).toBe(SettlementOutcome.RefundedCancelledOrder);
 			expect(m.payments.refunds[0]?.amountMinorUnits).toBe(TOTAL);
@@ -304,7 +304,7 @@ describe("checkout", () => {
 					withDatabase(env.DB.connectionString, (db) =>
 						startCheckout(db, env.LISTING, m.payments, {
 							buyerId: buyer,
-							listingId,
+							listingIds: [listingId],
 							successUrl: (orderId) => `https://app.example/orders/${orderId}`,
 							cancelUrl: (orderId) => `https://app.example/orders/${orderId}`,
 						}),
@@ -333,7 +333,7 @@ describe("checkout", () => {
 			expect(await listSubOrdersForSeller(m.db, seller.id)).toHaveLength(0);
 
 			m.payments.pay(unpaid.sessionId);
-			await settleCheckout(m.db, env.LISTING, m.payments, unpaid.sessionId);
+			await settleCheckout(m.db, env.LISTING, env.CART, m.payments, unpaid.sessionId);
 
 			const sales = await listSubOrdersForSeller(m.db, seller.id);
 			expect(sales).toHaveLength(1);

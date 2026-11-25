@@ -112,6 +112,17 @@ export class ListingDO extends DurableObject<Env> {
 		return outcome;
 	}
 
+	async uncommit(holdId: string): Promise<void> {
+		this.ctx.storage.transactionSync(() => {
+			const hold = this.findHold(holdId);
+			if (!hold || hold.state !== HoldState.Committed) {
+				return;
+			}
+			this.ctx.storage.sql.exec("UPDATE stock SET quantity = quantity + ? WHERE id = 1", hold.quantity);
+			this.ctx.storage.sql.exec("DELETE FROM holds WHERE id = ?", holdId);
+		});
+	}
+
 	async release(holdId: string): Promise<void> {
 		this.ctx.storage.sql.exec("DELETE FROM holds WHERE id = ? AND state = ?", holdId, HoldState.Active);
 		await this.scheduleNextExpiry();

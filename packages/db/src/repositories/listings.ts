@@ -106,3 +106,13 @@ export async function deleteListingImage(db: Database, listingId: string, storag
 		.returning({ id: listingImage.id });
 	return rows.length === 1;
 }
+
+export async function findListingsByIds(db: Database, listingIds: readonly string[]): Promise<Listing[]> {
+	if (listingIds.length === 0) {
+		return [];
+	}
+	return db
+		.select()
+		.from(listing)
+		.where(inArray(listing.id, [...listingIds]));
+}
