@@ -14,6 +14,7 @@ export interface RequestOptions {
 export interface TestClient {
 	readonly email: string;
 	request(path: string, options?: RequestOptions): Promise<Response>;
+	upload(path: string, bytes: Uint8Array): Promise<Response>;
 }
 
 async function send(path: string, init: RequestInit): Promise<Response> {
@@ -46,6 +47,12 @@ export async function signUp(name: string): Promise<TestClient> {
 
 	return {
 		email,
+		upload: (path, bytes) =>
+			send(path, {
+				method: "POST",
+				headers: { origin: ORIGIN, cookie, "cf-connecting-ip": address, "content-type": "application/octet-stream" },
+				body: bytes,
+			}),
 		request: (path, options = {}) =>
 			send(path, {
 				method: options.method ?? "GET",

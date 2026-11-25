@@ -1,7 +1,7 @@
 import { type Currency, type ListingCondition, ListingStatus } from "@auctionhouse/domain";
-import { and, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import type { Database } from "../client";
-import { listing } from "../schema";
+import { listing, listingImage } from "../schema";
 
 export type Listing = typeof listing.$inferSelect;
 
@@ -62,4 +62,39 @@ export async function setListingQuantity(db: Database, listingId: string, quanti
 
 export async function listListingsBySeller(db: Database, sellerId: string): Promise<Listing[]> {
 	return db.select().from(listing).where(eq(listing.sellerId, sellerId)).orderBy(desc(listing.createdAt));
+}
+
+export type ListingImage = typeof listingImage.$inferSelect;
+
+export async function listListingImages(db: Database, listingIds: readonly string[]): Promise<ListingImage[]> {
+	if (listingIds.length === 0) {
+		return [];
+	}
+	return db
+		.select()
+		.from(listingImage)
+		.where(inArray(listingImage.listingId, [...listingIds]))
+		.orderBy(asc(listingImage.listingId), asc(listingImage.position));
+}
+
+export async function insertListingImage(
+	db: Database,
+	input: { readonly listingId: string; readonly storageKey: string; readonly maxImages: number },
+): Promise<ListingImage | undefined> {
+	return db.transaction(async (tx) => {
+		await tx.select({ id: listing.id }).from(listing).where(eq(listing.id, input.listingId)).for("update");
+		const existing = await tx
+			.select({ position: listingImage.position })
+			.from(listingImage)
+			.where(eq(listingImage.listingId, input.listingId));
+		if (existing.length >= input.maxImages) {
+			return undefined;
+		}
+		const position = existing.reduce((highest, row) => Math.max(highest, row.position), -1) + 1;
+		const rows = await tx
+			.insert(listingImage)
+			.values({ listingId: input.listingId, storageKey: input.storageKey, position })
+			.returning();
+		return rows[0];
+	});
 }

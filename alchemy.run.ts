@@ -46,6 +46,8 @@ export default Alchemy.Stack(
 			origin,
 		});
 
+		const images = yield* Cloudflare.R2.Bucket("Images", { name: named("auctionhouse-images") });
+
 		const api = yield* Cloudflare.Worker("Api", {
 			name: named("auctionhouse-api"),
 			main: new URL("./apps/api/src/index.ts", import.meta.url).href,
@@ -56,6 +58,7 @@ export default Alchemy.Stack(
 				LISTING: Cloudflare.DurableObject("ListingDO"),
 				DB: database,
 				DB_READ: readDatabase,
+				IMAGES: images,
 				AUTH_RATE_LIMIT: Cloudflare.RateLimit("AUTH_RATE_LIMIT", {
 					namespaceId: 1001,
 					simple: { limit: 20, period: 60 },
