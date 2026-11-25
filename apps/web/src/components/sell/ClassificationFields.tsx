@@ -1,4 +1,4 @@
-import { ChoiceField } from '#/components/forms/ChoiceField'
+import { CHOICE_LAYOUT, ChoiceField } from '#/components/forms/ChoiceField'
 import { SelectField } from '#/components/forms/SelectField'
 import {
   NativeSelectOptGroup,
@@ -26,8 +26,9 @@ export function ClassificationFields({
   return (
     <>
       <ChoiceField
-        legend="What are you selling?"
+        legend="Part of the marketplace"
         name={CLASSIFICATION_FIELD.vertical}
+        layout={CHOICE_LAYOUT.cards}
         choices={verticals.map((vertical) => ({
           value: vertical.id,
           label: vertical.name,
@@ -46,6 +47,7 @@ export function ClassificationFields({
           onChange={classification.setCategory}
           disabled={disabled}
           error={errors[CLASSIFICATION_FIELD.category]}
+          hint="Pick the closest match. Buyers browse and filter by category."
         >
           <NativeSelectOption value="">Choose a category</NativeSelectOption>
           {categoryChoices.ungrouped.map((choice) => (

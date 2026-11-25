@@ -39,6 +39,7 @@ function SignUpPage() {
   return (
     <AuthPage
       title="Create your account"
+      reason="One account to buy from every seller on Krimsy in a single cart, and to sell your own things."
       submitLabel="Create account"
       submittingLabel="Creating account…"
       isSubmitting={form.isSubmitting}

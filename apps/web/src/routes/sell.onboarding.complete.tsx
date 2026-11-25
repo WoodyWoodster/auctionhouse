@@ -1,15 +1,20 @@
 import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
+import { CircleCheckIcon, ClockIcon, LoaderCircleIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { FormAlert } from '#/components/forms/FormAlert'
 import { PayoutSetupButton } from '#/components/sell/PayoutSetupButton'
+import { PayoutSetupPanel } from '#/components/sell/PayoutSetupPanel'
 import { Button } from '#/components/ui/button'
 import { requireSeller } from '#/lib/marketplace/seller-loader'
 import {
   describePayoutCheckFailure,
   refreshPayoutStatus,
 } from '#/lib/marketplace/selling'
+import { PAYOUT_TIMING, SELL_ANCHOR } from '#/lib/marketplace/seller-setup'
 import { useApiAction } from '#/lib/marketplace/use-api-action'
 import { ROUTES, pageTitle } from '#/lib/site'
+
+const STATUS_ICON_CLASS = 'mt-1 size-5 shrink-0 text-primary'
 
 export const Route = createFileRoute('/sell/onboarding/complete')({
   head: () => ({ meta: [{ title: pageTitle('Payout setup') }] }),
@@ -19,6 +24,7 @@ export const Route = createFileRoute('/sell/onboarding/complete')({
 
 function OnboardingCompletePage() {
   const router = useRouter()
+  const progress = Route.useLoaderData()
   const [payable, setPayable] = useState<boolean | null>(null)
   const check = useApiAction({
     request: refreshPayoutStatus,
@@ -29,6 +35,7 @@ function OnboardingCompletePage() {
     },
   })
   const { run } = check
+  const hasListings = progress.listings.length > 0
   const isChecking = check.isRunning || (payable === null && check.error === null)
 
   useEffect(() => {
@@ -37,17 +44,28 @@ function OnboardingCompletePage() {
   }, [])
 
   return (
-    <section className="flex max-w-prose flex-col items-start gap-4">
-      <h1 className="font-display text-3xl font-bold tracking-tight">
-        Payout setup
-      </h1>
+    <PayoutSetupPanel progress={progress}>
       <div role="status" className="text-lg">
-        {isChecking ? <p>Checking your payout setup with Stripe…</p> : null}
+        {isChecking ? (
+          <p className="flex items-start gap-3">
+            <LoaderCircleIcon aria-hidden="true" className={`${STATUS_ICON_CLASS} animate-spin`} />
+            Checking your payout setup with Stripe…
+          </p>
+        ) : null}
         {!isChecking && payable === true ? (
-          <p>Payouts are active. You can publish your listings now.</p>
+          <>
+            <p className="flex items-start gap-3 font-semibold">
+              <CircleCheckIcon aria-hidden="true" className={STATUS_ICON_CLASS} />
+              Payouts are active. You can publish your listings now.
+            </p>
+            <p className="mt-3 max-w-prose text-base text-muted-foreground">
+              {PAYOUT_TIMING}
+            </p>
+          </>
         ) : null}
         {!isChecking && payable === false && check.error === null ? (
-          <p>
+          <p className="flex items-start gap-3">
+            <ClockIcon aria-hidden="true" className={STATUS_ICON_CLASS} />
             Payouts are not active yet. Stripe still needs some details from
             you, or is still reviewing what you sent.
           </p>
@@ -55,12 +73,14 @@ function OnboardingCompletePage() {
       </div>
       <FormAlert message={check.error} />
       {!isChecking && payable === true ? (
-        <Button asChild size="lg" className="h-11 px-4">
-          <Link to={ROUTES.sell}>Go to your listings</Link>
+        <Button asChild size="lg" className="h-12 px-6 text-base">
+          <Link to={ROUTES.sell} hash={hasListings ? SELL_ANCHOR.listings : SELL_ANCHOR.newListing}>
+            {hasListings ? 'Go to your listings' : 'List your first item'}
+          </Link>
         </Button>
       ) : null}
       {!isChecking && payable !== true ? (
-        <>
+        <div className="flex flex-wrap items-start gap-3">
           {payable === false ? (
             <PayoutSetupButton label="Continue payout setup" />
           ) : null}
@@ -68,12 +88,12 @@ function OnboardingCompletePage() {
             variant="outline"
             size="lg"
             onClick={check.run}
-            className="h-11 px-4"
+            className="h-12 px-6 text-base"
           >
             Check again
           </Button>
-        </>
+        </div>
       ) : null}
-    </section>
+    </PayoutSetupPanel>
   )
 }

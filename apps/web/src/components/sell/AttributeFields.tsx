@@ -20,8 +20,10 @@ export function AttributeFields({
   }
 
   return (
-    <FieldSet className="gap-5">
-      <FieldLegend>Item details</FieldLegend>
+    <FieldSet className="gap-5 rounded-xl bg-muted/60 p-4">
+      <FieldLegend className="float-left mb-0 w-full font-semibold">
+        Item details
+      </FieldLegend>
       {definitions.map((definition) => (
         <AttributeField
           key={definition.key}

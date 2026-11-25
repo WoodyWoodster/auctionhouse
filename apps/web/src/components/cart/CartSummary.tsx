@@ -1,16 +1,11 @@
-import { useRouter } from '@tanstack/react-router'
 import { LockKeyholeIcon } from 'lucide-react'
 import { FormAlert } from '#/components/forms/FormAlert'
 import { AmountList } from '#/components/marketplace/AmountList'
 import { BuyerReassurance } from '#/components/marketplace/BuyerReassurance'
 import { Button } from '#/components/ui/button'
-import {
-  CART_CURRENCY,
-  checkOutCart,
-  describeCartCheckoutFailure,
-} from '#/lib/marketplace/cart'
+import { CART_CURRENCY } from '#/lib/marketplace/cart'
+import type { CartCheckout } from '#/lib/marketplace/use-cart-checkout'
 import type { Cart } from '@auctionhouse/api-client'
-import { useApiAction } from '#/lib/marketplace/use-api-action'
 
 const HEADING_ID = 'cart-summary-heading'
 const EXPLANATION_ID = 'cart-summary-explanation'
@@ -25,15 +20,12 @@ function describeContents(itemCount: number, sellerCount: number): string {
   return `${items} from ${sellers}, one payment.`
 }
 
-export function CartSummary({ cart }: { cart: Cart }) {
-  const router = useRouter()
-  const checkout = useApiAction({
-    request: checkOutCart,
-    describeFailure: describeCartCheckoutFailure,
-    onSuccess: (url) => window.location.assign(url),
-    onFailure: () => router.invalidate(),
-    leavesPage: true,
-  })
+interface CartSummaryProps {
+  cart: Cart
+  checkout: CartCheckout
+}
+
+export function CartSummary({ cart, checkout }: CartSummaryProps) {
   const hasBuyableItems = cart.purchasableCount > 0
 
   return (
@@ -81,7 +73,9 @@ export function CartSummary({ cart }: { cart: Cart }) {
           <LockKeyholeIcon aria-hidden="true" />
           {checkout.isRunning ? 'Starting payment…' : 'Pay for everything'}
         </Button>
-        <FormAlert message={checkout.error} />
+        <div className="max-md:hidden">
+          <FormAlert message={checkout.error} />
+        </div>
         <p id={EXPLANATION_ID} className="text-sm text-muted-foreground">
           {hasBuyableItems
             ? 'You pay once, on a page hosted by Stripe, and each seller ships their items separately.'

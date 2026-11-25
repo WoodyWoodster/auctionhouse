@@ -2,7 +2,7 @@ import type { HoldDetails } from '@auctionhouse/api-client'
 
 export function HoldNotice({ hold }: { hold: HoldDetails }) {
   return (
-    <div className="rounded-md border border-l-4 border-l-tag bg-muted/40 p-4">
+    <div className="rounded-xl border border-l-4 border-l-tag bg-tag-soft p-4">
       <p className="font-display text-lg font-bold">{hold.title}</p>
       <p className="mt-1 max-w-prose text-sm">{hold.summary}</p>
       {hold.description === null ? null : (

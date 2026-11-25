@@ -12,7 +12,7 @@ export function PayoutSetupButton({ label }: { label: string }) {
         onClick={setup.run}
         disabled={setup.isRunning}
         aria-busy={setup.isRunning}
-        className="h-11 px-4"
+        className="h-12 px-6 text-base"
       >
         {setup.isRunning ? 'Opening Stripe…' : label}
       </Button>

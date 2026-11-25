@@ -3,10 +3,14 @@ import { useRouter } from '@tanstack/react-router'
 import { useState } from 'react'
 import { CheckboxField } from '#/components/forms/CheckboxField'
 import { FormAlert } from '#/components/forms/FormAlert'
+import { FormSection } from '#/components/forms/FormSection'
 import { TextAreaField } from '#/components/forms/TextAreaField'
 import { TextField } from '#/components/forms/TextField'
 import { Button } from '#/components/ui/button'
 import { FieldGroup } from '#/components/ui/field'
+import { CARD_CLASS, SECTION_TITLE_CLASS, TEXT_LINK_CLASS } from '#/lib/layout'
+import { SELL_ANCHOR } from '#/lib/marketplace/seller-setup'
+import { cn } from '#/lib/utils'
 import { useForm } from '#/lib/forms/use-form'
 import { API_ERROR, API_MESSAGE } from '@auctionhouse/api-client'
 import { LISTING_LIMITS } from '@auctionhouse/api-client'
@@ -49,6 +53,11 @@ import {
 const LISTING_CURRENCY = Currency.USD
 const AMOUNT_HINT = 'US dollars, like 24 or 24.50.'
 const DRAFT_SAVED = 'Draft saved. It is in your listings, ready to publish.'
+const TITLE_HINT =
+  'Say what it is in the words a buyer would search for: maker, model, colour or size.'
+const DESCRIPTION_HINT =
+  'Cover condition, measurements, what is included and any flaws. Honest detail means fewer questions and fewer returns.'
+const QUANTITY_HINT = 'How many identical items you have.'
 const NO_PHOTO_FAILURES: readonly PhotoFailure[] = []
 const NO_SAVED_PROFILES: readonly ShippingProfile[] = []
 
@@ -84,11 +93,15 @@ const VALIDATORS = {
 interface NewListingFormProps {
   catalogue: Catalogue
   shippingProfiles: readonly ShippingProfile[]
+  isFirst: boolean
+  className?: string
 }
 
 export function NewListingForm({
   catalogue,
   shippingProfiles,
+  isFirst,
+  className,
 }: NewListingFormProps) {
   const router = useRouter()
   const [savedNotice, setSavedNotice] = useState<string | null>(null)
@@ -182,117 +195,165 @@ export function NewListingForm({
   })
 
   return (
-    <section aria-labelledby="new-listing-heading" className="max-w-xl lg:max-w-none">
-      <h2
-        id="new-listing-heading"
-        className="font-display text-2xl font-bold tracking-tight"
-      >
-        New listing
+    <section
+      id={SELL_ANCHOR.newListing}
+      aria-labelledby="new-listing-heading"
+      className={cn(CARD_CLASS, 'scroll-mt-6 px-5 pt-5 sm:px-6 sm:pt-6', className)}
+    >
+      <h2 id="new-listing-heading" className={SECTION_TITLE_CLASS}>
+        {isFirst ? 'Your first listing' : 'New listing'}
       </h2>
-      <p className="mt-2 text-muted-foreground">
-        A new listing is saved as a draft. Buyers see it after you publish it.
+      <p className="mt-1 text-muted-foreground">
+        Four short parts. It saves as a draft, and buyers see it only after you
+        publish it.
       </p>
       <form
         noValidate
         onSubmit={form.handleSubmit}
         aria-busy={form.isSubmitting}
-        className="mt-6"
+        className="mt-6 flex flex-col gap-6"
       >
-        <FieldGroup>
-          <FormAlert message={form.formError} />
-          <ClassificationFields
-            verticals={catalogue.verticals}
-            classification={classification}
-            disabled={form.isSubmitting}
-          />
-          <AttributeFields
-            classification={classification}
-            disabled={form.isSubmitting}
-          />
-          {classification.declaration === null ? null : (
-            <CheckboxField
-              label={classification.declaration}
-              name={CLASSIFICATION_FIELD.declaration}
-              checked={classification.selection.declarationAccepted}
-              onChange={classification.setDeclarationAccepted}
+        <FormSection
+          step={1}
+          title="What are you selling?"
+          hint="This decides where buyers find it and which details they can filter by."
+        >
+          <FieldGroup>
+            <ClassificationFields
+              verticals={catalogue.verticals}
+              classification={classification}
               disabled={form.isSubmitting}
-              error={classification.errors[CLASSIFICATION_FIELD.declaration]}
-              required
             />
-          )}
-          <TextField
-            label="Title"
-            name="title"
-            type="text"
-            autoComplete="off"
-            value={form.values.title}
-            onChange={(value) => form.setValue('title', value)}
-            disabled={form.isSubmitting}
-            error={form.errors.title}
-          />
-          <TextAreaField
-            label="Description"
-            name="description"
-            value={form.values.description}
-            onChange={(value) => form.setValue('description', value)}
-            disabled={form.isSubmitting}
-            error={form.errors.description}
-            maxLength={LISTING_LIMITS.descriptionMaxLength}
-          />
+            <AttributeFields
+              classification={classification}
+              disabled={form.isSubmitting}
+            />
+            {classification.declaration === null ? null : (
+              <CheckboxField
+                label={classification.declaration}
+                name={CLASSIFICATION_FIELD.declaration}
+                checked={classification.selection.declarationAccepted}
+                onChange={classification.setDeclarationAccepted}
+                disabled={form.isSubmitting}
+                error={classification.errors[CLASSIFICATION_FIELD.declaration]}
+                required
+              />
+            )}
+          </FieldGroup>
+        </FormSection>
+        <FormSection
+          step={2}
+          title="Describe it"
+          hint="A clear title and an honest description do most of the selling."
+        >
+          <FieldGroup>
+            <TextField
+              label="Title"
+              name="title"
+              type="text"
+              autoComplete="off"
+              value={form.values.title}
+              onChange={(value) => form.setValue('title', value)}
+              disabled={form.isSubmitting}
+              error={form.errors.title}
+              hint={TITLE_HINT}
+            />
+            <TextAreaField
+              label="Description"
+              name="description"
+              value={form.values.description}
+              onChange={(value) => form.setValue('description', value)}
+              disabled={form.isSubmitting}
+              error={form.errors.description}
+              maxLength={LISTING_LIMITS.descriptionMaxLength}
+              hint={DESCRIPTION_HINT}
+            />
+          </FieldGroup>
+        </FormSection>
+        <FormSection
+          step={3}
+          title="Add photos"
+          hint="The first photo is the one buyers see in search. Daylight and a plain background work best."
+        >
           <NewListingPhotos
             picker={picker}
             disabled={form.isSubmitting}
             minPhotos={classification.vertical?.minPhotos ?? 0}
           />
-          <div className="grid gap-5 sm:grid-cols-2">
-            <TextField
-              label="Price"
-              name="price"
-              type="text"
-              inputMode="decimal"
-              autoComplete="off"
-              value={form.values.price}
-              onChange={(value) => form.setValue('price', value)}
+        </FormSection>
+        <FormSection
+          step={4}
+          title="Price and shipping"
+          hint="Buyers see the item price and the shipping price separately before they pay."
+        >
+          <FieldGroup>
+            <div className="grid gap-5 sm:grid-cols-2">
+              <TextField
+                label="Price"
+                name="price"
+                type="text"
+                inputMode="decimal"
+                autoComplete="off"
+                value={form.values.price}
+                onChange={(value) => form.setValue('price', value)}
+                disabled={form.isSubmitting}
+                error={form.errors.price}
+                hint={AMOUNT_HINT}
+              />
+              <TextField
+                label="Quantity"
+                name="quantity"
+                type="text"
+                inputMode="numeric"
+                autoComplete="off"
+                value={form.values.quantity}
+                onChange={(value) => form.setValue('quantity', value)}
+                disabled={form.isSubmitting}
+                error={form.errors.quantity}
+                hint={QUANTITY_HINT}
+              />
+            </div>
+            <ShippingFields
+              profiles={profiles}
+              values={form.values}
+              errors={form.errors}
+              onChange={form.setValue}
               disabled={form.isSubmitting}
-              error={form.errors.price}
-              hint={AMOUNT_HINT}
             />
-            <TextField
-              label="Quantity"
-              name="quantity"
-              type="text"
-              inputMode="numeric"
-              autoComplete="off"
-              value={form.values.quantity}
-              onChange={(value) => form.setValue('quantity', value)}
-              disabled={form.isSubmitting}
-              error={form.errors.quantity}
-            />
-          </div>
-          <ShippingFields
-            profiles={profiles}
-            values={form.values}
-            errors={form.errors}
-            onChange={form.setValue}
-            disabled={form.isSubmitting}
-          />
-          <Button
-            type="submit"
-            size="lg"
-            disabled={form.isSubmitting}
-            className="h-11 w-full sm:w-fit sm:px-6"
-          >
-            {picker.isUploading
-              ? 'Uploading photos…'
-              : form.isSubmitting
-                ? 'Saving draft…'
-                : 'Save draft'}
-          </Button>
+          </FieldGroup>
+        </FormSection>
+        <div className="sticky bottom-0 z-10 -mx-5 flex flex-col gap-3 rounded-b-2xl border-t bg-card/95 px-5 py-4 backdrop-blur sm:-mx-6 sm:px-6">
+          <FormAlert message={form.formError} />
           <PhotoFailureAlert failures={photoFailures} />
-          <p role="status" className="text-sm empty:hidden">
+          <p role="status" className="text-sm font-medium empty:hidden">
             {savedNotice}
+            {savedNotice === null ? null : (
+              <>
+                {' '}
+                <a href={`#${SELL_ANCHOR.listings}`} className={TEXT_LINK_CLASS}>
+                  Go to your listings
+                </a>
+              </>
+            )}
           </p>
-        </FieldGroup>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <Button
+              type="submit"
+              size="lg"
+              disabled={form.isSubmitting}
+              className="h-12 w-full px-6 text-base sm:w-fit"
+            >
+              {picker.isUploading
+                ? 'Uploading photos…'
+                : form.isSubmitting
+                  ? 'Saving draft…'
+                  : 'Save draft'}
+            </Button>
+            <p className="text-sm text-muted-foreground">
+              Nothing goes on sale until you publish.
+            </p>
+          </div>
+        </div>
       </form>
     </section>
   )

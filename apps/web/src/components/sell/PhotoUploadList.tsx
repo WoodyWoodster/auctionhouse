@@ -26,7 +26,7 @@ export function PhotoUploadList({
           key={upload.id}
           aria-busy={upload.state === UPLOAD_STATE.uploading}
           className={cn(
-            'rounded-md border px-3 py-2',
+            'rounded-lg border px-3 py-2',
             upload.state === UPLOAD_STATE.failed
               ? 'border-destructive/40 text-destructive'
               : 'text-muted-foreground',

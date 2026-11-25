@@ -2,11 +2,14 @@ import { Link } from '@tanstack/react-router'
 import { ROUTES } from '#/lib/site'
 
 const LINK_CLASS =
-  'rounded-sm py-2 text-muted-foreground underline-offset-8 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 data-[status=active]:font-bold data-[status=active]:text-foreground data-[status=active]:underline'
+  'inline-flex min-h-11 items-center rounded-full px-4 font-semibold text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 data-[status=active]:bg-card data-[status=active]:text-foreground data-[status=active]:shadow-control'
 
 export function SellNav() {
   return (
-    <nav aria-label="Selling" className="flex gap-6 border-b pb-2">
+    <nav
+      aria-label="Selling"
+      className="flex w-fit gap-1 rounded-full border bg-muted p-1"
+    >
       <Link
         to={ROUTES.sell}
         activeOptions={{ exact: true }}

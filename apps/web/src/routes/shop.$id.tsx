@@ -45,9 +45,9 @@ function ShopPage() {
   }
 
   return (
-    <main className={cn(CONTAINER_CLASS, 'flex-1 py-8 sm:py-12')}>
+    <main className={cn(CONTAINER_CLASS, 'flex-1 py-5 sm:py-10')}>
       <ShopHeader shop={shop} />
-      <div className="mt-10 border-t pt-8">
+      <div className="mt-8 sm:mt-10">
         <BrowseResults
           filters={filters}
           page={page}
@@ -56,7 +56,7 @@ function ShopPage() {
           heading={`Listings from ${shop.displayName}`}
         />
       </div>
-      <div className="mt-10 border-t pt-8">
+      <div className="mt-12 border-t pt-8">
         <ShopReviews summary={shop.reviews} reviews={reviews} />
       </div>
     </main>

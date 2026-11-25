@@ -194,19 +194,17 @@ describe("fulfilment and payout", () => {
 		});
 	});
 
-	it("holds the payout, and can retry it, while the seller cannot receive transfers", async () => {
+	it("accepts the buyer's confirmation while the seller cannot be paid, and pays on the next sweep", async () => {
 		await paidOrder(async (p) => {
 			await markShipped(p.db, p.scheduler, null, { sellerUserId: p.sellerUserId, subOrderId: p.subOrderId, trackingNumber: "1Z999" });
 			await setTransfersActive(p.db, p.sellerAccountId, false);
 
-			await expect(
-				confirmDelivery(p.db, p.payments, p.scheduler, { buyerId: p.buyerId, subOrderId: p.subOrderId }),
-			).rejects.toThrow("seller_not_ready");
+			await confirmDelivery(p.db, p.payments, p.scheduler, { buyerId: p.buyerId, subOrderId: p.subOrderId });
 			expect(await p.status()).toBe(SubOrderStatus.Delivered);
 			expect(p.payments.transfers).toHaveLength(0);
 
 			await setTransfersActive(p.db, p.sellerAccountId, true);
-			await payOutSubOrder(p.db, p.payments, p.subOrderId);
+			await payDueSubOrders(p.db, p.payments, new Date());
 			expect(await p.status()).toBe(SubOrderStatus.PaidOut);
 		});
 	});

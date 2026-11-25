@@ -1,3 +1,4 @@
+import { ImagePlusIcon } from 'lucide-react'
 import { type ChangeEvent, type Ref, useId } from 'react'
 import { buttonVariants } from '#/components/ui/button'
 import { PHOTO_ACCEPT, PHOTO_RULES } from '#/lib/marketplace/photos'
@@ -50,6 +51,7 @@ export function AddPhotosControl({
           'h-11 cursor-pointer px-4 peer-focus-visible:border-ring peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50 peer-disabled:pointer-events-none peer-disabled:opacity-50',
         )}
       >
+        <ImagePlusIcon aria-hidden="true" />
         {isUploading ? 'Uploading…' : 'Add photos'}
         <span className="sr-only"> to {target}</span>
       </label>

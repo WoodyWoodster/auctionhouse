@@ -46,13 +46,19 @@ function SearchPage() {
   }
 
   return (
-    <main className={cn(CONTAINER_CLASS, 'flex-1 py-6 sm:py-10')}>
-      <header className="mb-8 flex flex-col gap-5">
+    <main className={cn(CONTAINER_CLASS, 'flex-1 py-5 sm:py-10')}>
+      <header className="mb-6 flex flex-col gap-5 sm:mb-10">
         <h1 className="font-display text-3xl leading-[1.05] font-bold tracking-tight text-balance sm:text-5xl">
           {filters.query === ''
             ? 'All listings'
             : `Results for "${filters.query}"`}
         </h1>
+        {filters.query === '' ? (
+          <p className="-mt-2 max-w-prose text-muted-foreground sm:text-lg">
+            Everything for sale on Krimsy, from every seller. Add anything to
+            one cart and pay once.
+          </p>
+        ) : null}
         {verticals.length === 0 ? null : (
           <nav aria-label="Search within one part of the marketplace">
             <ul className="flex flex-wrap items-center gap-2">

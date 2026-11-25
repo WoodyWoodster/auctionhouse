@@ -127,7 +127,14 @@ export async function confirmDelivery(
 	) {
 		throw new UseCaseError(UseCaseErrorCode.SubOrderWrongState);
 	}
-	await payOutSubOrder(db, payments, input.subOrderId);
+	try {
+		await payOutSubOrder(db, payments, input.subOrderId);
+	} catch (error) {
+		const payoutDeferred = error instanceof UseCaseError && error.code === UseCaseErrorCode.SellerNotReady;
+		if (!payoutDeferred) {
+			throw error;
+		}
+	}
 	await scheduler.notifyDelivered(input.subOrderId, DeliverySource.Buyer);
 }
 

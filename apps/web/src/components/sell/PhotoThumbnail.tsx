@@ -18,17 +18,17 @@ export function PhotoThumbnail({ src, alt, removal }: PhotoThumbnailProps) {
         alt={alt}
         loading="lazy"
         decoding="async"
-        className="aspect-square w-full rounded-md border bg-muted object-cover"
+        className="aspect-square w-full rounded-xl border bg-muted object-cover"
       />
       {removal === undefined ? null : (
         <Button
           type="button"
-          variant="outline"
+          variant="ghost"
           size="lg"
           onClick={removal.onRemove}
           disabled={removal.disabled}
           aria-busy={removal.isRemoving}
-          className="h-11"
+          className="h-11 text-muted-foreground"
         >
           {removal.isRemoving ? 'Removing…' : 'Remove'}
           <span className="sr-only">: {alt}</span>

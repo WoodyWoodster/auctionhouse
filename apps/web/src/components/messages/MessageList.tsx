@@ -46,14 +46,14 @@ export function MessageList({
       aria-label={`Messages with ${otherPartyName}`}
       tabIndex={0}
       onScroll={trackPinned}
-      className="max-h-[60vh] min-h-40 overflow-y-auto rounded-lg border bg-background p-4 outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+      className="max-h-[60vh] min-h-40 overflow-y-auto rounded-2xl border bg-card p-4 shadow-control outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 sm:p-5"
     >
       {messages.length === 0 ? (
         <p className="text-muted-foreground">
           No messages yet. Write the first one below.
         </p>
       ) : (
-        <ol className="flex flex-col gap-3">
+        <ol className="flex flex-col gap-4">
           {messages.map((message) => (
             <MessageItem
               key={message.id}

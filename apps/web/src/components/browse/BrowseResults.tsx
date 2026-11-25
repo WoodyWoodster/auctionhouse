@@ -23,7 +23,7 @@ export function BrowseResults({
   return (
     <section aria-label={heading ?? 'Listings'} className="min-w-0">
       {heading === undefined ? null : (
-        <h2 className="mb-3 font-display text-2xl font-bold tracking-tight">
+        <h2 className="mb-2 font-display text-2xl font-bold tracking-tight">
           {heading}
         </h2>
       )}

@@ -29,7 +29,8 @@ function SignInPage() {
 
   return (
     <AuthPage
-      title="Sign in"
+      title="Welcome back"
+      reason="Sign in to pick up your cart, orders and messages where you left them."
       submitLabel="Sign in"
       submittingLabel="Signing in…"
       isSubmitting={form.isSubmitting}

@@ -2,6 +2,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { CartEmptyState } from '#/components/cart/CartEmptyState'
 import { CartSellerGroup } from '#/components/cart/CartSellerGroup'
 import { CartSummary } from '#/components/cart/CartSummary'
+import { StickyPayBar } from '#/components/cart/StickyPayBar'
 import { FormAlert } from '#/components/forms/FormAlert'
 import { requireSignedIn } from '#/lib/auth/redirect'
 import { CONTAINER_CLASS } from '#/lib/layout'
@@ -10,6 +11,7 @@ import {
   readCartNoticeSearch,
 } from '#/lib/marketplace/cart-link'
 import { getCart } from '#/lib/marketplace/cart.functions'
+import { useCartCheckout } from '#/lib/marketplace/use-cart-checkout'
 import { useCartRemoval } from '#/lib/marketplace/use-cart-removal'
 import { pageTitle } from '#/lib/site'
 import { cn } from '#/lib/utils'
@@ -25,12 +27,20 @@ export const Route = createFileRoute('/cart')({
 function CartPage() {
   const cart = Route.useLoaderData()
   const removal = useCartRemoval(cart)
+  const checkout = useCartCheckout()
+  const hasPayBar = cart.purchasableCount > 0
   const linkNotice = describeCartLinkFailures(
     Route.useSearch().not_added ?? [],
   )
 
   return (
-    <main className={cn(CONTAINER_CLASS, 'flex-1 py-6 sm:py-12')}>
+    <main
+      className={cn(
+        CONTAINER_CLASS,
+        'flex-1 pt-6 sm:pt-12',
+        hasPayBar ? 'pb-0 md:pb-12' : 'pb-6 sm:pb-12',
+      )}
+    >
       <h1
         ref={removal.headingRef}
         tabIndex={-1}
@@ -56,9 +66,10 @@ function CartPage() {
               />
             ))}
           </div>
-          <CartSummary cart={cart} />
+          <CartSummary cart={cart} checkout={checkout} />
         </div>
       )}
+      <StickyPayBar cart={cart} checkout={checkout} />
     </main>
   )
 }

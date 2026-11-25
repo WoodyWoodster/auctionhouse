@@ -12,12 +12,12 @@ export function MessageItem({ message, senderName, isOwn }: MessageItemProps) {
   return (
     <li
       className={cn(
-        'flex max-w-[85%] flex-col gap-1 rounded-lg border p-3',
-        isOwn ? 'self-end bg-muted' : 'self-start bg-card',
+        'flex max-w-[85%] flex-col gap-1 sm:max-w-[75%]',
+        isOwn ? 'items-end self-end' : 'items-start self-start',
       )}
     >
-      <p className="flex flex-wrap items-baseline gap-x-3 text-sm">
-        <span className="font-bold">{senderName}</span>
+      <p className="flex flex-wrap items-baseline gap-x-2 px-1 text-sm">
+        <span className="font-semibold">{senderName}</span>
         <time
           dateTime={message.createdAt}
           className="text-muted-foreground tabular-nums"
@@ -25,7 +25,16 @@ export function MessageItem({ message, senderName, isOwn }: MessageItemProps) {
           {formatDateTime(message.createdAt)}
         </time>
       </p>
-      <p className="break-words whitespace-pre-wrap">{message.body}</p>
+      <p
+        className={cn(
+          'rounded-2xl px-4 py-2.5 break-words whitespace-pre-wrap',
+          isOwn
+            ? 'rounded-br-md bg-primary-soft'
+            : 'rounded-bl-md bg-secondary',
+        )}
+      >
+        {message.body}
+      </p>
     </li>
   )
 }

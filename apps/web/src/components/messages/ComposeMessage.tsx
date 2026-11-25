@@ -1,5 +1,6 @@
 import { MAX_MESSAGE_LENGTH } from '@auctionhouse/domain'
 import { useRouter } from '@tanstack/react-router'
+import { SendIcon } from 'lucide-react'
 import { useRef } from 'react'
 import { FormAlert } from '#/components/forms/FormAlert'
 import { TextAreaField } from '#/components/forms/TextAreaField'
@@ -45,6 +46,7 @@ export function ComposeMessage({
       noValidate
       onSubmit={form.handleSubmit}
       aria-busy={form.isSubmitting}
+      className="rounded-2xl border bg-card p-4 shadow-control sm:p-5"
     >
       <FieldGroup className="gap-4">
         <FormAlert message={form.formError} />
@@ -63,8 +65,9 @@ export function ComposeMessage({
           type="submit"
           size="lg"
           disabled={form.isSubmitting}
-          className="h-11 w-full sm:w-fit sm:px-4"
+          className="h-12 w-full px-6 text-base sm:w-fit"
         >
+          <SendIcon aria-hidden="true" />
           {form.isSubmitting ? 'Sending…' : 'Send message'}
         </Button>
       </FieldGroup>

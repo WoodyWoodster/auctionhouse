@@ -1,3 +1,4 @@
+import { StarIcon } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '#/components/ui/button'
 import { useFocusRequest } from '#/lib/forms/use-focus-request'
@@ -30,8 +31,9 @@ export function LeaveReview({ subOrderId, isReviewed }: LeaveReviewProps) {
         ref={thanks.targetRef}
         tabIndex={-1}
         role="status"
-        className="rounded-sm text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="flex items-center gap-2 rounded-sm text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
       >
+        <StarIcon aria-hidden="true" className="size-4 shrink-0 fill-tag text-tag" />
         {wasJustReviewed
           ? 'Thank you. Your review is now on the seller\'s shop page.'
           : 'You reviewed this seller.'}
@@ -56,7 +58,8 @@ export function LeaveReview({ subOrderId, isReviewed }: LeaveReviewProps) {
           aria-expanded={false}
           className="h-11 px-4"
         >
-          Leave a review
+          <StarIcon aria-hidden="true" />
+          Review this seller
         </Button>
       )}
     </div>

@@ -1,6 +1,8 @@
 import { createFileRoute } from '@tanstack/react-router'
+import { LoaderCircleIcon } from 'lucide-react'
 import { useEffect } from 'react'
 import { FormAlert } from '#/components/forms/FormAlert'
+import { PayoutSetupPanel } from '#/components/sell/PayoutSetupPanel'
 import { Button } from '#/components/ui/button'
 import { requireSeller } from '#/lib/marketplace/seller-loader'
 import { usePayoutSetup } from '#/lib/marketplace/use-payout-setup'
@@ -13,6 +15,7 @@ export const Route = createFileRoute('/sell/onboarding/')({
 })
 
 function RestartOnboardingPage() {
+  const progress = Route.useLoaderData()
   const setup = usePayoutSetup()
   const { run } = setup
 
@@ -22,12 +25,13 @@ function RestartOnboardingPage() {
   }, [])
 
   return (
-    <section className="flex max-w-prose flex-col items-start gap-4">
-      <h1 className="font-display text-3xl font-bold tracking-tight">
-        Payout setup
-      </h1>
+    <PayoutSetupPanel progress={progress}>
       {setup.error === null ? (
-        <p role="status" className="text-lg">
+        <p role="status" className="flex items-start gap-3 text-lg">
+          <LoaderCircleIcon
+            aria-hidden="true"
+            className="mt-1 size-5 shrink-0 animate-spin text-primary"
+          />
           Your setup link expired. Getting a new one and sending you back to
           Stripe…
         </p>
@@ -38,12 +42,12 @@ function RestartOnboardingPage() {
             size="lg"
             onClick={setup.run}
             disabled={setup.isRunning}
-            className="h-11 px-4"
+            className="h-12 px-6 text-base"
           >
             Try again
           </Button>
         </>
       )}
-    </section>
+    </PayoutSetupPanel>
   )
 }

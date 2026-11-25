@@ -57,7 +57,7 @@ export function ReportProblemForm({
       noValidate
       onSubmit={form.handleSubmit}
       aria-busy={form.isSubmitting}
-      className="w-full max-w-prose"
+      className="w-full max-w-prose rounded-xl border bg-muted/50 p-4 sm:p-5"
     >
       <FieldGroup className="gap-4">
         <FormAlert message={form.formError} />

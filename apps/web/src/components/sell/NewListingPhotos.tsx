@@ -13,7 +13,7 @@ const NEW_LISTING_TARGET = 'this new listing'
 
 function legendFor(minPhotos: number): string {
   if (minPhotos < 1) {
-    return 'Photos (optional)'
+    return 'Photos (at least one is needed to publish)'
   }
   return minPhotos === 1
     ? 'Photos (at least 1 needed to publish)'

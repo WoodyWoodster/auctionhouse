@@ -21,8 +21,8 @@ export function PhotoManager({ listing }: { listing: Listing }) {
 
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-3">
-      <h4 id={headingId} className="font-medium">
-        Photos
+      <h4 id={headingId} className="sr-only">
+        Photos of {listing.title}
       </h4>
       {manager.photos.length > 0 ? (
         <ul className="flex flex-wrap gap-3">

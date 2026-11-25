@@ -1,4 +1,5 @@
 import { useRouter } from '@tanstack/react-router'
+import { PackageCheckIcon } from 'lucide-react'
 import { FormAlert } from '#/components/forms/FormAlert'
 import { TextField } from '#/components/forms/TextField'
 import { Button } from '#/components/ui/button'
@@ -28,7 +29,7 @@ export function ShipForm({ subOrderId }: { subOrderId: string }) {
       noValidate
       onSubmit={form.handleSubmit}
       aria-busy={form.isSubmitting}
-      className="max-w-sm"
+      aria-label="Mark this sale as shipped"
     >
       <FieldGroup className="gap-4">
         <FormAlert message={form.formError} />
@@ -41,14 +42,15 @@ export function ShipForm({ subOrderId }: { subOrderId: string }) {
           onChange={(value) => form.setValue('trackingNumber', value)}
           disabled={form.isSubmitting}
           error={form.errors.trackingNumber}
-          hint="The buyer sees this number."
+          hint="From your postage label. The buyer sees it and can follow the parcel."
         />
         <Button
           type="submit"
           size="lg"
           disabled={form.isSubmitting}
-          className="h-11 w-full sm:w-fit sm:px-4"
+          className="h-12 w-full text-base"
         >
+          <PackageCheckIcon aria-hidden="true" />
           {form.isSubmitting ? 'Saving…' : 'Mark as shipped'}
         </Button>
       </FieldGroup>

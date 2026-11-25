@@ -1,3 +1,4 @@
+import { LifeBuoyIcon } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '#/components/ui/button'
 import { useFocusRequest } from '#/lib/forms/use-focus-request'
@@ -19,9 +20,12 @@ export function ReportProblem({ subOrderId, onReported }: ReportProblemProps) {
 
   return (
     <div className="flex flex-col items-start gap-3">
-      <p className="max-w-prose text-sm text-muted-foreground">
+      <p className="flex max-w-prose items-start gap-3 text-sm text-muted-foreground">
+        <LifeBuoyIcon aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
+        <span>
         Not arrived, damaged or not as described? Reporting a problem pauses
         payment to the seller until Krimsy staff review it.
+        </span>
       </p>
       {isOpen ? (
         <ReportProblemForm

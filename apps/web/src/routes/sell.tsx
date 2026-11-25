@@ -8,7 +8,7 @@ export const Route = createFileRoute('/sell')({ component: SellLayout })
 function SellLayout() {
   return (
     <main
-      className={cn(CONTAINER_CLASS, 'flex flex-1 flex-col gap-10 py-8 sm:py-12')}
+      className={cn(CONTAINER_CLASS, 'flex flex-1 flex-col gap-8 py-6 sm:py-10')}
     >
       <SellNav />
       <Outlet />
