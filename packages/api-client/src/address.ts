@@ -2,10 +2,11 @@ import type { PostalAddress } from './types'
 
 const LOCALE = 'en-US'
 
-const countryNames = new Intl.DisplayNames([LOCALE], { type: 'region' })
+let countryNames: Intl.DisplayNames | null = null
 
 function countryName(code: string): string {
   try {
+    countryNames ??= new Intl.DisplayNames([LOCALE], { type: 'region' })
     return countryNames.of(code.toUpperCase()) ?? code
   } catch {
     return code

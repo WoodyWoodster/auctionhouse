@@ -3,8 +3,11 @@ import handler from '@tanstack/react-start/server-entry'
 const API_PATH_PREFIX = '/api/'
 const PERMANENT_REDIRECT = 308
 
-function canonicalUrl(request: Request, canonicalOrigin: string): string | null {
-  if (canonicalOrigin === '') {
+function canonicalUrl(
+  request: Request,
+  canonicalOrigin: string | undefined,
+): string | null {
+  if (!canonicalOrigin) {
     return null
   }
   const url = new URL(request.url)
