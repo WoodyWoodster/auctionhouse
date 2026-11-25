@@ -284,6 +284,33 @@ export function payoutBlockOf(order: SubOrderContext["order"]): PayoutBlock | nu
 	return order.disputeStatus === DisputeStatus.Inquiry ? PayoutBlock.Hold : null;
 }
 
+async function reversePayout(
+	db: Database,
+	payments: PaymentsGateway,
+	order: SubOrderContext["order"],
+	subOrder: SubOrderContext["subOrder"],
+): Promise<void> {
+	if (!subOrder.stripeTransferId || subOrder.payoutReversedAt) {
+		return;
+	}
+	const reversalId = await payments.reverseTransfer({
+		transferId: subOrder.stripeTransferId,
+		amountMinorUnits: subOrder.sellerTransferMinorUnits,
+		idempotencyKey: `payout-reversal:${subOrder.stripeTransferId}`,
+	});
+	await updateSubOrder(db, subOrder.id, { payoutReversedAt: new Date() });
+	await insertLedgerEntries(db, [
+		{
+			orderId: order.id,
+			subOrderId: subOrder.id,
+			type: LedgerEntryType.TransferReversal,
+			currency: order.currency,
+			amountMinorUnits: subOrder.sellerTransferMinorUnits,
+			stripeObjectId: reversalId,
+		},
+	]);
+}
+
 export async function enforcePayoutBlock(db: Database, payments: PaymentsGateway, subOrderId: string): Promise<void> {
 	const { order, subOrder } = await requireSubOrder(db, subOrderId);
 	const block = payoutBlockOf(order);
@@ -292,46 +319,39 @@ export async function enforcePayoutBlock(db: Database, payments: PaymentsGateway
 	}
 	const entries: NewLedgerEntry[] = [];
 
-	if (subOrder.stripeTransferId && !subOrder.payoutReversedAt) {
-		const reversalId = await payments.reverseTransfer({
-			transferId: subOrder.stripeTransferId,
-			amountMinorUnits: subOrder.sellerTransferMinorUnits,
-			idempotencyKey: `blocked-payout-reversal:${subOrder.stripeTransferId}`,
-		});
-		await updateSubOrder(db, subOrder.id, { payoutReversedAt: new Date() });
+	await reversePayout(db, payments, order, subOrder);
+
+	if (block !== PayoutBlock.Void) {
+		return;
+	}
+	const refundedByDispute = order.disputeStatus === DisputeStatus.Lost;
+	const abandonedRefund = refundedByDispute && subOrder.status === SubOrderStatus.Refunding;
+	const closable = abandonedRefund || canTransition(subOrder.status, SubOrderStatus.Refunding);
+	if (!closable) {
+		return;
+	}
+	const claimed =
+		abandonedRefund || (await transitionSubOrder(db, subOrder.id, subOrder.status, SubOrderStatus.Refunding));
+	if (!claimed || !(await transitionSubOrder(db, subOrder.id, SubOrderStatus.Refunding, SubOrderStatus.Refunded))) {
+		return;
+	}
+	entries.push({
+		orderId: order.id,
+		subOrderId: subOrder.id,
+		type: LedgerEntryType.Commission,
+		currency: order.currency,
+		amountMinorUnits: -subOrder.commissionMinorUnits,
+		stripeObjectId: `void:${subOrder.id}:commission`,
+	});
+	if (order.fullyRefundedAt !== null) {
 		entries.push({
 			orderId: order.id,
 			subOrderId: subOrder.id,
-			type: LedgerEntryType.TransferReversal,
+			type: LedgerEntryType.Refund,
 			currency: order.currency,
-			amountMinorUnits: subOrder.sellerTransferMinorUnits,
-			stripeObjectId: reversalId,
+			amountMinorUnits: -(subOrder.itemsMinorUnits + subOrder.shippingMinorUnits),
+			stripeObjectId: `external-refund:${subOrder.id}`,
 		});
-	}
-
-	if (block === PayoutBlock.Void && canTransition(subOrder.status, SubOrderStatus.Refunding)) {
-		const claimed = await transitionSubOrder(db, subOrder.id, subOrder.status, SubOrderStatus.Refunding);
-		if (claimed) {
-			await transitionSubOrder(db, subOrder.id, SubOrderStatus.Refunding, SubOrderStatus.Refunded);
-			entries.push({
-				orderId: order.id,
-				subOrderId: subOrder.id,
-				type: LedgerEntryType.Commission,
-				currency: order.currency,
-				amountMinorUnits: -subOrder.commissionMinorUnits,
-				stripeObjectId: `void:${subOrder.id}:commission`,
-			});
-			if (order.fullyRefundedAt !== null) {
-				entries.push({
-					orderId: order.id,
-					subOrderId: subOrder.id,
-					type: LedgerEntryType.Refund,
-					currency: order.currency,
-					amountMinorUnits: -(subOrder.itemsMinorUnits + subOrder.shippingMinorUnits),
-					stripeObjectId: `external-refund:${subOrder.id}`,
-				});
-			}
-		}
 	}
 	await insertLedgerEntries(db, entries);
 }
@@ -356,21 +376,7 @@ export async function refundSubOrder(db: Database, payments: PaymentsGateway, su
 	const gross = subOrder.itemsMinorUnits + subOrder.shippingMinorUnits;
 	const entries: NewLedgerEntry[] = [];
 
-	if (subOrder.stripeTransferId && !subOrder.payoutReversedAt) {
-		const reversalId = await payments.reverseTransfer({
-			transferId: subOrder.stripeTransferId,
-			amountMinorUnits: subOrder.sellerTransferMinorUnits,
-			idempotencyKey: `reversal:${subOrder.id}`,
-		});
-		entries.push({
-			orderId: order.id,
-			subOrderId: subOrder.id,
-			type: LedgerEntryType.TransferReversal,
-			currency: order.currency,
-			amountMinorUnits: subOrder.sellerTransferMinorUnits,
-			stripeObjectId: reversalId,
-		});
-	}
+	await reversePayout(db, payments, order, subOrder);
 
 	const refundId = await payments.refund({
 		chargeId,

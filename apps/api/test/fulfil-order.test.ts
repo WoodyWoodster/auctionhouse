@@ -522,6 +522,24 @@ describe("card disputes", () => {
 		});
 	});
 
+	it("settles cleanly when a refund failed after taking the payout back and the dispute is then lost", async () => {
+		await paidOrder(async (p) => {
+			await deliver(p);
+			p.payments.failNextRefund = true;
+			await expect(refundSubOrder(p.db, p.payments, p.subOrderId)).rejects.toThrow();
+			expect(await p.status()).toBe(SubOrderStatus.Refunding);
+			expect(p.payments.reversals).toHaveLength(1);
+
+			await openDispute(p.db, p.payments, dispute(p));
+			expect(p.payments.reversals).toHaveLength(1);
+			await closeDispute(p.db, p.payments, { ...dispute(p), won: false });
+
+			expect(await p.status()).toBe(SubOrderStatus.Refunded);
+			expect(p.payments.refunds).toHaveLength(0);
+			expect(await p.ledgerTotal()).toBe(0);
+		});
+	});
+
 	it("ignores a dispute on a charge it does not know", async () => {
 		await paidOrder(async (p) => {
 			const outcome = await openDispute(p.db, p.payments, {

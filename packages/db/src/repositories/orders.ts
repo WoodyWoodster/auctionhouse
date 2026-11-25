@@ -527,3 +527,8 @@ export async function findOrderContacts(db: Database, orderId: string): Promise<
 		}),
 	};
 }
+
+export async function findOrderById(db: Database, orderId: string): Promise<Order | undefined> {
+	const rows = await db.select().from(order).where(eq(order.id, orderId)).limit(1);
+	return rows[0];
+}

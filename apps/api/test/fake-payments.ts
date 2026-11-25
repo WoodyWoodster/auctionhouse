@@ -135,6 +135,9 @@ export function fakePayments(): FakePayments {
 			}
 			return `trr_fake_${request.idempotencyKey}`;
 		},
+		async findOrderIdForCharge(chargeId) {
+			return [...results.values()].find((result) => result.chargeId === chargeId)?.orderId ?? null;
+		},
 		async listBalanceTransactions() {
 			return this.balanceTransactions;
 		},

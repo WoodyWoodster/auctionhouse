@@ -10,6 +10,7 @@ import {
 } from "@auctionhouse/db";
 import {
 	Currency,
+	DisputeStatus,
 	LedgerEntryType,
 	ListingCondition,
 	ListingStatus,
@@ -23,8 +24,11 @@ import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { abandonCheckout, SettlementOutcome, settleCheckout } from "../src/use-cases/settle-checkout";
 import { holdIdFor, startCheckout } from "../src/use-cases/start-checkout";
+import { DisputeOutcome, openDispute } from "../src/use-cases/disputes";
+import { confirmDelivery, markShipped } from "../src/use-cases/fulfil-order";
 import { reviewTaxExposure } from "../src/use-cases/tax-exposure";
 import { FAKE_SHIPPING_ADDRESS, type FakePayments, fakePayments } from "./fake-payments";
+import { fakeScheduler } from "./fake-scheduler";
 import { CERAMICS_ROW } from "./fixtures";
 
 const PRICE = 3200;
@@ -364,6 +368,26 @@ describe("checkout", () => {
 				share: 1 / 200,
 				nearingThreshold: false,
 			});
+		});
+	});
+
+	it("freezes an order whose dispute notice arrives before its payment has settled", async () => {
+		await market(async (m) => {
+			const { orderId, sessionId } = await m.checkout(await m.newBuyer());
+			m.payments.pay(sessionId);
+			const notice = { chargeId: `ch_fake_${orderId}`, disputeId: `dp_early_${orderId}`, amountMinorUnits: TOTAL };
+
+			expect(await openDispute(m.db, m.payments, { ...notice, fundsWithdrawn: true })).toBe(DisputeOutcome.Recorded);
+			expect(await settleCheckout(m.db, env.LISTING, env.CART, m.payments, sessionId)).toBe(SettlementOutcome.Settled);
+
+			const details = await findOrderDetails(m.db, orderId);
+			expect(details?.order).toMatchObject({ status: OrderStatus.Paid, disputeStatus: DisputeStatus.Open });
+			const subOrderId = details?.subOrders[0]?.id ?? "";
+			const scheduler = fakeScheduler();
+			await markShipped(m.db, scheduler, null, { sellerUserId: m.sellerUserId, subOrderId, trackingNumber: "1Z999" });
+			const buyerId = details?.order.buyerId ?? "";
+			await expect(confirmDelivery(m.db, m.payments, scheduler, { buyerId, subOrderId })).rejects.toThrow("order_disputed");
+			expect(m.payments.transfers).toHaveLength(0);
 		});
 	});
 });

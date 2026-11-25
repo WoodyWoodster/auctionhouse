@@ -76,6 +76,7 @@ export interface PaymentsGateway {
 	transfer(request: TransferRequest): Promise<string>;
 	reverseTransfer(request: TransferReversalRequest): Promise<string>;
 	listBalanceTransactions(window: { readonly from: Date; readonly to: Date }): Promise<ProviderTransaction[]>;
+	findOrderIdForCharge(chargeId: string): Promise<string | null>;
 }
 
 export interface PayoutScheduler {

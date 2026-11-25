@@ -2,6 +2,7 @@ import {
 	type Database,
 	findOrderByChargeId,
 	findOrderByDisputeId,
+	findOrderById,
 	findOrderDetails,
 	findSellerById,
 	insertLedgerEntries,
@@ -55,6 +56,19 @@ function withdrawal(order: Order, notice: DisputeNotice): NewLedgerEntry {
 	};
 }
 
+async function findOrderForCharge(
+	db: Database,
+	payments: PaymentsGateway,
+	chargeId: string,
+): Promise<Order | undefined> {
+	const settled = await findOrderByChargeId(db, chargeId);
+	if (settled) {
+		return settled;
+	}
+	const orderId = await payments.findOrderIdForCharge(chargeId);
+	return orderId ? findOrderById(db, orderId) : undefined;
+}
+
 async function enforceOnEverySubOrder(db: Database, payments: PaymentsGateway, orderId: string): Promise<void> {
 	const details = await findOrderDetails(db, orderId);
 	for (const subOrder of details?.subOrders ?? []) {
@@ -67,7 +81,7 @@ export async function openDispute(
 	payments: PaymentsGateway,
 	notice: DisputeNotice & { readonly fundsWithdrawn: boolean },
 ): Promise<DisputeOutcome> {
-	const order = await findOrderByChargeId(db, notice.chargeId);
+	const order = await findOrderForCharge(db, payments, notice.chargeId);
 	if (!order) {
 		return DisputeOutcome.UnknownCharge;
 	}
@@ -124,7 +138,7 @@ export async function closeDispute(
 	notice: DisputeNotice & { readonly won: boolean },
 ): Promise<DisputeOutcome> {
 	const order =
-		(await findOrderByDisputeId(db, notice.disputeId)) ?? (await findOrderByChargeId(db, notice.chargeId));
+		(await findOrderByDisputeId(db, notice.disputeId)) ?? (await findOrderForCharge(db, payments, notice.chargeId));
 	if (!order) {
 		return DisputeOutcome.UnknownCharge;
 	}
@@ -158,7 +172,7 @@ export async function recordExternalRefund(
 	payments: PaymentsGateway,
 	input: { readonly chargeId: string; readonly amountRefundedMinorUnits: number; readonly fullyRefunded: boolean },
 ): Promise<ExternalRefundOutcome> {
-	const order = await findOrderByChargeId(db, input.chargeId);
+	const order = await findOrderForCharge(db, payments, input.chargeId);
 	if (!order) {
 		return ExternalRefundOutcome.UnknownCharge;
 	}
