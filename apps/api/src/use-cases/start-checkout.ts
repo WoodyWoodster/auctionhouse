@@ -10,6 +10,7 @@ import {
 	listPendingCheckouts,
 	type NewSubOrder,
 	PendingOrderLimitError,
+	type Seller,
 } from "@auctionhouse/db";
 import {
 	CHECKOUT_HOLD_TTL_MS,
@@ -19,6 +20,7 @@ import {
 	MAX_CART_LINES,
 	MAX_PENDING_CHECKOUTS_PER_BUYER,
 	resolveFeeRule,
+	SHIP_TO_COUNTRIES_BY_REGION,
 	splitSubOrder,
 } from "@auctionhouse/domain";
 import { UseCaseError, UseCaseErrorCode } from "./errors";
@@ -46,6 +48,15 @@ export function holdIdFor(orderId: string, listingId: string): string {
 
 function shippingLineName(sellerName: string): string {
 	return `Shipping from ${sellerName}`;
+}
+
+function shipToCountries(sellers: readonly Seller[]): string[] {
+	const perSeller = sellers.map((seller) => SHIP_TO_COUNTRIES_BY_REGION[seller.region] as readonly string[]);
+	const shared = (perSeller[0] ?? []).filter((country) => perSeller.every((countries) => countries.includes(country)));
+	if (shared.length === 0) {
+		throw new UseCaseError(UseCaseErrorCode.ListingUnavailable);
+	}
+	return shared;
 }
 
 export async function startCheckout(
@@ -182,6 +193,7 @@ export async function startCheckout(
 			attempt: FIRST_ATTEMPT,
 			currency,
 			lines: checkoutLines,
+			shipToCountries: shipToCountries(sellers),
 			expiresAt: new Date(Date.now() + CHECKOUT_SESSION_TTL_MS),
 			successUrl: input.successUrl(orderId),
 			cancelUrl: input.cancelUrl(orderId),

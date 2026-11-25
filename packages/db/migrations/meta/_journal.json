@@ -43,6 +43,13 @@
       "when": 1795631628762,
       "tag": "0005_shipping_profiles",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795633164893,
+      "tag": "0006_shipping_addresses",
+      "breakpoints": true
     }
   ]
 }

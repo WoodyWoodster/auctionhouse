@@ -132,7 +132,11 @@ export async function settleCheckout(
 	const marked = await markOrderPaid(
 		db,
 		order.id,
-		{ paymentIntentId: checkout.paymentIntentId, chargeId: checkout.chargeId },
+		{
+			paymentIntentId: checkout.paymentIntentId,
+			chargeId: checkout.chargeId,
+			shippingAddress: checkout.shippingAddress,
+		},
 		[...failedSubOrderIds],
 	);
 	if (!marked) {

@@ -1,4 +1,4 @@
-import type { Currency } from "@auctionhouse/domain";
+import type { Currency, ShippingAddress } from "@auctionhouse/domain";
 
 export interface SellerAccountRequest {
 	readonly sellerId: string;
@@ -23,6 +23,7 @@ export interface CheckoutRequest {
 	readonly attempt: number;
 	readonly currency: Currency;
 	readonly lines: readonly CheckoutLine[];
+	readonly shipToCountries: readonly string[];
 	readonly expiresAt: Date;
 	readonly successUrl: string;
 	readonly cancelUrl: string;
@@ -39,6 +40,7 @@ export interface CheckoutResult {
 	readonly amountTotalMinorUnits: number;
 	readonly paymentIntentId: string | null;
 	readonly chargeId: string | null;
+	readonly shippingAddress: ShippingAddress | null;
 }
 
 export interface RefundRequest {

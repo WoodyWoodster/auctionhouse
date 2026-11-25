@@ -1,3 +1,4 @@
+import type { ShippingAddress } from "@auctionhouse/domain";
 import type {
 	CheckoutRequest,
 	CheckoutResult,
@@ -6,6 +7,16 @@ import type {
 	TransferRequest,
 	TransferReversalRequest,
 } from "../src/use-cases/ports";
+
+export const FAKE_SHIPPING_ADDRESS: ShippingAddress = {
+	name: "Test Buyer",
+	line1: "1 Market Street",
+	line2: null,
+	city: "Olympia",
+	state: "WA",
+	postalCode: "98501",
+	country: "US",
+};
 
 export interface FakePayments extends PaymentsGateway {
 	readonly accountsCreated: string[];
@@ -69,6 +80,7 @@ export function fakePayments(): FakePayments {
 				amountTotalMinorUnits: total,
 				paymentIntentId: null,
 				chargeId: null,
+				shippingAddress: null,
 			});
 			return { id, url: `https://pay.example/${id}` };
 		},
@@ -131,6 +143,7 @@ export function fakePayments(): FakePayments {
 				paid: true,
 				paymentIntentId: `pi_fake_${result.orderId}`,
 				chargeId: `ch_fake_${result.orderId}`,
+				shippingAddress: FAKE_SHIPPING_ADDRESS,
 				...override,
 			});
 		},

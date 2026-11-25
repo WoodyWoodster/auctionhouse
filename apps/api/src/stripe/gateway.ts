@@ -1,3 +1,4 @@
+import type { ShippingAddress } from "@auctionhouse/domain";
 import type Stripe from "stripe";
 import type { PaymentsGateway } from "../use-cases/ports";
 
@@ -9,6 +10,25 @@ const CHECKOUT_INTEGRATION_IDENTIFIER = "auctionhouse_checkout_qzkvhwtp";
 const PAYMENT_STATUS_PAID = "paid";
 const LATEST_CHARGE = "payment_intent.latest_charge";
 const MILLISECONDS_PER_SECOND = 1000;
+
+type ShipToCountry = Stripe.Checkout.SessionCreateParams.ShippingAddressCollection.AllowedCountry;
+type CollectedShipping = Stripe.Checkout.Session.CollectedInformation.ShippingDetails;
+
+function readShippingAddress(details: CollectedShipping | null): ShippingAddress | null {
+	const address = details?.address;
+	if (!details || !address?.line1 || !address.city || !address.postal_code || !address.country) {
+		return null;
+	}
+	return {
+		name: details.name,
+		line1: address.line1,
+		line2: address.line2,
+		city: address.city,
+		state: address.state,
+		postalCode: address.postal_code,
+		country: address.country,
+	};
+}
 
 export function createStripeGateway(stripe: Stripe): PaymentsGateway {
 	return {
@@ -53,13 +73,16 @@ export function createStripeGateway(stripe: Stripe): PaymentsGateway {
 			return status === CAPABILITY_ACTIVE;
 		},
 
-		async createCheckout({ orderId, attempt, currency, lines, expiresAt, successUrl, cancelUrl }) {
+		async createCheckout({ orderId, attempt, currency, lines, shipToCountries, expiresAt, successUrl, cancelUrl }) {
 			const session = await stripe.checkout.sessions.create(
 				{
 					mode: "payment",
 					client_reference_id: orderId,
 					integration_identifier: CHECKOUT_INTEGRATION_IDENTIFIER,
 					allowed_payment_method_types: ["card"],
+					shipping_address_collection: {
+						allowed_countries: shipToCountries.map((country) => country as ShipToCountry),
+					},
 					expires_at: Math.floor(expiresAt.getTime() / MILLISECONDS_PER_SECOND),
 					success_url: successUrl,
 					cancel_url: cancelUrl,
@@ -92,6 +115,7 @@ export function createStripeGateway(stripe: Stripe): PaymentsGateway {
 				amountTotalMinorUnits: session.amount_total ?? 0,
 				paymentIntentId: intent?.id ?? null,
 				chargeId: typeof charge === "string" ? charge : (charge?.id ?? null),
+				shippingAddress: readShippingAddress(session.collected_information?.shipping_details ?? null),
 			};
 		},
 

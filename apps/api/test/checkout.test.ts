@@ -23,7 +23,8 @@ import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { abandonCheckout, SettlementOutcome, settleCheckout } from "../src/use-cases/settle-checkout";
 import { holdIdFor, startCheckout } from "../src/use-cases/start-checkout";
-import { type FakePayments, fakePayments } from "./fake-payments";
+import { reviewTaxExposure } from "../src/use-cases/tax-exposure";
+import { FAKE_SHIPPING_ADDRESS, type FakePayments, fakePayments } from "./fake-payments";
 import { CERAMICS_ROW } from "./fixtures";
 
 const PRICE = 3200;
@@ -142,6 +143,7 @@ describe("checkout", () => {
 			expect(await m.stock()).toEqual({ quantity: 1, held: 1, available: 0 });
 			const request = m.payments.checkouts[0];
 			expect(request?.lines.reduce((sum, line) => sum + line.unitAmountMinorUnits * line.quantity, 0)).toBe(TOTAL);
+			expect(request?.shipToCountries).toEqual(["US"]);
 			expect((await findOrderDetails(m.db, orderId))?.order.status).toBe(OrderStatus.Pending);
 
 			m.payments.pay(sessionId);
@@ -342,6 +344,26 @@ describe("checkout", () => {
 			expect(sales).toHaveLength(1);
 			expect(sales[0]?.subOrder.status).toBe(SubOrderStatus.Paid);
 			expect(sales[0]?.lines[0]?.titleSnapshot).toBe("Hand-thrown stoneware mug");
+			expect(sales[0]?.shipTo).toEqual(FAKE_SHIPPING_ADDRESS);
+		});
+	});
+
+	it("counts paid sales towards the buyer's state for tax thresholds", async () => {
+		await market(async (m) => {
+			const state = `T${crypto.randomUUID().slice(0, 6)}`;
+			const { sessionId } = await m.checkout(await m.newBuyer());
+			m.payments.pay(sessionId, { shippingAddress: { ...FAKE_SHIPPING_ADDRESS, state } });
+			await settleCheckout(m.db, env.LISTING, env.CART, m.payments, sessionId);
+
+			const exposure = await reviewTaxExposure(m.db, new Date());
+			expect(exposure.find((row) => row.state === state)).toEqual({
+				country: "US",
+				state,
+				orderCount: 1,
+				salesMinorUnits: TOTAL,
+				share: 1 / 200,
+				nearingThreshold: false,
+			});
 		});
 	});
 });

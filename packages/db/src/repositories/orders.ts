@@ -3,11 +3,12 @@ import {
 	type Currency,
 	type LedgerEntryType,
 	OrderStatus,
+	type ShippingAddress,
 	SubOrderStatus,
 } from "@auctionhouse/domain";
-import { and, count, desc, eq, inArray, isNull, ne, notInArray } from "drizzle-orm";
+import { and, count, desc, eq, gte, inArray, isNotNull, isNull, ne, notInArray, sum } from "drizzle-orm";
 import type { Database } from "../client";
-import { ledgerEntry, order, orderLine, stripeEvent, subOrder, user } from "../schema";
+import { ledgerEntry, order, orderLine, stripeEvent, subOrder, taxThreshold, user } from "../schema";
 
 export type Order = typeof order.$inferSelect;
 export type SubOrder = typeof subOrder.$inferSelect;
@@ -119,7 +120,11 @@ export async function findOrderDetails(db: Database, orderId: string): Promise<O
 export async function markOrderPaid(
 	db: Database,
 	orderId: string,
-	payment: { readonly paymentIntentId: string; readonly chargeId: string },
+	payment: {
+		readonly paymentIntentId: string;
+		readonly chargeId: string;
+		readonly shippingAddress: ShippingAddress | null;
+	},
 	cancelledSubOrderIds: readonly string[],
 ): Promise<boolean> {
 	return db.transaction(async (tx) => {
@@ -130,6 +135,13 @@ export async function markOrderPaid(
 				stripePaymentIntentId: payment.paymentIntentId,
 				stripeChargeId: payment.chargeId,
 				paidAt: new Date(),
+				shippingName: payment.shippingAddress?.name ?? null,
+				shippingLine1: payment.shippingAddress?.line1 ?? null,
+				shippingLine2: payment.shippingAddress?.line2 ?? null,
+				shippingCity: payment.shippingAddress?.city ?? null,
+				shippingState: payment.shippingAddress?.state ?? null,
+				shippingPostalCode: payment.shippingAddress?.postalCode ?? null,
+				shippingCountry: payment.shippingAddress?.country ?? null,
 			})
 			.where(and(eq(order.id, orderId), eq(order.status, OrderStatus.Pending)))
 			.returning({ id: order.id });
@@ -258,10 +270,37 @@ export async function transitionSubOrder(
 export interface SubOrderSummary {
 	readonly subOrder: SubOrder;
 	readonly lines: readonly OrderLine[];
+	readonly shipTo: ShippingAddress | null;
 }
 
-async function withLines(db: Database, subOrders: readonly SubOrder[]): Promise<SubOrderSummary[]> {
-	if (subOrders.length === 0) {
+export function shippingAddressOf(row: Order): ShippingAddress | null {
+	if (!row.shippingName || !row.shippingLine1 || !row.shippingCity || !row.shippingPostalCode || !row.shippingCountry) {
+		return null;
+	}
+	return {
+		name: row.shippingName,
+		line1: row.shippingLine1,
+		line2: row.shippingLine2,
+		city: row.shippingCity,
+		state: row.shippingState,
+		postalCode: row.shippingPostalCode,
+		country: row.shippingCountry,
+	};
+}
+
+export async function listSubOrdersForSeller(db: Database, sellerId: string): Promise<SubOrderSummary[]> {
+	const rows = await db
+		.select({ subOrder, order })
+		.from(subOrder)
+		.innerJoin(order, eq(order.id, subOrder.orderId))
+		.where(
+			and(
+				eq(subOrder.sellerId, sellerId),
+				notInArray(subOrder.status, [SubOrderStatus.Pending, SubOrderStatus.Cancelled]),
+			),
+		)
+		.orderBy(desc(subOrder.createdAt));
+	if (rows.length === 0) {
 		return [];
 	}
 	const lines = await db
@@ -270,24 +309,41 @@ async function withLines(db: Database, subOrders: readonly SubOrder[]): Promise<
 		.where(
 			inArray(
 				orderLine.subOrderId,
-				subOrders.map((row) => row.id),
+				rows.map((row) => row.subOrder.id),
 			),
 		);
-	return subOrders.map((row) => ({ subOrder: row, lines: lines.filter((line) => line.subOrderId === row.id) }));
+	return rows.map((row) => ({
+		subOrder: row.subOrder,
+		lines: lines.filter((line) => line.subOrderId === row.subOrder.id),
+		shipTo: shippingAddressOf(row.order),
+	}));
 }
 
-export async function listSubOrdersForSeller(db: Database, sellerId: string): Promise<SubOrderSummary[]> {
+export interface JurisdictionSales {
+	readonly country: string;
+	readonly state: string | null;
+	readonly orderCount: number;
+	readonly salesMinorUnits: number;
+}
+
+export async function sumSalesByJurisdiction(db: Database, since: Date): Promise<JurisdictionSales[]> {
 	const rows = await db
-		.select()
-		.from(subOrder)
-		.where(
-			and(
-				eq(subOrder.sellerId, sellerId),
-				notInArray(subOrder.status, [SubOrderStatus.Pending, SubOrderStatus.Cancelled]),
-			),
-		)
-		.orderBy(desc(subOrder.createdAt));
-	return withLines(db, rows);
+		.select({
+			country: order.shippingCountry,
+			state: order.shippingState,
+			orderCount: count(),
+			salesMinorUnits: sum(order.totalMinorUnits).mapWith(Number),
+		})
+		.from(order)
+		.where(and(eq(order.status, OrderStatus.Paid), gte(order.paidAt, since), isNotNull(order.shippingCountry)))
+		.groupBy(order.shippingCountry, order.shippingState);
+	return rows.flatMap((row) => (row.country === null ? [] : [{ ...row, country: row.country }]));
+}
+
+export type TaxThreshold = typeof taxThreshold.$inferSelect;
+
+export async function listTaxThresholds(db: Database): Promise<TaxThreshold[]> {
+	return db.select().from(taxThreshold);
 }
 
 export async function listOrdersForBuyer(db: Database, buyerId: string): Promise<Order[]> {

@@ -109,3 +109,21 @@ export const feeRule = pgTable(
 		check("fee_rule_minimum_not_negative", sql`${table.minimumMinorUnits} >= 0`),
 	],
 );
+
+export const taxThreshold = pgTable(
+	"tax_threshold",
+	{
+		id: text("id").primaryKey(),
+		country: text("country").notNull(),
+		state: text("state"),
+		salesMinorUnits: integer("sales_minor_units"),
+		transactionCount: integer("transaction_count"),
+	},
+	(table) => [
+		uniqueIndex("tax_threshold_jurisdiction_idx").on(table.country, sql`coalesce(${table.state}, '')`),
+		check(
+			"tax_threshold_has_a_limit",
+			sql`${table.salesMinorUnits} is not null or ${table.transactionCount} is not null`,
+		),
+	],
+);
