@@ -64,6 +64,7 @@ export default Alchemy.Stack(
 		});
 
 		const images = yield* Cloudflare.R2.Bucket("Images", { name: named("auctionhouse-images") });
+		const aiGateway = yield* Cloudflare.AI.Gateway("AiGateway", { id: named("auctionhouse"), collectLogs: true });
 
 		const api = yield* Cloudflare.Worker("Api", {
 			name: named("auctionhouse-api"),
@@ -91,6 +92,8 @@ export default Alchemy.Stack(
 					namespaceId: 1002,
 					simple: { limit: 120, period: 60 },
 				}),
+				AI: Cloudflare.Workers.AI(),
+				AI_GATEWAY_ID: aiGateway.gatewayId,
 				MESSAGE_RATE_LIMIT: Cloudflare.RateLimit("MESSAGE_RATE_LIMIT", {
 					namespaceId: 1003,
 					simple: { limit: 30, period: 60 },

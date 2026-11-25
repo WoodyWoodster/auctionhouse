@@ -5,12 +5,14 @@ import { Hono } from "hono";
 import { z } from "zod";
 import type { AppEnv } from "../context";
 import { primaryDatabase, readDatabase } from "../middleware/database";
+import { createLlamaGuardModerator } from "../moderation/llama-guard";
 import { requireUser } from "../middleware/session";
 import { addListingImage, imagePath, removeListingImage } from "../use-cases/add-listing-image";
 import { browseListings } from "../use-cases/browse-listings";
 import { createListing } from "../use-cases/create-listing";
 import { UseCaseError, UseCaseErrorCode } from "../use-cases/errors";
 import { publishListing } from "../use-cases/publish-listing";
+import { screenListing } from "../use-cases/screen-listing";
 import { imageFileName } from "./images";
 import { withImages } from "./listing-view";
 
@@ -133,6 +135,12 @@ export const listingRoutes = new Hono<AppEnv>()
 		return c.json({ listing }, 201);
 	})
 	.post("/:id/publish", primaryDatabase, requireUser, zValidator("param", listingParam), async (c) => {
-		await publishListing(c.var.db, c.env.LISTING, { userId: c.var.user.id, listingId: c.req.valid("param").id });
+		const listingId = c.req.valid("param").id;
+		await publishListing(c.var.db, c.env.LISTING, { userId: c.var.user.id, listingId });
+		c.executionCtx.waitUntil(
+			screenListing(c.var.db, createLlamaGuardModerator(c.env), listingId).catch((error: unknown) => {
+				console.error(JSON.stringify({ message: "listing_screening_failed", listingId, error: String(error) }));
+			}),
+		);
 		return c.json({ published: true });
 	});

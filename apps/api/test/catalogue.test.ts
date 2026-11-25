@@ -1,7 +1,10 @@
 import { attachStripeAccount, schema, setTransfersActive, withDatabase } from "@auctionhouse/db";
-import { AttributeIssue, AttributeType, ListingCondition, TraderStatus } from "@auctionhouse/domain";
+import { AttributeIssue, AttributeType, ListingCondition, ReportStatus, TraderStatus } from "@auctionhouse/domain";
 import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
+import { readVerdict } from "../src/moderation/llama-guard";
+import { viewReportQueue } from "../src/use-cases/reports";
+import { ScreeningOutcome, screenListing } from "../src/use-cases/screen-listing";
 import { png } from "./fixtures";
 import { anonymous, signUp, type TestClient } from "./helpers";
 
@@ -273,6 +276,35 @@ describe("a niche added as reference data only", () => {
 	it("answers not found for a niche or category that does not exist", async () => {
 		expect((await anonymous("/api/listings?vertical=typewriters")).status).toBe(404);
 		expect((await anonymous("/api/listings?category=music-gear/kazoos")).status).toBe(404);
+	});
+});
+
+describe("automated listing screening", () => {
+	const moderator = (flagged: boolean) => ({ review: async () => ({ flagged, categories: flagged ? ["S9"] : [] }) });
+
+	it("queues a flagged listing for staff without taking it down, and leaves clear listings alone", async () => {
+		const client = await payableSeller("Sia");
+		const flaggedId = await publish(client, pedal);
+		const clearId = await publish(client, pedal);
+
+		await withDatabase(env.DB.connectionString, async (db) => {
+			expect(await screenListing(db, moderator(true), flaggedId)).toBe(ScreeningOutcome.Flagged);
+			expect(await screenListing(db, moderator(true), flaggedId)).toBe(ScreeningOutcome.Flagged);
+			expect(await screenListing(db, moderator(false), clearId)).toBe(ScreeningOutcome.Clear);
+
+			const queue = await viewReportQueue(db, ReportStatus.Open);
+			const flagged = queue.filter((row) => row.report.listingId === flaggedId);
+			expect(flagged).toHaveLength(2);
+			expect(flagged[0]?.report).toMatchObject({ source: "automated", reporterId: null, reason: "prohibited" });
+			expect(queue.some((row) => row.report.listingId === clearId)).toBe(false);
+		});
+		expect((await anonymous(`/api/listings/${flaggedId}`)).status).toBe(200);
+	});
+
+	it("reads the screening model's verdict", () => {
+		expect(readVerdict({ response: "safe" })).toEqual({ flagged: false, categories: [] });
+		expect(readVerdict({ response: "\n\nunsafe\nS9, S2" })).toEqual({ flagged: true, categories: ["S9", "S2"] });
+		expect(readVerdict({})).toEqual({ flagged: false, categories: [] });
 	});
 });
 

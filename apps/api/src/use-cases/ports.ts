@@ -92,3 +92,12 @@ export interface CarrierDelivery {
 	readonly deliveredAt: Date | null;
 	readonly postalCode: string | null;
 }
+
+export interface TextReview {
+	readonly flagged: boolean;
+	readonly categories: readonly string[];
+}
+
+export interface TextModerator {
+	review(text: string): Promise<TextReview>;
+}
