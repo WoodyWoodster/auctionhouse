@@ -26,6 +26,7 @@ export default Alchemy.Stack(
 						"Hyperdrive Write",
 						"Workers R2 Storage Write",
 						"Secrets Store Write",
+						"AI Gateway Write",
 					],
 					resources: { [`com.cloudflare.api.account.${accountId}`]: "*" },
 				},
