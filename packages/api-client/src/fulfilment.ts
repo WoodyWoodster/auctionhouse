@@ -129,7 +129,7 @@ export function purchaseHold(subOrder: SubOrder): HoldDetails | null {
   }
   return {
     title: 'Payment to the seller is paused',
-    summary: `You reported a problem${reportedOn(subOrder)}. Auctionhouse staff will review it and either refund you or release the payment to the seller.`,
+    summary: `You reported a problem${reportedOn(subOrder)}. Krimsy staff will review it and either refund you or release the payment to the seller.`,
     descriptionLabel: 'What you told us',
     description: subOrder.problemDescription,
   }
@@ -141,7 +141,7 @@ export function saleHold(subOrder: SubOrder): HoldDetails | null {
   }
   return {
     title: 'Payout on hold',
-    summary: `The buyer reported a problem${reportedOn(subOrder)}. Your payout is paused until Auctionhouse staff review it and either release the payout to you or refund the buyer.`,
+    summary: `The buyer reported a problem${reportedOn(subOrder)}. Your payout is paused until Krimsy staff review it and either release the payout to you or refund the buyer.`,
     descriptionLabel: 'What the buyer wrote',
     description: subOrder.problemDescription,
   }

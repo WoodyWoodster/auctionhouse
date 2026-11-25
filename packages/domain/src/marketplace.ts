@@ -73,7 +73,7 @@ export const DisputeStatus = {
 } as const;
 export type DisputeStatus = (typeof DisputeStatus)[keyof typeof DisputeStatus];
 
-export const APP_SCHEME = "auctionhouse";
+export const APP_SCHEME = "krimsy";
 
 export const CheckoutReturn = {
 	Web: "web",

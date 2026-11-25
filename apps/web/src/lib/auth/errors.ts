@@ -21,7 +21,7 @@ export const AUTH_MESSAGE = {
     'An account with this email address already exists. Sign in instead, or use a different address.',
   tooManyAttempts: 'Too many attempts. Wait a minute, then try again.',
   network:
-    'Could not reach Auctionhouse. Check your connection and try again.',
+    'Could not reach Krimsy. Check your connection and try again.',
   unknown: 'Something went wrong on our side. Try again in a moment.',
 } as const
 

@@ -104,7 +104,7 @@ export function ReportListingForm({
           error={form.errors.details}
           maxLength={MAX_REPORT_DETAILS_LENGTH}
           required={false}
-          hint="Only Auctionhouse staff read this. The seller is not told who reported the listing."
+          hint="Only Krimsy staff read this. The seller is not told who reported the listing."
         />
         <div className="flex flex-wrap gap-3">
           <Button

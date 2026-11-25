@@ -21,7 +21,7 @@ export function ReportProblem({ subOrderId, onReported }: ReportProblemProps) {
     <div className="flex flex-col items-start gap-3">
       <p className="max-w-prose text-sm text-muted-foreground">
         Not arrived, damaged or not as described? Reporting a problem pauses
-        payment to the seller until Auctionhouse staff review it.
+        payment to the seller until Krimsy staff review it.
       </p>
       {isOpen ? (
         <ReportProblemForm

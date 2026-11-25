@@ -16,7 +16,7 @@ export type ReportOutcome = (typeof REPORT_OUTCOME)[keyof typeof REPORT_OUTCOME]
 
 export const REPORT_OUTCOME_MESSAGE: Record<ReportOutcome, string> = {
   [REPORT_OUTCOME.sent]:
-    'Thank you. Your report was sent to Auctionhouse staff, who will review this listing.',
+    'Thank you. Your report was sent to Krimsy staff, who will review this listing.',
   [REPORT_OUTCOME.alreadyReported]:
     'You have already reported this listing. Staff are reviewing your report, so there is no need to send it again.',
 }

@@ -11,6 +11,7 @@
 	],
 	"main": "./src/server.ts",
 	"services": [{ "binding": "API", "service": "auctionhouse-api" }],
+	"vars": { "CANONICAL_ORIGIN": "" },
 	"observability": {
 		"enabled": true,
 		"traces": { "enabled": true }

@@ -19,7 +19,10 @@ const feedQuery = z.object({ page: z.coerce.number().int().min(1).max(MAX_FEED_P
 
 export const agentRoutes = new Hono<AppEnv>()
 	.all("/mcp", limitAgentRequests, (c) =>
-		createMcpHandler(() => createMarketplaceMcpServer(c.env), { route: MCP_PATH })(
+		createMcpHandler(() => createMarketplaceMcpServer(c.env), {
+			route: MCP_PATH,
+			allowedHostnames: [new URL(c.env.BETTER_AUTH_URL).hostname],
+		})(
 			c.req.raw,
 			c.env,
 			c.executionCtx as ExecutionContext,

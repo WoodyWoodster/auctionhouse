@@ -57,7 +57,7 @@ export function ComposeMessage({
           readOnly={form.isSubmitting}
           error={form.errors.body}
           maxLength={MAX_MESSAGE_LENGTH}
-          hint={`Up to ${MAX_MESSAGE_LENGTH} characters. Keep payment on Auctionhouse so your purchase stays protected.`}
+          hint={`Up to ${MAX_MESSAGE_LENGTH} characters. Keep payment on Krimsy so your purchase stays protected.`}
         />
         <Button
           type="submit"

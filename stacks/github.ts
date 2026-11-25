@@ -5,6 +5,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
 
+const SITE_ZONE_ID = "06075f1259f2a3a1dd0ffcb16b84e822";
 const REPOSITORY = { owner: "WoodyWoodster", repository: "auctionhouse" };
 
 export default Alchemy.Stack(
@@ -29,6 +30,11 @@ export default Alchemy.Stack(
 						"AI Gateway Write",
 					],
 					resources: { [`com.cloudflare.api.account.${accountId}`]: "*" },
+				},
+				{
+					effect: "allow",
+					permissionGroups: ["Zone Read", "DNS Write", "Workers Routes Write", "Dynamic URL Redirects Write"],
+					resources: { [`com.cloudflare.api.account.zone.${SITE_ZONE_ID}`]: "*" },
 				},
 			],
 		});

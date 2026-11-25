@@ -1,7 +1,7 @@
 export function RemovalNotice({ reason }: { reason: string }) {
   return (
     <div className="rounded-md border border-l-4 border-l-tag bg-muted/40 p-4">
-      <p className="font-display text-lg font-bold">Removed by Auctionhouse</p>
+      <p className="font-display text-lg font-bold">Removed by Krimsy</p>
       <p className="mt-1 max-w-prose text-sm">
         Staff took this listing off sale. It can no longer be bought or
         edited.

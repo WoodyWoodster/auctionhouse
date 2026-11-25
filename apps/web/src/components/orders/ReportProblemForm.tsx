@@ -69,7 +69,7 @@ export function ReportProblemForm({
           disabled={form.isSubmitting}
           error={form.errors.description}
           maxLength={PROBLEM_REPORT_LIMITS.descriptionMaxLength}
-          hint={`Use at least ${PROBLEM_REPORT_LIMITS.descriptionMinLength} characters. The seller and Auctionhouse staff can read this. Sending it pauses payment to the seller until staff review it.`}
+          hint={`Use at least ${PROBLEM_REPORT_LIMITS.descriptionMinLength} characters. The seller and Krimsy staff can read this. Sending it pauses payment to the seller until staff review it.`}
         />
         <div className="flex flex-wrap gap-3">
           <Button

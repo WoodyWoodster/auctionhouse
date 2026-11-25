@@ -340,7 +340,7 @@ describe("universal cart", () => {
 		const orderId = crypto.randomUUID();
 		const back = await anonymous(`/api/app-return/orders/${orderId}`);
 		expect(back.status).toBe(302);
-		expect(back.headers.get("location")).toBe(`auctionhouse://orders/${orderId}`);
+		expect(back.headers.get("location")).toBe(`krimsy://orders/${orderId}`);
 		expect((await anonymous("/api/app-return/orders/not-an-id")).status).toBe(400);
 	});
 

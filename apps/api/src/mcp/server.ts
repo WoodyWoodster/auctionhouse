@@ -7,7 +7,7 @@ import { buildCartLink } from "../use-cases/cart-link";
 import { UseCaseError } from "../use-cases/errors";
 import { describeListing, describeListings } from "../use-cases/public-listings";
 
-const SERVER_NAME = "auctionhouse";
+const SERVER_NAME = "krimsy";
 const SERVER_VERSION = "1.0.0";
 const SEARCH_PAGE_SIZE = 20;
 

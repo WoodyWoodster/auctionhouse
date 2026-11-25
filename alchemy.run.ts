@@ -25,7 +25,8 @@ const LOCAL_DATABASE = {
 	password: Redacted.make("postgres"),
 	sslmode: "disable",
 } as const;
-const DEVELOPMENT_URL = "https://auctionhouse-web.auctionhouse-web.workers.dev";
+const SITE_DOMAIN = "krimsy.com";
+const DEVELOPMENT_URL = `https://${SITE_DOMAIN}`;
 
 function databaseOrigin(connectionString: Redacted.Redacted<string>) {
 	const url = new URL(Redacted.value(connectionString));
@@ -118,7 +119,11 @@ export default Alchemy.Stack(
 			compatibility: COMPATIBILITY,
 			main: "src/server.ts",
 			dev: { port: LOCAL_WEB_PORT, strictPort: true },
-			env: { API: api },
+			...(stack.stage === DEVELOPMENT_STAGE ? { domain: { name: SITE_DOMAIN, redirects: [`www.${SITE_DOMAIN}`] } } : {}),
+			env: {
+				API: api,
+				CANONICAL_ORIGIN: stack.stage === DEVELOPMENT_STAGE ? DEVELOPMENT_URL : "",
+			},
 		});
 
 		return { websiteUrl: website.url.as<string>() };

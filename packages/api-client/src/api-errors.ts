@@ -43,7 +43,7 @@ export const HTTP_STATUS = {
 } as const
 
 export const API_MESSAGE = {
-  network: 'Could not reach Auctionhouse. Check your connection and try again.',
+  network: 'Could not reach Krimsy. Check your connection and try again.',
   unknown: 'Something went wrong on our side. Try again in a moment.',
   notSignedIn: 'You are signed out. Sign in again, then retry.',
   invalid: 'Some of those details were not accepted. Check them and try again.',
