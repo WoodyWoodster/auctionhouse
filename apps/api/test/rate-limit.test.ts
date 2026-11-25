@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import { limitAuthAttempts } from "../src/middleware/rate-limit";
 
+const LIMIT = 20;
 const app = new Hono<{ Bindings: Env }>().use("/*", limitAuthAttempts).all("/*", (c) => c.json({ ok: true }));
 
 function attempt(method: string, ip: string, path = "/sign-in/email") {
@@ -10,17 +11,27 @@ function attempt(method: string, ip: string, path = "/sign-in/email") {
 }
 
 describe("limitAuthAttempts", () => {
-	it("blocks an address after ten attempts on one endpoint within the window", async () => {
+	it("blocks an address once it exceeds the limit within the window", async () => {
 		const statuses: number[] = [];
-		for (let i = 0; i < 12; i++) {
+		for (let i = 0; i < LIMIT + 2; i++) {
 			statuses.push((await attempt("POST", "203.0.113.1")).status);
 		}
-		expect(statuses.slice(0, 10)).toEqual(Array(10).fill(200));
-		expect(statuses.slice(10)).toEqual([429, 429]);
+		expect(statuses.slice(0, LIMIT)).toEqual(Array(LIMIT).fill(200));
+		expect(statuses.slice(LIMIT)).toEqual([429, 429]);
+	});
+
+	it("shares one allowance across path spellings and endpoints", async () => {
+		const paths = ["/sign-in/email", "/sign-in/email/", "//sign-in//email", "/SIGN-IN/EMAIL", "/sign-in/%65mail", "/sign-up/email"];
+		for (let i = 0; i < LIMIT; i++) {
+			await attempt("POST", "203.0.113.5", paths[i % paths.length]);
+		}
+		for (const path of paths) {
+			expect((await attempt("POST", "203.0.113.5", path)).status).toBe(429);
+		}
 	});
 
 	it("counts each address separately", async () => {
-		for (let i = 0; i < 10; i++) {
+		for (let i = 0; i < LIMIT; i++) {
 			await attempt("POST", "203.0.113.2");
 		}
 		expect((await attempt("POST", "203.0.113.2")).status).toBe(429);
@@ -28,7 +39,7 @@ describe("limitAuthAttempts", () => {
 	});
 
 	it("does not limit reads such as session lookups", async () => {
-		for (let i = 0; i < 15; i++) {
+		for (let i = 0; i < LIMIT + 5; i++) {
 			expect((await attempt("GET", "203.0.113.4", "/get-session")).status).toBe(200);
 		}
 	});

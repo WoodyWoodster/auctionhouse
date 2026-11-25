@@ -9,7 +9,7 @@ export const limitAuthAttempts = createMiddleware<{ Bindings: Pick<Env, "AUTH_RA
 		return next();
 	}
 	const client = c.req.header(CLIENT_IP_HEADER) ?? UNKNOWN_CLIENT;
-	const { success } = await c.env.AUTH_RATE_LIMIT.limit({ key: `${client}:${c.req.path}` });
+	const { success } = await c.env.AUTH_RATE_LIMIT.limit({ key: client });
 	if (!success) {
 		return c.json({ error: "too_many_attempts" }, 429);
 	}
