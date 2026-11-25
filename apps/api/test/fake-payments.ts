@@ -9,6 +9,7 @@ export interface FakePayments extends PaymentsGateway {
 	readonly accountsCreated: string[];
 	readonly checkouts: CheckoutRequest[];
 	readonly refunds: RefundRequest[];
+	readonly expired: string[];
 	payable: boolean;
 	failNextCheckout: boolean;
 	pay(sessionId: string, override?: Partial<CheckoutResult>): void;
@@ -18,12 +19,14 @@ export function fakePayments(): FakePayments {
 	const accountsCreated: string[] = [];
 	const checkouts: CheckoutRequest[] = [];
 	const refunds: RefundRequest[] = [];
+	const expired: string[] = [];
 	const results = new Map<string, CheckoutResult>();
 
 	return {
 		accountsCreated,
 		checkouts,
 		refunds,
+		expired,
 		payable: false,
 		failNextCheckout: false,
 
@@ -61,6 +64,12 @@ export function fakePayments(): FakePayments {
 				throw new Error(`unknown checkout ${sessionId}`);
 			}
 			return result;
+		},
+		async expireCheckout(sessionId) {
+			if (results.get(sessionId)?.paid) {
+				throw new Error("checkout already completed");
+			}
+			expired.push(sessionId);
 		},
 		async refund(request) {
 			refunds.push(request);

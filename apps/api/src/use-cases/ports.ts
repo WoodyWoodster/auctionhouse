@@ -53,5 +53,6 @@ export interface PaymentsGateway {
 	canReceiveTransfers(stripeAccountId: string): Promise<boolean>;
 	createCheckout(request: CheckoutRequest): Promise<CheckoutSession>;
 	getCheckout(sessionId: string): Promise<CheckoutResult>;
+	expireCheckout(sessionId: string): Promise<void>;
 	refund(request: RefundRequest): Promise<string>;
 }

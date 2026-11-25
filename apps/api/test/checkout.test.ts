@@ -33,6 +33,7 @@ interface Market {
 	readonly listingId: string;
 	readonly sellerUserId: string;
 	newBuyer(): Promise<string>;
+	checkoutAnotherListing(buyerId: string): Promise<void>;
 	checkout(buyerId: string): Promise<{ orderId: string; sessionId: string }>;
 	stock(): Promise<{ quantity: number; held: number; available: number }>;
 }
@@ -59,6 +60,17 @@ async function market(run: (market: Market) => Promise<void>): Promise<void> {
 			.returning({ id: schema.seller.id });
 		const seller = sellers[0];
 		if (!seller) throw new Error("seller was not created");
+		const listingFields = {
+			sellerId: seller.id,
+			title: "Hand-thrown stoneware mug",
+			description: "Speckled glaze.",
+			condition: ListingCondition.New,
+			status: ListingStatus.Active,
+			currency: Currency.USD,
+			priceMinorUnits: PRICE,
+			shippingMinorUnits: SHIPPING,
+			quantity: 1,
+		};
 		const listings = await db
 			.insert(schema.listing)
 			.values({
@@ -85,6 +97,18 @@ async function market(run: (market: Market) => Promise<void>): Promise<void> {
 			listingId: listing.id,
 			sellerUserId,
 			newBuyer: () => newUser(db),
+			async checkoutAnotherListing(buyerId) {
+				const others = await db.insert(schema.listing).values(listingFields).returning({ id: schema.listing.id });
+				const other = others[0];
+				if (!other) throw new Error("listing was not created");
+				await env.LISTING.get(env.LISTING.idFromName(other.id)).setQuantity(1);
+				await startCheckout(db, env.LISTING, payments, {
+					buyerId,
+					listingId: other.id,
+					successUrl: (orderId) => `https://app.example/orders/${orderId}`,
+					cancelUrl: (orderId) => `https://app.example/orders/${orderId}`,
+				});
+			},
 			stock: () => stub.status(),
 			async checkout(buyerId) {
 				const started = await startCheckout(db, env.LISTING, payments, {
@@ -217,6 +241,48 @@ describe("checkout", () => {
 
 			await expect(settleCheckout(m.db, env.LISTING, m.payments, sessionId)).rejects.toThrow("expected");
 			expect((await findOrderDetails(m.db, orderId))?.order.status).toBe(OrderStatus.Pending);
+		});
+	});
+
+	it("replaces a buyer's earlier unfinished checkout for the same item instead of stacking reservations", async () => {
+		await market(async (m) => {
+			const buyer = await m.newBuyer();
+			const first = await m.checkout(buyer);
+			const second = await m.checkout(buyer);
+
+			expect(m.payments.expired).toEqual([first.sessionId]);
+			expect((await findOrderDetails(m.db, first.orderId))?.order.status).toBe(OrderStatus.Cancelled);
+			expect((await findOrderDetails(m.db, second.orderId))?.order.status).toBe(OrderStatus.Pending);
+			expect(await m.stock()).toEqual({ quantity: 1, held: 1, available: 0 });
+		});
+	});
+
+	it("limits how many items one buyer can hold in unfinished checkouts", async () => {
+		await market(async (m) => {
+			const buyer = await m.newBuyer();
+			await m.checkoutAnotherListing(buyer);
+			await m.checkoutAnotherListing(buyer);
+			await m.checkoutAnotherListing(buyer);
+
+			await expect(m.checkout(buyer)).rejects.toThrow("too_many_pending_checkouts");
+			expect(await m.stock()).toEqual({ quantity: 1, held: 0, available: 1 });
+		});
+	});
+
+	it("refunds a payment that lands on an order already cancelled", async () => {
+		await market(async (m) => {
+			const { orderId, sessionId } = await m.checkout(await m.newBuyer());
+			await abandonCheckout(m.db, env.LISTING, orderId);
+
+			m.payments.pay(sessionId);
+			const outcome = await settleCheckout(m.db, env.LISTING, m.payments, sessionId);
+
+			expect(outcome).toBe(SettlementOutcome.RefundedCancelledOrder);
+			expect(m.payments.refunds[0]?.amountMinorUnits).toBe(TOTAL);
+			expect((await findOrderDetails(m.db, orderId))?.order.status).toBe(OrderStatus.Cancelled);
+			const ledger = await listLedgerEntries(m.db, orderId);
+			expect(ledger.reduce((sum, entry) => sum + entry.amountMinorUnits, 0)).toBe(0);
+			expect(await m.stock()).toEqual({ quantity: 1, held: 0, available: 1 });
 		});
 	});
 });

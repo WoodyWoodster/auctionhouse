@@ -16,6 +16,7 @@ export const SettlementOutcome = {
 	AlreadySettled: "already_settled",
 	NotPaid: "not_paid",
 	UnknownOrder: "unknown_order",
+	RefundedCancelledOrder: "refunded_cancelled_order",
 } as const;
 export type SettlementOutcome = (typeof SettlementOutcome)[keyof typeof SettlementOutcome];
 
@@ -34,6 +35,30 @@ export async function settleCheckout(
 		return SettlementOutcome.UnknownOrder;
 	}
 	const { order, subOrders, lines } = details;
+	if (order.status === OrderStatus.Cancelled) {
+		const refundId = await payments.refund({
+			chargeId: checkout.chargeId,
+			amountMinorUnits: checkout.amountTotalMinorUnits,
+			idempotencyKey: `cancelled-order-refund:${order.id}`,
+		});
+		await insertLedgerEntries(db, [
+			{
+				orderId: order.id,
+				type: LedgerEntryType.Charge,
+				currency: order.currency,
+				amountMinorUnits: checkout.amountTotalMinorUnits,
+				stripeObjectId: checkout.chargeId,
+			},
+			{
+				orderId: order.id,
+				type: LedgerEntryType.Refund,
+				currency: order.currency,
+				amountMinorUnits: -checkout.amountTotalMinorUnits,
+				stripeObjectId: refundId,
+			},
+		]);
+		return SettlementOutcome.RefundedCancelledOrder;
+	}
 	if (order.status !== OrderStatus.Pending) {
 		return SettlementOutcome.AlreadySettled;
 	}

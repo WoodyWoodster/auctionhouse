@@ -5,6 +5,7 @@ import {
 	findListingById,
 	findSellerById,
 	insertPendingOrder,
+	listPendingCheckouts,
 } from "@auctionhouse/db";
 import {
 	CHECKOUT_HOLD_TTL_MS,
@@ -12,10 +13,12 @@ import {
 	HoldOutcome,
 	LAUNCH_FEE_RULE,
 	ListingStatus,
+	MAX_PENDING_CHECKOUTS_PER_BUYER,
 	splitSubOrder,
 } from "@auctionhouse/domain";
 import { UseCaseError, UseCaseErrorCode } from "./errors";
 import type { CheckoutLine, PaymentsGateway } from "./ports";
+import { abandonCheckout } from "./settle-checkout";
 
 const SHIPPING_LINE_NAME = "Shipping";
 const SINGLE_ITEM_QUANTITY = 1;
@@ -53,6 +56,25 @@ export async function startCheckout(
 	}
 	if (seller.userId === input.buyerId) {
 		throw new UseCaseError(UseCaseErrorCode.OwnListing);
+	}
+
+	let pendingElsewhere = 0;
+	for (const pending of await listPendingCheckouts(db, input.buyerId)) {
+		if (!pending.listingIds.includes(listing.id)) {
+			pendingElsewhere += 1;
+			continue;
+		}
+		if (pending.stripeCheckoutSessionId) {
+			try {
+				await payments.expireCheckout(pending.stripeCheckoutSessionId);
+			} catch {
+				throw new UseCaseError(UseCaseErrorCode.CheckoutInProgress);
+			}
+		}
+		await abandonCheckout(db, listings, pending.orderId);
+	}
+	if (pendingElsewhere >= MAX_PENDING_CHECKOUTS_PER_BUYER) {
+		throw new UseCaseError(UseCaseErrorCode.TooManyPendingCheckouts);
 	}
 
 	const orderId = crypto.randomUUID();

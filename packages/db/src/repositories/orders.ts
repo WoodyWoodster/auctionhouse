@@ -172,3 +172,30 @@ export async function beginStripeEvent(db: Database, eventId: string, type: stri
 export async function completeStripeEvent(db: Database, eventId: string): Promise<void> {
 	await db.update(stripeEvent).set({ processedAt: new Date() }).where(eq(stripeEvent.id, eventId));
 }
+
+export interface PendingCheckout {
+	readonly orderId: string;
+	readonly stripeCheckoutSessionId: string | null;
+	readonly listingIds: readonly string[];
+}
+
+export async function listPendingCheckouts(db: Database, buyerId: string): Promise<PendingCheckout[]> {
+	const rows = await db
+		.select({
+			orderId: order.id,
+			stripeCheckoutSessionId: order.stripeCheckoutSessionId,
+			listingId: orderLine.listingId,
+		})
+		.from(order)
+		.innerJoin(subOrder, eq(subOrder.orderId, order.id))
+		.innerJoin(orderLine, eq(orderLine.subOrderId, subOrder.id))
+		.where(and(eq(order.buyerId, buyerId), eq(order.status, OrderStatus.Pending)));
+
+	const byOrder = new Map<string, { stripeCheckoutSessionId: string | null; listingIds: string[] }>();
+	for (const row of rows) {
+		const entry = byOrder.get(row.orderId) ?? { stripeCheckoutSessionId: row.stripeCheckoutSessionId, listingIds: [] };
+		entry.listingIds.push(row.listingId);
+		byOrder.set(row.orderId, entry);
+	}
+	return [...byOrder].map(([orderId, entry]) => ({ orderId, ...entry }));
+}

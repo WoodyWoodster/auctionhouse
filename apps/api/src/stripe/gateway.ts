@@ -95,6 +95,10 @@ export function createStripeGateway(stripe: Stripe): PaymentsGateway {
 			};
 		},
 
+		async expireCheckout(sessionId) {
+			await stripe.checkout.sessions.expire(sessionId);
+		},
+
 		async refund({ chargeId, amountMinorUnits, idempotencyKey }) {
 			const refund = await stripe.refunds.create({ charge: chargeId, amount: amountMinorUnits }, { idempotencyKey });
 			return refund.id;
