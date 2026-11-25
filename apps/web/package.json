@@ -6,11 +6,8 @@
 		"#/*": "./src/*"
 	},
 	"scripts": {
-		"dev": "vite dev --port 3000",
 		"generate-routes": "vite build",
 		"build": "vite build",
-		"preview": "bun run build && vite preview",
-		"deploy": "bun run build && wrangler deploy",
 		"cf-typegen": "wrangler types",
 		"typecheck": "tsc --noEmit"
 	},
@@ -34,7 +31,6 @@
 		"tailwindcss": "^4.1.18"
 	},
 	"devDependencies": {
-		"@cloudflare/vite-plugin": "^1.26.0",
 		"@tailwindcss/typography": "^0.5.16",
 		"@tanstack/devtools-vite": "0.8.7",
 		"@types/node": "^26.6.7",

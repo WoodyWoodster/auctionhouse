@@ -47,9 +47,10 @@ jobs:
         run: bun run --filter @auctionhouse/db db:migrate
         env:
           DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
-      - name: Deploy API
-        run: bun run deploy
-        working-directory: apps/api
-      - name: Deploy web
-        run: bun run deploy
-        working-directory: apps/web
+      - name: Deploy
+        run: bun alchemy deploy --stage dev --yes --no-input
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
+          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+          STRIPE_WEBHOOK_SECRET: ${{ secrets.STRIPE_WEBHOOK_SECRET }}

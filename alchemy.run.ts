@@ -1,5 +1,6 @@
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as Alchemy from "alchemy";
+import { Stack } from "alchemy/Stack";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import { Path } from "effect/Path";
@@ -8,6 +9,8 @@ import * as Redacted from "effect/Redacted";
 const COMPATIBILITY = { flags: ["nodejs_compat"], date: "2026-11-23" };
 const DATABASE_REGION = "aws:us-west-2";
 const POSTGRES_DEFAULT_PORT = 5432;
+const DEVELOPMENT_STAGE = "dev";
+const DEVELOPMENT_URL = "https://auctionhouse-web.auctionhouse-web.workers.dev";
 
 function databaseOrigin(connectionString: Redacted.Redacted<string>) {
 	const url = new URL(Redacted.value(connectionString));
@@ -29,23 +32,26 @@ export default Alchemy.Stack(
 	},
 	Effect.gen(function* () {
 		const path = yield* Path;
+		const stack = yield* Stack;
+		const named = (base: string) => (stack.stage === DEVELOPMENT_STAGE ? base : `${base}-${stack.stage}`);
 		const origin = databaseOrigin(yield* Config.Redacted("DATABASE_URL"));
 
 		const database = yield* Cloudflare.Hyperdrive.Connection("Database", {
-			name: "auctionhouse-db",
+			name: named("auctionhouse-db"),
 			origin,
 			caching: { disabled: true },
 		});
 		const readDatabase = yield* Cloudflare.Hyperdrive.Connection("ReadDatabase", {
-			name: "auctionhouse-db-read",
+			name: named("auctionhouse-db-read"),
 			origin,
 		});
 
 		const api = yield* Cloudflare.Worker("Api", {
-			name: "auctionhouse-api",
+			name: named("auctionhouse-api"),
 			main: new URL("./apps/api/src/index.ts", import.meta.url).href,
 			compatibility: COMPATIBILITY,
 			placement: { region: DATABASE_REGION },
+			workersDev: false,
 			env: {
 				LISTING: Cloudflare.DurableObject("ListingDO"),
 				DB: database,
@@ -54,7 +60,7 @@ export default Alchemy.Stack(
 					namespaceId: 1001,
 					simple: { limit: 20, period: 60 },
 				}),
-				BETTER_AUTH_URL: yield* Config.String("BETTER_AUTH_URL"),
+				BETTER_AUTH_URL: yield* Config.String("BETTER_AUTH_URL").pipe(Config.withDefault(DEVELOPMENT_URL)),
 				ADMIN_USER_IDS: yield* Config.String("ADMIN_USER_IDS").pipe(Config.withDefault("")),
 				BETTER_AUTH_SECRET: yield* Config.Redacted("BETTER_AUTH_SECRET"),
 				STRIPE_SECRET_KEY: yield* Config.Redacted("STRIPE_SECRET_KEY"),
@@ -63,7 +69,7 @@ export default Alchemy.Stack(
 		});
 
 		const website = yield* Cloudflare.Website.Vite("Web", {
-			name: "auctionhouse-web",
+			name: named("auctionhouse-web"),
 			rootDir: path.resolve(import.meta.dirname, "apps/web"),
 			compatibility: COMPATIBILITY,
 			main: "src/server.ts",
