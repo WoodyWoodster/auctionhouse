@@ -1,14 +1,16 @@
 import { AmountList } from '#/components/marketplace/AmountList'
 import { PriceTag } from '#/components/marketplace/PriceTag'
 import type { Listing } from '#/lib/marketplace/types'
+import { AddToCartButton } from './AddToCartButton'
 import { BuyNowButton } from './BuyNowButton'
 
 interface BuyPanelProps {
   listing: Listing
   isSignedIn: boolean
+  isInCart: boolean
 }
 
-export function BuyPanel({ listing, isSignedIn }: BuyPanelProps) {
+export function BuyPanel({ listing, isSignedIn, isInCart }: BuyPanelProps) {
   return (
     <aside
       aria-label="Price and purchase"
@@ -32,6 +34,11 @@ export function BuyPanel({ listing, isSignedIn }: BuyPanelProps) {
         ]}
       />
       <BuyNowButton listingId={listing.id} isSignedIn={isSignedIn} />
+      <AddToCartButton
+        listingId={listing.id}
+        isSignedIn={isSignedIn}
+        isInCart={isInCart}
+      />
     </aside>
   )
 }

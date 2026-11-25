@@ -49,9 +49,15 @@ export const Route = createFileRoute('/listings/$id')({
 
 function ListingPage() {
   const { listing } = Route.useLoaderData()
-  const user = rootRoute.useLoaderData()
+  const { user, cart } = rootRoute.useLoaderData()
   const hasPhotos = listing.images.length > 0
-  const buyPanel = <BuyPanel listing={listing} isSignedIn={user !== null} />
+  const buyPanel = (
+    <BuyPanel
+      listing={listing}
+      isSignedIn={user !== null}
+      isInCart={cart?.listingIds.includes(listing.id) ?? false}
+    />
+  )
 
   return (
     <main className={cn(CONTAINER_CLASS, 'flex-1 py-10 sm:py-16')}>
