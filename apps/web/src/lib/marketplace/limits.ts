@@ -1,0 +1,17 @@
+export const LISTING_LIMITS = {
+  titleMinLength: 3,
+  titleMaxLength: 120,
+  descriptionMaxLength: 5000,
+  maxAmountMinorUnits: 100_000_00,
+  maxQuantity: 999,
+} as const
+
+export const SELLER_LIMITS = {
+  displayNameMinLength: 2,
+  displayNameMaxLength: 60,
+} as const
+
+export const TRACKING_LIMITS = {
+  minLength: 3,
+  maxLength: 64,
+} as const

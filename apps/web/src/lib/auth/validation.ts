@@ -1,7 +1,7 @@
+import type { FieldValidator } from '#/lib/forms/use-form'
+
 const PASSWORD_LENGTH = { min: 8, max: 128 } as const
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-
-export type FieldValidator = (value: string) => string | null
 
 export const validateName: FieldValidator = (value) =>
   value.trim() === '' ? 'Enter your name.' : null

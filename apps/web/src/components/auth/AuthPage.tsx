@@ -1,5 +1,5 @@
 import type { FormEventHandler, ReactNode } from 'react'
-import { Alert, AlertDescription } from '#/components/ui/alert'
+import { FormAlert } from '#/components/forms/FormAlert'
 import { Button } from '#/components/ui/button'
 import { FieldGroup } from '#/components/ui/field'
 
@@ -36,11 +36,7 @@ export function AuthPage({
         className="mt-8"
       >
         <FieldGroup>
-          {formError !== null ? (
-            <Alert variant="destructive">
-              <AlertDescription>{formError}</AlertDescription>
-            </Alert>
-          ) : null}
+          <FormAlert message={formError} />
           {children}
           <Button
             type="submit"

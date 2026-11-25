@@ -1,35 +1,33 @@
-import { type HTMLInputTypeAttribute, useId } from 'react'
+import { useId } from 'react'
 import {
   Field,
   FieldDescription,
   FieldError,
   FieldLabel,
 } from '#/components/ui/field'
-import { Input } from '#/components/ui/input'
+import { Textarea } from '#/components/ui/textarea'
 
-interface TextFieldProps {
+interface TextAreaFieldProps {
   label: string
   name: string
-  type: HTMLInputTypeAttribute
-  autoComplete: string
   value: string
   onChange: (value: string) => void
   disabled: boolean
   error: string | undefined
+  maxLength: number
   hint?: string
 }
 
-export function TextField({
+export function TextAreaField({
   label,
   name,
-  type,
-  autoComplete,
   value,
   onChange,
   disabled,
   error,
+  maxLength,
   hint,
-}: TextFieldProps) {
+}: TextAreaFieldProps) {
   const id = useId()
   const hintId = `${id}-hint`
   const errorId = `${id}-error`
@@ -40,25 +38,22 @@ export function TextField({
   return (
     <Field data-invalid={hasError}>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <Input
+      <Textarea
         id={id}
         name={name}
-        type={type}
-        autoComplete={autoComplete}
         value={value}
         onChange={(event) => onChange(event.target.value)}
         disabled={disabled}
         required
+        maxLength={maxLength}
         aria-invalid={hasError}
         aria-describedby={describedBy}
-        className="h-11 bg-card px-3"
+        className="min-h-32 bg-card px-3"
       />
       {hasHint ? (
         <FieldDescription id={hintId}>{hint}</FieldDescription>
       ) : null}
-      {hasError ? (
-        <FieldError id={errorId}>{error}</FieldError>
-      ) : null}
+      {hasError ? <FieldError id={errorId}>{error}</FieldError> : null}
     </Field>
   )
 }

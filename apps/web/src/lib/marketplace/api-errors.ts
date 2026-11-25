@@ -1,0 +1,61 @@
+export const API_ERROR = {
+  notSignedIn: 'not_signed_in',
+  sellerExists: 'seller_exists',
+  sellerRequired: 'seller_required',
+  sellerNotReady: 'seller_not_ready',
+  listingNotFound: 'listing_not_found',
+  listingNotDraft: 'listing_not_draft',
+  listingUnavailable: 'listing_unavailable',
+  ownListing: 'own_listing',
+  subOrderNotFound: 'sub_order_not_found',
+  subOrderWrongState: 'sub_order_wrong_state',
+  checkoutInProgress: 'checkout_in_progress',
+  tooManyPendingCheckouts: 'too_many_pending_checkouts',
+} as const
+export type ApiErrorCode = (typeof API_ERROR)[keyof typeof API_ERROR]
+
+export const HTTP_STATUS = {
+  badRequest: 400,
+  unauthorized: 401,
+  notFound: 404,
+} as const
+
+export const API_MESSAGE = {
+  network: 'Could not reach Auctionhouse. Check your connection and try again.',
+  unknown: 'Something went wrong on our side. Try again in a moment.',
+  notSignedIn: 'You are signed out. Sign in again, then retry.',
+  invalid: 'Some of those details were not accepted. Check them and try again.',
+} as const
+
+export interface ApiFailure {
+  status: number | null
+  code: string | null
+}
+
+export type ApiMessages = Partial<Record<ApiErrorCode, string>>
+
+function isApiErrorCode(code: string): code is ApiErrorCode {
+  return Object.values<string>(API_ERROR).includes(code)
+}
+
+export function describeApiFailure(
+  failure: ApiFailure,
+  messages: ApiMessages = {},
+  fallback: string = API_MESSAGE.unknown,
+): string {
+  if (failure.status === null) {
+    return API_MESSAGE.network
+  }
+  if (failure.code !== null && isApiErrorCode(failure.code)) {
+    const specific = messages[failure.code]
+    if (specific !== undefined) {
+      return specific
+    }
+  }
+  if (failure.status === HTTP_STATUS.unauthorized) {
+    return API_MESSAGE.notSignedIn
+  }
+  return failure.status === HTTP_STATUS.badRequest
+    ? API_MESSAGE.invalid
+    : fallback
+}

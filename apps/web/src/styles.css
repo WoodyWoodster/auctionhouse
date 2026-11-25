@@ -3,6 +3,7 @@
 @import "@fontsource-variable/atkinson-hyperlegible-next/wght.css";
 
 @custom-variant dark (@media (prefers-color-scheme: dark));
+@custom-variant data-checked (&:where([data-state="checked"]));
 
 :root {
   color-scheme: light dark;

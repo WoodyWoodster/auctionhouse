@@ -2,7 +2,7 @@ import { Link } from '@tanstack/react-router'
 import { Button } from '#/components/ui/button'
 import { ROUTES } from '#/lib/site'
 
-export function ListingsEmptyState({ isSignedIn }: { isSignedIn: boolean }) {
+export function ListingsEmptyState() {
   return (
     <div className="flex flex-col items-start gap-8 sm:flex-row sm:items-center sm:gap-12">
       <div
@@ -16,19 +16,12 @@ export function ListingsEmptyState({ isSignedIn }: { isSignedIn: boolean }) {
       </div>
       <div className="max-w-md">
         <p className="text-lg">
-          Listings are coming. Sellers cannot post items yet, so there is
-          nothing to browse or buy today.
+          No one has an item for sale right now, so there is nothing to browse
+          or buy today.
         </p>
-        {isSignedIn ? (
-          <p className="mt-3 text-muted-foreground">
-            You are signed in, and your account will be ready when they
-            arrive.
-          </p>
-        ) : (
-          <Button asChild size="lg" className="mt-5 h-11 px-4">
-            <Link to={ROUTES.signUp}>Create account</Link>
-          </Button>
-        )}
+        <Button asChild size="lg" className="mt-5 h-11 px-4">
+          <Link to={ROUTES.sell}>List an item</Link>
+        </Button>
       </div>
     </div>
   )

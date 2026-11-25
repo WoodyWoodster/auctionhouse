@@ -8,6 +8,13 @@ export const ROUTES = {
   home: '/',
   signIn: '/sign-in',
   signUp: '/sign-up',
+  listing: '/listings/$id',
+  sell: '/sell',
+  sellOrders: '/sell/orders',
+  sellOnboarding: '/sell/onboarding',
+  sellOnboardingComplete: '/sell/onboarding/complete',
+  orders: '/orders',
+  order: '/orders/$id',
 } as const
 
 export function pageTitle(page: string) {

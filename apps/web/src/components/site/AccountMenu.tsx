@@ -20,7 +20,10 @@ export function AccountMenu({ user }: { user: SessionUser }) {
 
   return (
     <>
-      <span className="min-w-0 truncate px-2 text-sm" title={user.email}>
+      <span
+        className="hidden min-w-0 truncate px-2 text-sm sm:inline"
+        title={user.email}
+      >
         {user.name}
       </span>
       <Button

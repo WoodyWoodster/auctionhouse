@@ -1,0 +1,82 @@
+import { getRequest } from '@tanstack/react-start/server'
+import { env } from 'cloudflare:workers'
+import { HTTP_STATUS } from './api-errors'
+import type { Authed } from './types'
+
+const COOKIE_HEADER = 'cookie'
+
+export class ApiRequestError extends Error {
+  constructor(path: string, status: number) {
+    super(`API request to ${path} failed with status ${status}`)
+  }
+}
+
+function fetchApi(path: string): Promise<Response> {
+  const request = getRequest()
+  const cookie = request.headers.get(COOKIE_HEADER)
+  return env.API.fetch(new URL(path, request.url), {
+    headers: cookie === null ? {} : { [COOKIE_HEADER]: cookie },
+  })
+}
+
+async function readOk<Value>(
+  path: string,
+  response: Response,
+  read: (body: unknown) => Value,
+): Promise<Value> {
+  if (!response.ok) {
+    throw new ApiRequestError(path, response.status)
+  }
+  return read(await response.json())
+}
+
+export async function getPublic<Value>(
+  path: string,
+  read: (body: unknown) => Value,
+): Promise<Value> {
+  return readOk(path, await fetchApi(path), read)
+}
+
+export async function findPublic<Value>(
+  path: string,
+  read: (body: unknown) => Value,
+): Promise<Value | null> {
+  const response = await fetchApi(path)
+  if (
+    response.status === HTTP_STATUS.notFound ||
+    response.status === HTTP_STATUS.badRequest
+  ) {
+    return null
+  }
+  return readOk(path, response, read)
+}
+
+const SIGNED_OUT = { signedIn: false } as const
+
+export async function getAuthed<Value>(
+  path: string,
+  read: (body: unknown) => Value,
+): Promise<Authed<Value>> {
+  const response = await fetchApi(path)
+  if (response.status === HTTP_STATUS.unauthorized) {
+    return SIGNED_OUT
+  }
+  return { signedIn: true, value: await readOk(path, response, read) }
+}
+
+export async function findAuthed<Value>(
+  path: string,
+  read: (body: unknown) => Value,
+): Promise<Authed<Value | null>> {
+  const response = await fetchApi(path)
+  if (response.status === HTTP_STATUS.unauthorized) {
+    return SIGNED_OUT
+  }
+  if (
+    response.status === HTTP_STATUS.notFound ||
+    response.status === HTTP_STATUS.badRequest
+  ) {
+    return { signedIn: true, value: null }
+  }
+  return { signedIn: true, value: await readOk(path, response, read) }
+}

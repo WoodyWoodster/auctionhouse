@@ -1,0 +1,211 @@
+import {
+  Currency,
+  ListingCondition,
+  ListingStatus,
+  OrderStatus,
+  SubOrderStatus,
+  TraderStatus,
+} from '@auctionhouse/domain'
+import type {
+  Listing,
+  Order,
+  OrderDetails,
+  OrderLine,
+  Sale,
+  Seller,
+  SubOrder,
+} from './types'
+
+const SECURE_PROTOCOL = 'https:'
+
+export class MalformedResponseError extends Error {
+  constructor(field: string) {
+    super(`API response has an unexpected ${field}`)
+  }
+}
+
+type Fields = Record<string, unknown>
+
+function isFields(value: unknown): value is Fields {
+  return typeof value === 'object' && value !== null
+}
+
+function fields(value: unknown, name: string): Fields {
+  if (!isFields(value)) {
+    throw new MalformedResponseError(name)
+  }
+  return value
+}
+
+function text(source: Fields, key: string): string {
+  const value = source[key]
+  if (typeof value !== 'string') {
+    throw new MalformedResponseError(key)
+  }
+  return value
+}
+
+function optionalText(source: Fields, key: string): string | null {
+  return source[key] === null || source[key] === undefined
+    ? null
+    : text(source, key)
+}
+
+function integer(source: Fields, key: string): number {
+  const value = source[key]
+  if (typeof value !== 'number' || !Number.isSafeInteger(value)) {
+    throw new MalformedResponseError(key)
+  }
+  return value
+}
+
+function flag(source: Fields, key: string): boolean {
+  const value = source[key]
+  if (typeof value !== 'boolean') {
+    throw new MalformedResponseError(key)
+  }
+  return value
+}
+
+function oneOf<Value extends string>(
+  allowed: Readonly<Record<string, Value>>,
+  source: Fields,
+  key: string,
+): Value {
+  const value = source[key]
+  const match = Object.values(allowed).find((candidate) => candidate === value)
+  if (match === undefined) {
+    throw new MalformedResponseError(key)
+  }
+  return match
+}
+
+function list<Item>(
+  source: Fields,
+  key: string,
+  readItem: (value: unknown) => Item,
+): Item[] {
+  const value = source[key]
+  if (!Array.isArray(value)) {
+    throw new MalformedResponseError(key)
+  }
+  return value.map(readItem)
+}
+
+function readListing(value: unknown): Listing {
+  const source = fields(value, 'listing')
+  return {
+    id: text(source, 'id'),
+    title: text(source, 'title'),
+    description: text(source, 'description'),
+    condition: oneOf(ListingCondition, source, 'condition'),
+    status: oneOf(ListingStatus, source, 'status'),
+    currency: oneOf(Currency, source, 'currency'),
+    priceMinorUnits: integer(source, 'priceMinorUnits'),
+    shippingMinorUnits: integer(source, 'shippingMinorUnits'),
+    quantity: integer(source, 'quantity'),
+  }
+}
+
+function readSeller(value: unknown): Seller {
+  const source = fields(value, 'seller')
+  return {
+    id: text(source, 'id'),
+    displayName: text(source, 'displayName'),
+    traderStatus: oneOf(TraderStatus, source, 'traderStatus'),
+    hasStartedPayoutSetup: optionalText(source, 'stripeAccountId') !== null,
+    payoutsActive: flag(source, 'transfersActive'),
+  }
+}
+
+function readOrder(value: unknown): Order {
+  const source = fields(value, 'order')
+  return {
+    id: text(source, 'id'),
+    status: oneOf(OrderStatus, source, 'status'),
+    currency: oneOf(Currency, source, 'currency'),
+    totalMinorUnits: integer(source, 'totalMinorUnits'),
+    createdAt: text(source, 'createdAt'),
+  }
+}
+
+function readSubOrder(value: unknown): SubOrder {
+  const source = fields(value, 'subOrder')
+  return {
+    id: text(source, 'id'),
+    orderId: text(source, 'orderId'),
+    status: oneOf(SubOrderStatus, source, 'status'),
+    itemsMinorUnits: integer(source, 'itemsMinorUnits'),
+    shippingMinorUnits: integer(source, 'shippingMinorUnits'),
+    commissionMinorUnits: integer(source, 'commissionMinorUnits'),
+    sellerTransferMinorUnits: integer(source, 'sellerTransferMinorUnits'),
+    trackingNumber: optionalText(source, 'trackingNumber'),
+    createdAt: text(source, 'createdAt'),
+  }
+}
+
+function readOrderLine(value: unknown): OrderLine {
+  const source = fields(value, 'line')
+  return {
+    id: text(source, 'id'),
+    subOrderId: text(source, 'subOrderId'),
+    listingId: text(source, 'listingId'),
+    title: text(source, 'titleSnapshot'),
+    quantity: integer(source, 'quantity'),
+    unitPriceMinorUnits: integer(source, 'unitPriceMinorUnits'),
+  }
+}
+
+function readSale(value: unknown): Sale {
+  const source = fields(value, 'sale')
+  return {
+    subOrder: readSubOrder(source.subOrder),
+    lines: list(source, 'lines', readOrderLine),
+  }
+}
+
+export function readListingBody(body: unknown): Listing {
+  return readListing(fields(body, 'body').listing)
+}
+
+export function readListingsBody(body: unknown): Listing[] {
+  return list(fields(body, 'body'), 'listings', readListing)
+}
+
+export function readSellerBody(body: unknown): Seller | null {
+  const { seller } = fields(body, 'body')
+  return seller === null ? null : readSeller(seller)
+}
+
+export function readOrdersBody(body: unknown): Order[] {
+  return list(fields(body, 'body'), 'orders', readOrder)
+}
+
+export function readOrderDetailsBody(body: unknown): OrderDetails {
+  const source = fields(body, 'body')
+  return {
+    order: readOrder(source.order),
+    subOrders: list(source, 'subOrders', readSubOrder),
+    lines: list(source, 'lines', readOrderLine),
+  }
+}
+
+export function readSalesBody(body: unknown): Sale[] {
+  return list(fields(body, 'body'), 'subOrders', readSale)
+}
+
+export function readRedirectUrlBody(body: unknown): string {
+  const url = text(fields(body, 'body'), 'url')
+  if (!URL.canParse(url) || new URL(url).protocol !== SECURE_PROTOCOL) {
+    throw new MalformedResponseError('url')
+  }
+  return url
+}
+
+export function readPayableBody(body: unknown): boolean {
+  return flag(fields(body, 'body'), 'payable')
+}
+
+export function readErrorCode(body: unknown): string | null {
+  return isFields(body) && typeof body.error === 'string' ? body.error : null
+}

@@ -1,8 +1,9 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { AuthPage } from '#/components/auth/AuthPage'
 import { AuthSwitchLink } from '#/components/auth/AuthSwitchLink'
-import { TextField } from '#/components/auth/TextField'
+import { TextField } from '#/components/forms/TextField'
 import { authClient } from '#/lib/auth/client'
+import { validateAuthSearch } from '#/lib/auth/redirect'
 import { useAuthForm } from '#/lib/auth/use-auth-form'
 import {
   validateEmail,
@@ -12,12 +13,15 @@ import {
 import { ROUTES, pageTitle } from '#/lib/site'
 
 export const Route = createFileRoute('/sign-up')({
+  validateSearch: validateAuthSearch,
   head: () => ({ meta: [{ title: pageTitle('Create account') }] }),
   component: SignUpPage,
 })
 
 function SignUpPage() {
+  const { redirect } = Route.useSearch()
   const form = useAuthForm({
+    redirectTo: redirect,
     initialValues: { name: '', email: '', password: '' },
     validators: {
       name: validateName,
@@ -43,7 +47,7 @@ function SignUpPage() {
       footer={
         <>
           Already have an account?{' '}
-          <AuthSwitchLink to={ROUTES.signIn}>Sign in</AuthSwitchLink>
+          <AuthSwitchLink to={ROUTES.signIn} returnTo={redirect}>Sign in</AuthSwitchLink>
         </>
       }
     >

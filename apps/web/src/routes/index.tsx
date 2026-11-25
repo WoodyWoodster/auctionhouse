@@ -1,13 +1,16 @@
-import { createFileRoute, getRouteApi } from '@tanstack/react-router'
+import { createFileRoute } from '@tanstack/react-router'
+import { ListingGrid } from '#/components/listings/ListingGrid'
 import { ListingsEmptyState } from '#/components/site/ListingsEmptyState'
+import { getActiveListings } from '#/lib/marketplace/listings.functions'
 import { SITE } from '#/lib/site'
 
-const rootRoute = getRouteApi('__root__')
-
-export const Route = createFileRoute('/')({ component: HomePage })
+export const Route = createFileRoute('/')({
+  loader: () => getActiveListings(),
+  component: HomePage,
+})
 
 function HomePage() {
-  const user = rootRoute.useLoaderData()
+  const listings = Route.useLoaderData()
 
   return (
     <main className="mx-auto w-full max-w-5xl flex-1 px-4 sm:px-6">
@@ -23,7 +26,11 @@ function HomePage() {
         >
           Listings
         </h2>
-        <ListingsEmptyState isSignedIn={user !== null} />
+        {listings.length === 0 ? (
+          <ListingsEmptyState />
+        ) : (
+          <ListingGrid listings={listings} />
+        )}
       </section>
     </main>
   )

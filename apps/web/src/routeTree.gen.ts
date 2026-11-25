@@ -10,12 +10,25 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as SellRouteImport } from './routes/sell'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as SignUpRouteImport } from './routes/sign-up'
+import { Route as ListingsIdRouteImport } from './routes/listings.$id'
+import { Route as OrdersIndexRouteImport } from './routes/orders.index'
+import { Route as OrdersIdRouteImport } from './routes/orders.$id'
+import { Route as SellIndexRouteImport } from './routes/sell.index'
+import { Route as SellOrdersRouteImport } from './routes/sell.orders'
+import { Route as SellOnboardingIndexRouteImport } from './routes/sell.onboarding.index'
+import { Route as SellOnboardingCompleteRouteImport } from './routes/sell.onboarding.complete'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SellRoute = SellRouteImport.update({
+  id: '/sell',
+  path: '/sell',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SignInRoute = SignInRouteImport.update({
@@ -28,35 +41,130 @@ const SignUpRoute = SignUpRouteImport.update({
   path: '/sign-up',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ListingsIdRoute = ListingsIdRouteImport.update({
+  id: '/listings/$id',
+  path: '/listings/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OrdersIndexRoute = OrdersIndexRouteImport.update({
+  id: '/orders/',
+  path: '/orders/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OrdersIdRoute = OrdersIdRouteImport.update({
+  id: '/orders/$id',
+  path: '/orders/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SellIndexRoute = SellIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => SellRoute,
+} as any)
+const SellOrdersRoute = SellOrdersRouteImport.update({
+  id: '/orders',
+  path: '/orders',
+  getParentRoute: () => SellRoute,
+} as any)
+const SellOnboardingIndexRoute = SellOnboardingIndexRouteImport.update({
+  id: '/onboarding/',
+  path: '/onboarding/',
+  getParentRoute: () => SellRoute,
+} as any)
+const SellOnboardingCompleteRoute = SellOnboardingCompleteRouteImport.update({
+  id: '/onboarding/complete',
+  path: '/onboarding/complete',
+  getParentRoute: () => SellRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/sell': typeof SellRouteWithChildren
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
+  '/listings/$id': typeof ListingsIdRoute
+  '/orders/$id': typeof OrdersIdRoute
+  '/sell/orders': typeof SellOrdersRoute
+  '/orders/': typeof OrdersIndexRoute
+  '/sell/': typeof SellIndexRoute
+  '/sell/onboarding/complete': typeof SellOnboardingCompleteRoute
+  '/sell/onboarding/': typeof SellOnboardingIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
+  '/listings/$id': typeof ListingsIdRoute
+  '/orders/$id': typeof OrdersIdRoute
+  '/sell/orders': typeof SellOrdersRoute
+  '/orders': typeof OrdersIndexRoute
+  '/sell': typeof SellIndexRoute
+  '/sell/onboarding/complete': typeof SellOnboardingCompleteRoute
+  '/sell/onboarding': typeof SellOnboardingIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/sell': typeof SellRouteWithChildren
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
+  '/listings/$id': typeof ListingsIdRoute
+  '/orders/$id': typeof OrdersIdRoute
+  '/sell/orders': typeof SellOrdersRoute
+  '/orders/': typeof OrdersIndexRoute
+  '/sell/': typeof SellIndexRoute
+  '/sell/onboarding/complete': typeof SellOnboardingCompleteRoute
+  '/sell/onboarding/': typeof SellOnboardingIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/sign-in' | '/sign-up'
+  fullPaths:
+    | '/'
+    | '/sell'
+    | '/sign-in'
+    | '/sign-up'
+    | '/listings/$id'
+    | '/orders/$id'
+    | '/sell/orders'
+    | '/orders/'
+    | '/sell/'
+    | '/sell/onboarding/complete'
+    | '/sell/onboarding/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/sign-in' | '/sign-up'
-  id: '__root__' | '/' | '/sign-in' | '/sign-up'
+  to:
+    | '/'
+    | '/sign-in'
+    | '/sign-up'
+    | '/listings/$id'
+    | '/orders/$id'
+    | '/sell/orders'
+    | '/orders'
+    | '/sell'
+    | '/sell/onboarding/complete'
+    | '/sell/onboarding'
+  id:
+    | '__root__'
+    | '/'
+    | '/sell'
+    | '/sign-in'
+    | '/sign-up'
+    | '/listings/$id'
+    | '/orders/$id'
+    | '/sell/orders'
+    | '/orders/'
+    | '/sell/'
+    | '/sell/onboarding/complete'
+    | '/sell/onboarding/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  SellRoute: typeof SellRouteWithChildren
   SignInRoute: typeof SignInRoute
   SignUpRoute: typeof SignUpRoute
+  ListingsIdRoute: typeof ListingsIdRoute
+  OrdersIdRoute: typeof OrdersIdRoute
+  OrdersIndexRoute: typeof OrdersIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -66,6 +174,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sell': {
+      id: '/sell'
+      path: '/sell'
+      fullPath: '/sell'
+      preLoaderRoute: typeof SellRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sign-in': {
@@ -82,13 +197,82 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SignUpRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/listings/$id': {
+      id: '/listings/$id'
+      path: '/listings/$id'
+      fullPath: '/listings/$id'
+      preLoaderRoute: typeof ListingsIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/orders/': {
+      id: '/orders/'
+      path: '/orders'
+      fullPath: '/orders/'
+      preLoaderRoute: typeof OrdersIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/orders/$id': {
+      id: '/orders/$id'
+      path: '/orders/$id'
+      fullPath: '/orders/$id'
+      preLoaderRoute: typeof OrdersIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sell/': {
+      id: '/sell/'
+      path: '/'
+      fullPath: '/sell/'
+      preLoaderRoute: typeof SellIndexRouteImport
+      parentRoute: typeof SellRoute
+    }
+    '/sell/orders': {
+      id: '/sell/orders'
+      path: '/orders'
+      fullPath: '/sell/orders'
+      preLoaderRoute: typeof SellOrdersRouteImport
+      parentRoute: typeof SellRoute
+    }
+    '/sell/onboarding/': {
+      id: '/sell/onboarding/'
+      path: '/onboarding'
+      fullPath: '/sell/onboarding/'
+      preLoaderRoute: typeof SellOnboardingIndexRouteImport
+      parentRoute: typeof SellRoute
+    }
+    '/sell/onboarding/complete': {
+      id: '/sell/onboarding/complete'
+      path: '/onboarding/complete'
+      fullPath: '/sell/onboarding/complete'
+      preLoaderRoute: typeof SellOnboardingCompleteRouteImport
+      parentRoute: typeof SellRoute
+    }
   }
 }
 
+interface SellRouteChildren {
+  SellOrdersRoute: typeof SellOrdersRoute
+  SellIndexRoute: typeof SellIndexRoute
+  SellOnboardingCompleteRoute: typeof SellOnboardingCompleteRoute
+  SellOnboardingIndexRoute: typeof SellOnboardingIndexRoute
+}
+
+const SellRouteChildren: SellRouteChildren = {
+  SellOrdersRoute: SellOrdersRoute,
+  SellIndexRoute: SellIndexRoute,
+  SellOnboardingCompleteRoute: SellOnboardingCompleteRoute,
+  SellOnboardingIndexRoute: SellOnboardingIndexRoute,
+}
+
+const SellRouteWithChildren = SellRoute._addFileChildren(SellRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  SellRoute: SellRouteWithChildren,
   SignInRoute: SignInRoute,
   SignUpRoute: SignUpRoute,
+  ListingsIdRoute: ListingsIdRoute,
+  OrdersIdRoute: OrdersIdRoute,
+  OrdersIndexRoute: OrdersIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
