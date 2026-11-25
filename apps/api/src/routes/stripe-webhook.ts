@@ -1,10 +1,12 @@
 import { beginStripeEvent, completeStripeEvent, connectDatabase } from "@auctionhouse/db";
 import { Hono } from "hono";
 import Stripe from "stripe";
+import { createCloudflareMailer } from "../email/cloudflare-mailer";
 import { createStripe } from "../stripe/client";
 import { createStripeGateway } from "../stripe/gateway";
 import { closeDispute, openDispute, recordExternalRefund } from "../use-cases/disputes";
-import { abandonCheckout, settleCheckout } from "../use-cases/settle-checkout";
+import { notifyOrderPaid } from "../use-cases/notifications";
+import { abandonCheckout, SettlementOutcome, settleCheckout } from "../use-cases/settle-checkout";
 
 const SIGNATURE_HEADER = "stripe-signature";
 const DISPUTE_LOST = "lost";
@@ -50,9 +52,15 @@ export const stripeWebhook = new Hono<{ Bindings: Env }>().post("/", async (c) =
 
 	switch (event.type) {
 		case HandledEvent.CheckoutCompleted:
-		case HandledEvent.CheckoutAsyncPaymentSucceeded:
-			await settleCheckout(db, c.env.LISTING, c.env.CART, createStripeGateway(stripe), event.data.object.id);
+		case HandledEvent.CheckoutAsyncPaymentSucceeded: {
+			const session = event.data.object;
+			const outcome = await settleCheckout(db, c.env.LISTING, c.env.CART, createStripeGateway(stripe), session.id);
+			const mailer = createCloudflareMailer(c.env);
+			if (outcome === SettlementOutcome.Settled && mailer && session.client_reference_id) {
+				c.executionCtx.waitUntil(notifyOrderPaid(db, mailer, session.client_reference_id, c.env.BETTER_AUTH_URL));
+			}
 			break;
+		}
 		case HandledEvent.CheckoutExpired: {
 			const orderId = event.data.object.client_reference_id;
 			if (orderId) {

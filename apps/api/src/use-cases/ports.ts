@@ -101,3 +101,13 @@ export interface TextReview {
 export interface TextModerator {
 	review(text: string): Promise<TextReview>;
 }
+
+export interface EmailMessage {
+	readonly to: string;
+	readonly subject: string;
+	readonly text: string;
+}
+
+export interface Mailer {
+	send(message: EmailMessage): Promise<void>;
+}

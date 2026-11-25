@@ -7,6 +7,7 @@ import type { AppEnv } from "../context";
 import { requireAdmin } from "../middleware/admin";
 import { primaryDatabase } from "../middleware/database";
 import { requireUser } from "../middleware/session";
+import { createCloudflareMailer } from "../email/cloudflare-mailer";
 import { createEasyPostTracking } from "../shipping/easypost";
 import { createStripe } from "../stripe/client";
 import { createStripeGateway } from "../stripe/gateway";
@@ -18,6 +19,7 @@ import {
 	reportProblem,
 } from "../use-cases/fulfil-order";
 import { createPayoutScheduler } from "../workflows/payout-scheduler";
+import { notifyProblemReported, notifyShipped } from "../use-cases/notifications";
 import { reviewTaxExposure } from "../use-cases/tax-exposure";
 
 const RECONCILIATION_HISTORY = 30;
@@ -34,6 +36,10 @@ export const fulfilmentRoutes = new Hono<AppEnv>()
 			subOrderId: c.req.valid("param").id,
 			trackingNumber: c.req.valid("json").trackingNumber,
 		});
+		const mailer = createCloudflareMailer(c.env);
+		if (mailer) {
+			c.executionCtx.waitUntil(notifyShipped(c.var.db, mailer, c.req.valid("param").id, c.env.BETTER_AUTH_URL));
+		}
 		return c.json({ shipped: true });
 	})
 	.post("/sub-orders/:id/confirm-delivery", primaryDatabase, requireUser, zValidator("param", subOrderParam), async (c) => {
@@ -55,6 +61,12 @@ export const fulfilmentRoutes = new Hono<AppEnv>()
 				subOrderId: c.req.valid("param").id,
 				description: c.req.valid("json").description,
 			});
+			const mailer = createCloudflareMailer(c.env);
+			if (mailer) {
+				c.executionCtx.waitUntil(
+					notifyProblemReported(c.var.db, mailer, c.req.valid("param").id, c.env.BETTER_AUTH_URL),
+				);
+			}
 			return c.json({ reported: true });
 		},
 	)

@@ -94,6 +94,7 @@ export default Alchemy.Stack(
 					simple: { limit: 120, period: 60 },
 				}),
 				AI: Cloudflare.Workers.AI(),
+				EMAIL: Cloudflare.Email.SendEmail("Email"),
 				AI_GATEWAY_ID: aiGateway.gatewayId,
 				MESSAGE_RATE_LIMIT: Cloudflare.RateLimit("MESSAGE_RATE_LIMIT", {
 					namespaceId: 1003,

@@ -32,6 +32,9 @@ import {
 	reportProblem,
 } from "../src/use-cases/fulfil-order";
 import { closeDispute, DisputeOutcome, ExternalRefundOutcome, openDispute, recordExternalRefund } from "../src/use-cases/disputes";
+import { textToHtml } from "../src/email/cloudflare-mailer";
+import { notifyOrderPaid, notifyProblemReported, notifyShipped } from "../src/use-cases/notifications";
+import type { EmailMessage, Mailer } from "../src/use-cases/ports";
 import { payDueSubOrders } from "../src/use-cases/pay-due-sub-orders";
 import { reconcileLedger } from "../src/use-cases/reconcile-ledger";
 import { settleCheckout } from "../src/use-cases/settle-checkout";
@@ -651,5 +654,65 @@ describe("daily reconciliation", () => {
 				{ sourceId: `re_stray_${p.orderId}`, reason: DriftReason.MissingFromLedger, providerMinorUnits: -500, ledgerMinorUnits: 0 },
 			]);
 		});
+	});
+});
+
+describe("emails", () => {
+	const BASE_URL = "https://krimsy.example";
+	const outbox = () => {
+		const sent: EmailMessage[] = [];
+		const mailer: Mailer = {
+			async send(message) {
+				sent.push(message);
+			},
+		};
+		return { sent, mailer };
+	};
+
+	it("confirms a paid order to the buyer and tells the seller they made a sale", async () => {
+		await paidOrder(async (p) => {
+			const { sent, mailer } = outbox();
+			await notifyOrderPaid(p.db, mailer, p.orderId, BASE_URL);
+
+			expect(sent.map((message) => message.subject)).toEqual([
+				"Your Krimsy order is confirmed",
+				"You made a sale on Krimsy",
+			]);
+			expect(sent[0]?.to).toBe(`${p.buyerId}@example.com`);
+			expect(sent[0]?.text).toContain("You paid $38.00");
+			expect(sent[0]?.text).toContain(`${BASE_URL}/orders/${p.orderId}`);
+			expect(sent[1]?.to).toBe(`${p.sellerUserId}@example.com`);
+			expect(sent[1]?.text).toContain("Hand-thrown stoneware mug");
+			expect(sent[1]?.text).toContain("You will receive $35.34 after delivery");
+		});
+	});
+
+	it("tells the buyer when an order ships and the seller when a problem is reported", async () => {
+		await paidOrder(async (p) => {
+			const { sent, mailer } = outbox();
+			await markShipped(p.db, p.scheduler, null, { sellerUserId: p.sellerUserId, subOrderId: p.subOrderId, trackingNumber: "1Z999" });
+			await notifyShipped(p.db, mailer, p.subOrderId, BASE_URL);
+			await reportProblem(p.db, { buyerId: p.buyerId, subOrderId: p.subOrderId, description: "The handle arrived broken." });
+			await notifyProblemReported(p.db, mailer, p.subOrderId, BASE_URL);
+
+			expect(sent[0]).toMatchObject({ to: `${p.buyerId}@example.com`, subject: "Kiln and Clay shipped your order" });
+			expect(sent[0]?.text).toContain("Tracking number: 1Z999");
+			expect(sent[1]?.to).toBe(`${p.sellerUserId}@example.com`);
+			expect(sent[1]?.text).toContain('They wrote: "The handle arrived broken."');
+		});
+	});
+
+	it("does not fail the caller when an email cannot be sent, and escapes text for the HTML copy", async () => {
+		await paidOrder(async (p) => {
+			const failing: Mailer = {
+				async send() {
+					throw new Error("mail service unavailable");
+				},
+			};
+			await expect(notifyOrderPaid(p.db, failing, p.orderId, BASE_URL)).resolves.toBeUndefined();
+		});
+		expect(textToHtml("Hi <b>Sam</b> & co\nline two\n\nNext")).toBe(
+			"<p>Hi &lt;b&gt;Sam&lt;/b&gt; &amp; co<br>line two</p><p>Next</p>",
+		);
 	});
 });
