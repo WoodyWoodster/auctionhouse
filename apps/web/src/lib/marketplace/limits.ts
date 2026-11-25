@@ -16,6 +16,11 @@ export const TRACKING_LIMITS = {
   maxLength: 64,
 } as const
 
+export const PROBLEM_REPORT_LIMITS = {
+  descriptionMinLength: 10,
+  descriptionMaxLength: 2000,
+} as const
+
 export const SHIPPING_PROFILE_LIMITS = {
   nameMinLength: 2,
   nameMaxLength: 60,

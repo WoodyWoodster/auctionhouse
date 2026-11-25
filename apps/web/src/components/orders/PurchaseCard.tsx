@@ -1,10 +1,19 @@
 import { type Currency, SubOrderStatus } from '@auctionhouse/domain'
 import { AmountList } from '#/components/marketplace/AmountList'
+import { HoldNotice } from '#/components/marketplace/HoldNotice'
 import { LineItems } from '#/components/marketplace/LineItems'
 import { StatusBadge } from '#/components/marketplace/StatusBadge'
+import { useFocusRequest } from '#/lib/forms/use-focus-request'
+import {
+  canConfirmDelivery,
+  canReportProblem,
+  describePurchaseProgress,
+  purchaseHold,
+} from '#/lib/marketplace/fulfilment'
 import { PURCHASE_STATUS_LABEL } from '#/lib/marketplace/labels'
 import type { OrderLine, SubOrder } from '#/lib/marketplace/types'
 import { ConfirmDelivery } from './ConfirmDelivery'
+import { ReportProblem } from './ReportProblem'
 
 interface PurchaseCardProps {
   subOrder: SubOrder
@@ -13,7 +22,8 @@ interface PurchaseCardProps {
 }
 
 export function PurchaseCard({ subOrder, lines, currency }: PurchaseCardProps) {
-  const isShipped = subOrder.status === SubOrderStatus.Shipped
+  const progress = useFocusRequest<HTMLDivElement>()
+  const hold = purchaseHold(subOrder)
 
   return (
     <li className="flex flex-col gap-4 rounded-lg border bg-card p-5">
@@ -21,7 +31,7 @@ export function PurchaseCard({ subOrder, lines, currency }: PurchaseCardProps) {
         <LineItems lines={lines} />
         <StatusBadge
           label={PURCHASE_STATUS_LABEL[subOrder.status]}
-          needsAction={isShipped}
+          needsAction={subOrder.status === SubOrderStatus.Shipped}
         />
       </div>
       <AmountList
@@ -42,7 +52,30 @@ export function PurchaseCard({ subOrder, lines, currency }: PurchaseCardProps) {
           <span className="break-all">{subOrder.trackingNumber}</span>
         </p>
       ) : null}
-      {isShipped ? <ConfirmDelivery subOrderId={subOrder.id} /> : null}
+      <div
+        ref={progress.targetRef}
+        tabIndex={-1}
+        role="status"
+        className="rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+      >
+        {hold === null ? (
+          <p className="max-w-prose">{describePurchaseProgress(subOrder)}</p>
+        ) : (
+          <HoldNotice hold={hold} />
+        )}
+      </div>
+      {canConfirmDelivery(subOrder) ? (
+        <ConfirmDelivery
+          subOrderId={subOrder.id}
+          onConfirmed={progress.requestFocus}
+        />
+      ) : null}
+      {canReportProblem(subOrder) ? (
+        <ReportProblem
+          subOrderId={subOrder.id}
+          onReported={progress.requestFocus}
+        />
+      ) : null}
     </li>
   )
 }

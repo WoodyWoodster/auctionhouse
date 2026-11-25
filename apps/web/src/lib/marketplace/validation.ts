@@ -3,6 +3,7 @@ import type { FieldValidator } from '#/lib/forms/use-form'
 import { formatMoney, parseDollars } from '#/lib/money'
 import {
   LISTING_LIMITS,
+  PROBLEM_REPORT_LIMITS,
   SELLER_LIMITS,
   SHIPPING_PROFILE_LIMITS,
   TRACKING_LIMITS,
@@ -70,6 +71,12 @@ export const validateTrackingNumber = lengthBetween(
   TRACKING_LIMITS.minLength,
   TRACKING_LIMITS.maxLength,
   'Enter the tracking number from your carrier.',
+)
+
+export const validateProblemDescription = lengthBetween(
+  PROBLEM_REPORT_LIMITS.descriptionMinLength,
+  PROBLEM_REPORT_LIMITS.descriptionMaxLength,
+  'Describe what went wrong.',
 )
 
 export const validateShippingProfileName = lengthBetween(

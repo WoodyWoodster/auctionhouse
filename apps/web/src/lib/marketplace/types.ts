@@ -4,6 +4,7 @@ import type {
   AttributeType,
   AttributeValues,
   Currency,
+  DeliverySource,
   ListingCondition,
   ListingStatus,
   OrderStatus,
@@ -235,11 +236,22 @@ export interface ShippingProfile {
   priceMinorUnits: number
 }
 
+export interface PostalAddress {
+  name: string
+  line1: string
+  line2: string | null
+  city: string
+  state: string | null
+  postalCode: string
+  country: string
+}
+
 export interface Order {
   id: string
   status: OrderStatus
   currency: Currency
   totalMinorUnits: number
+  deliveryAddress: PostalAddress | null
   createdAt: string
 }
 
@@ -252,6 +264,11 @@ export interface SubOrder {
   commissionMinorUnits: number
   sellerTransferMinorUnits: number
   trackingNumber: string | null
+  shippedAt: string | null
+  deliveredAt: string | null
+  deliverySource: DeliverySource | null
+  problemReportedAt: string | null
+  problemDescription: string | null
   createdAt: string
 }
 
@@ -273,6 +290,7 @@ export interface OrderDetails {
 export interface Sale {
   subOrder: SubOrder
   lines: OrderLine[]
+  shipTo: PostalAddress | null
 }
 
 export interface SellerDashboard {

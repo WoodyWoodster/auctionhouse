@@ -10,6 +10,7 @@ import type { ReactNode } from 'react'
 import { NotFoundPage } from '#/components/site/PageMessage'
 import { SiteFooter } from '#/components/site/SiteFooter'
 import { SiteHeader } from '#/components/site/SiteHeader'
+import { useLiveCart } from '#/lib/marketplace/use-live-cart'
 import { getShell } from '#/lib/shell.functions'
 import { SITE } from '#/lib/site'
 import appCss from '../styles.css?url'
@@ -58,6 +59,7 @@ function RootDocument({ children }: { children: ReactNode }) {
 
 function RootLayout() {
   const { user, cart, verticals } = Route.useLoaderData()
+  useLiveCart(user !== null)
 
   return (
     <>

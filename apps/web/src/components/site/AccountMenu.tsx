@@ -1,19 +1,18 @@
-import { useRouter } from '@tanstack/react-router'
 import { useState } from 'react'
 import { Button } from '#/components/ui/button'
 import { authClient } from '#/lib/auth/client'
 import type { SessionUser } from '#/lib/auth/session'
+import { ROUTES } from '#/lib/site'
 
 export function AccountMenu({ user }: { user: SessionUser }) {
-  const router = useRouter()
   const [isSigningOut, setIsSigningOut] = useState(false)
 
   async function signOut() {
     setIsSigningOut(true)
     try {
       await authClient.signOut()
-    } finally {
-      await router.invalidate()
+      window.location.assign(ROUTES.home)
+    } catch {
       setIsSigningOut(false)
     }
   }

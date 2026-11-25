@@ -29,8 +29,10 @@ export const API_PATH = {
   cartItems: path('cart', 'items'),
   cartItem: (listingId: string) => path('cart', 'items', listingId),
   cartCheckout: path('cart', 'checkout'),
+  cartLive: path('cart', 'live'),
   orders: path('orders'),
   order: (id: string) => path('orders', id),
   shipSubOrder: (id: string) => path('sub-orders', id, 'ship'),
   confirmDelivery: (id: string) => path('sub-orders', id, 'confirm-delivery'),
+  reportProblem: (id: string) => path('sub-orders', id, 'report-problem'),
 } as const

@@ -4,6 +4,7 @@ import {
   type AttributeValue,
   type AttributeValues,
   Currency,
+  DeliverySource,
   ListingCondition,
   ListingStatus,
   OrderStatus,
@@ -31,6 +32,7 @@ import type {
   Order,
   OrderDetails,
   OrderLine,
+  PostalAddress,
   Sale,
   Seller,
   ShippingProfile,
@@ -108,6 +110,16 @@ function oneOf<Value extends string>(
     throw new MalformedResponseError(key)
   }
   return match
+}
+
+function optionalOneOf<Value extends string>(
+  allowed: Readonly<Record<string, Value>>,
+  source: Fields,
+  key: string,
+): Value | null {
+  return source[key] === null || source[key] === undefined
+    ? null
+    : oneOf(allowed, source, key)
 }
 
 function list<Item>(
@@ -222,6 +234,39 @@ function readSeller(value: unknown): Seller {
   }
 }
 
+function readPostalAddress(value: unknown): PostalAddress {
+  const source = fields(value, 'shipTo')
+  return {
+    name: text(source, 'name'),
+    line1: text(source, 'line1'),
+    line2: optionalText(source, 'line2'),
+    city: text(source, 'city'),
+    state: optionalText(source, 'state'),
+    postalCode: text(source, 'postalCode'),
+    country: text(source, 'country'),
+  }
+}
+
+function readDeliveryAddress(source: Fields): PostalAddress | null {
+  const name = optionalText(source, 'shippingName')
+  const line1 = optionalText(source, 'shippingLine1')
+  const city = optionalText(source, 'shippingCity')
+  const postalCode = optionalText(source, 'shippingPostalCode')
+  const country = optionalText(source, 'shippingCountry')
+  if (!name || !line1 || !city || !postalCode || !country) {
+    return null
+  }
+  return {
+    name,
+    line1,
+    line2: optionalText(source, 'shippingLine2'),
+    city,
+    state: optionalText(source, 'shippingState'),
+    postalCode,
+    country,
+  }
+}
+
 function readOrder(value: unknown): Order {
   const source = fields(value, 'order')
   return {
@@ -229,6 +274,7 @@ function readOrder(value: unknown): Order {
     status: oneOf(OrderStatus, source, 'status'),
     currency: oneOf(Currency, source, 'currency'),
     totalMinorUnits: integer(source, 'totalMinorUnits'),
+    deliveryAddress: readDeliveryAddress(source),
     createdAt: text(source, 'createdAt'),
   }
 }
@@ -244,6 +290,11 @@ function readSubOrder(value: unknown): SubOrder {
     commissionMinorUnits: integer(source, 'commissionMinorUnits'),
     sellerTransferMinorUnits: integer(source, 'sellerTransferMinorUnits'),
     trackingNumber: optionalText(source, 'trackingNumber'),
+    shippedAt: optionalText(source, 'shippedAt'),
+    deliveredAt: optionalText(source, 'deliveredAt'),
+    deliverySource: optionalOneOf(DeliverySource, source, 'deliverySource'),
+    problemReportedAt: optionalText(source, 'problemReportedAt'),
+    problemDescription: optionalText(source, 'problemDescription'),
     createdAt: text(source, 'createdAt'),
   }
 }
@@ -265,6 +316,10 @@ function readSale(value: unknown): Sale {
   return {
     subOrder: readSubOrder(source.subOrder),
     lines: list(source, 'lines', readOrderLine),
+    shipTo:
+      source.shipTo === null || source.shipTo === undefined
+        ? null
+        : readPostalAddress(source.shipTo),
   }
 }
 
@@ -456,6 +511,10 @@ export function readPayableBody(body: unknown): boolean {
 
 export function readErrorCode(body: unknown): string | null {
   return isFields(body) && typeof body.error === 'string' ? body.error : null
+}
+
+export function readMessageType(body: unknown): string | null {
+  return isFields(body) && typeof body.type === 'string' ? body.type : null
 }
 
 export function readErrorDetails(body: unknown): unknown {

@@ -7,20 +7,31 @@ import {
 } from '#/lib/marketplace/buying'
 import { useApiAction } from '#/lib/marketplace/use-api-action'
 
-export function ConfirmDelivery({ subOrderId }: { subOrderId: string }) {
+interface ConfirmDeliveryProps {
+  subOrderId: string
+  onConfirmed: () => void
+}
+
+export function ConfirmDelivery({
+  subOrderId,
+  onConfirmed,
+}: ConfirmDeliveryProps) {
   const router = useRouter()
   const confirm = useApiAction({
     request: () => confirmDelivery(subOrderId),
     describeFailure: describeConfirmFailure,
-    onSuccess: () => router.invalidate(),
+    onSuccess: async () => {
+      await router.invalidate()
+      onConfirmed()
+    },
     onFailure: () => router.invalidate(),
   })
 
   return (
     <div className="flex flex-col items-start gap-3">
       <p className="max-w-prose text-sm text-muted-foreground">
-        Confirm only when the item has arrived. Confirming releases your
-        payment to the seller.
+        Confirm only when the item has arrived and is as described.
+        Confirming pays the seller straight away and cannot be undone.
       </p>
       <Button
         size="lg"

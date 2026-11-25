@@ -1,8 +1,11 @@
 import { Currency, SubOrderStatus } from '@auctionhouse/domain'
 import { AmountList } from '#/components/marketplace/AmountList'
+import { HoldNotice } from '#/components/marketplace/HoldNotice'
 import { LineItems } from '#/components/marketplace/LineItems'
+import { PostalAddress } from '#/components/marketplace/PostalAddress'
 import { StatusBadge } from '#/components/marketplace/StatusBadge'
 import { formatDate } from '#/lib/dates'
+import { describeSalePayout, saleHold } from '#/lib/marketplace/fulfilment'
 import { SALE_STATUS_LABEL } from '#/lib/marketplace/labels'
 import type { Sale } from '#/lib/marketplace/types'
 import { ShipForm } from './ShipForm'
@@ -10,7 +13,8 @@ import { ShipForm } from './ShipForm'
 const SALE_CURRENCY = Currency.USD
 
 export function SaleCard({ sale }: { sale: Sale }) {
-  const { subOrder, lines } = sale
+  const { subOrder, lines, shipTo } = sale
+  const hold = saleHold(subOrder)
   const awaitsShipping = subOrder.status === SubOrderStatus.Paid
 
   return (
@@ -49,6 +53,18 @@ export function SaleCard({ sale }: { sale: Sale }) {
           <span className="break-all">{subOrder.trackingNumber}</span>
         </p>
       ) : null}
+      <PostalAddress
+        heading="Ship to"
+        address={shipTo}
+        missingNote="No delivery address was collected for this sale."
+      />
+      <div role="status">
+        {hold === null ? (
+          <p className="max-w-prose text-sm">{describeSalePayout(subOrder)}</p>
+        ) : (
+          <HoldNotice hold={hold} />
+        )}
+      </div>
       {awaitsShipping ? <ShipForm subOrderId={subOrder.id} /> : null}
     </li>
   )

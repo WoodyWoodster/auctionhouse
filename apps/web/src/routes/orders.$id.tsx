@@ -6,6 +6,7 @@ import {
   useRouter,
 } from '@tanstack/react-router'
 import { useCallback } from 'react'
+import { PostalAddress } from '#/components/marketplace/PostalAddress'
 import { PaymentPending } from '#/components/orders/PaymentPending'
 import { PurchaseCard } from '#/components/orders/PurchaseCard'
 import { requireSignedIn } from '#/lib/auth/redirect'
@@ -65,6 +66,13 @@ function OrderPage() {
         <p role="status" className="text-lg">
           This order was cancelled before payment, so you were not charged.
         </p>
+      ) : null}
+      {order.status === OrderStatus.Paid ? (
+        <PostalAddress
+          heading="Delivery address"
+          address={order.deliveryAddress}
+          missingNote="No delivery address was collected for this order."
+        />
       ) : null}
       <ul className="flex flex-col gap-4">
         {subOrders.map((subOrder) => (
