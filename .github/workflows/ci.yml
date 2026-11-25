@@ -65,4 +65,4 @@ jobs:
               "$SITE_URL$path"
           done
         env:
-          SITE_URL: https://auctionhouse-web.auctionhouse-web.workers.dev
+          SITE_URL: https://krimsy.com
