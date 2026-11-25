@@ -15,6 +15,8 @@ const PAYOUT_SWEEP_CRON = "17 * * * *";
 const RECONCILIATION_CRON = "41 9 * * *";
 const NOT_CONFIGURED = Redacted.make("");
 const POSTGRES_DEFAULT_PORT = 5432;
+const PRIMARY_POOL_SIZE = 8;
+const READ_POOL_SIZE = 5;
 const DEVELOPMENT_STAGE = "dev";
 const LOCAL_DATABASE = {
 	scheme: "postgres",
@@ -56,11 +58,13 @@ export default Alchemy.Stack(
 			name: named("auctionhouse-db"),
 			origin,
 			caching: { disabled: true },
+			originConnectionLimit: PRIMARY_POOL_SIZE,
 			dev: LOCAL_DATABASE,
 		});
 		const readDatabase = yield* Cloudflare.Hyperdrive.Connection("ReadDatabase", {
 			name: named("auctionhouse-db-read"),
 			origin,
+			originConnectionLimit: READ_POOL_SIZE,
 			dev: LOCAL_DATABASE,
 		});
 
