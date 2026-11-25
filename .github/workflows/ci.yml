@@ -54,3 +54,12 @@ jobs:
           BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
           STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
           STRIPE_WEBHOOK_SECRET: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
+      - name: Check the deployed pages load
+        run: |
+          for path in / /sign-in; do
+            curl --fail --silent --show-error --output /dev/null \
+              --retry 5 --retry-delay 5 --retry-all-errors \
+              "$SITE_URL$path"
+          done
+        env:
+          SITE_URL: https://auctionhouse-web.auctionhouse-web.workers.dev

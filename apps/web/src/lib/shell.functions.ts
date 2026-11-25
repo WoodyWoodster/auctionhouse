@@ -1,5 +1,6 @@
 import { createServerFn } from '@tanstack/react-start'
-import { type SessionUser, getSessionUser } from '#/lib/auth/session.functions'
+import type { SessionUser } from '#/lib/auth/session'
+import { loadSessionUser } from '#/lib/auth/session.server'
 import { API_PATH } from '#/lib/marketplace/api-paths'
 import { getAuthed } from '#/lib/marketplace/api.server'
 import { cartListingIds } from '#/lib/marketplace/cart'
@@ -27,7 +28,7 @@ async function loadCartSnapshot(): Promise<CartSnapshot | null> {
 
 export const getShell = createServerFn({ method: 'GET' }).handler(
   async (): Promise<Shell> => {
-    const user = await getSessionUser()
+    const user = await loadSessionUser()
     return { user, cart: user === null ? null : await loadCartSnapshot() }
   },
 )

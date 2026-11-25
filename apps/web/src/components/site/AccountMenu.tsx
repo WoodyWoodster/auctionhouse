@@ -2,7 +2,7 @@ import { useRouter } from '@tanstack/react-router'
 import { useState } from 'react'
 import { Button } from '#/components/ui/button'
 import { authClient } from '#/lib/auth/client'
-import type { SessionUser } from '#/lib/auth/session.functions'
+import type { SessionUser } from '#/lib/auth/session'
 
 export function AccountMenu({ user }: { user: SessionUser }) {
   const router = useRouter()

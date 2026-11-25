@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import type { SessionUser } from '#/lib/auth/session.functions'
+import type { SessionUser } from '#/lib/auth/session'
 import { CONTAINER_CLASS } from '#/lib/layout'
 import { ROUTES, SITE } from '#/lib/site'
 import { cn } from '#/lib/utils'
