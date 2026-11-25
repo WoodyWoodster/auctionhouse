@@ -42,7 +42,13 @@ function cartOf(carts: Carts, userId: string) {
 	return carts.get(carts.idFromName(userId));
 }
 
-export async function addToCart(db: Database, carts: Carts, userId: string, listingId: string): Promise<void> {
+export async function addToCart(
+	db: Database,
+	carts: Carts,
+	stock: Listings,
+	userId: string,
+	listingId: string,
+): Promise<void> {
 	const listing = await findListingById(db, listingId);
 	if (!listing || listing.status !== ListingStatus.Active) {
 		throw new UseCaseError(UseCaseErrorCode.ListingNotFound);
@@ -54,10 +60,12 @@ export async function addToCart(db: Database, carts: Carts, userId: string, list
 	if ((await cartOf(carts, userId).add(listingId)) === CartAddOutcome.Full) {
 		throw new UseCaseError(UseCaseErrorCode.CartFull);
 	}
+	await stock.get(stock.idFromName(listingId)).watch(userId);
 }
 
-export async function removeFromCart(carts: Carts, userId: string, listingId: string): Promise<void> {
+export async function removeFromCart(carts: Carts, stock: Listings, userId: string, listingId: string): Promise<void> {
 	await cartOf(carts, userId).remove([listingId]);
+	await stock.get(stock.idFromName(listingId)).unwatch(userId);
 }
 
 async function reservedByOthers(stock: Listings, listings: readonly Listing[], userId: string): Promise<Set<string>> {

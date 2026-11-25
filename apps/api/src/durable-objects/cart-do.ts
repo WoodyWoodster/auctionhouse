@@ -8,6 +8,17 @@ export const CartAddOutcome = {
 } as const;
 export type CartAddOutcome = (typeof CartAddOutcome)[keyof typeof CartAddOutcome];
 
+export const CartMessage = {
+	Changed: "changed",
+} as const;
+
+const MAX_LIVE_CONNECTIONS = 8;
+const UPGRADE_HEADER = "upgrade";
+const WEBSOCKET_PROTOCOL = "websocket";
+const SWITCHING_PROTOCOLS = 101;
+const NORMAL_CLOSURE = 1000;
+const TRY_AGAIN_LATER = 1013;
+
 type LineRow = { listing_id: string };
 type CountRow = { total: number };
 
@@ -22,7 +33,42 @@ export class CartDO extends DurableObject<Env> {
 		`);
 	}
 
+	override async fetch(request: Request): Promise<Response> {
+		if (request.headers.get(UPGRADE_HEADER)?.toLowerCase() !== WEBSOCKET_PROTOCOL) {
+			return new Response(null, { status: 426 });
+		}
+		const { 0: client, 1: server } = new WebSocketPair();
+		this.ctx.acceptWebSocket(server);
+		if (this.ctx.getWebSockets().length > MAX_LIVE_CONNECTIONS) {
+			server.close(TRY_AGAIN_LATER);
+		}
+		return new Response(null, { status: SWITCHING_PROTOCOLS, webSocket: client });
+	}
+
+	override webSocketClose(socket: WebSocket): void {
+		socket.close(NORMAL_CLOSURE);
+	}
+
+	async notifyChanged(): Promise<void> {
+		const message = JSON.stringify({ type: CartMessage.Changed });
+		for (const socket of this.ctx.getWebSockets()) {
+			try {
+				socket.send(message);
+			} catch {
+				socket.close(NORMAL_CLOSURE);
+			}
+		}
+	}
+
 	async add(listingId: string): Promise<CartAddOutcome> {
+		const outcome = this.insertLine(listingId);
+		if (outcome === CartAddOutcome.Added) {
+			await this.notifyChanged();
+		}
+		return outcome;
+	}
+
+	private insertLine(listingId: string): CartAddOutcome {
 		return this.ctx.storage.transactionSync((): CartAddOutcome => {
 			const existing = this.ctx.storage.sql
 				.exec<LineRow>("SELECT listing_id FROM lines WHERE listing_id = ?", listingId)
@@ -45,6 +91,7 @@ export class CartDO extends DurableObject<Env> {
 				this.ctx.storage.sql.exec("DELETE FROM lines WHERE listing_id = ?", listingId);
 			}
 		});
+		await this.notifyChanged();
 	}
 
 	async list(): Promise<string[]> {

@@ -23,6 +23,9 @@ type QuantityRow = { quantity: number };
 type HeldRow = { held: number };
 type HoldRow = { quantity: number; state: HoldState; expires_at: number };
 type NextExpiryRow = { next_expiry: number | null };
+type WatcherRow = { cart_id: string };
+
+const MAX_WATCHERS = 500;
 
 function assertPositiveInteger(value: number, label: string): void {
 	if (!Number.isSafeInteger(value) || value <= 0) {
@@ -45,6 +48,10 @@ export class ListingDO extends DurableObject<Env> {
 				state TEXT NOT NULL,
 				expires_at INTEGER NOT NULL
 			);
+			CREATE TABLE IF NOT EXISTS watchers (
+				cart_id TEXT PRIMARY KEY,
+				added_at INTEGER NOT NULL
+			);
 			INSERT OR IGNORE INTO stock (id, quantity) VALUES (1, 0);
 		`);
 	}
@@ -54,6 +61,7 @@ export class ListingDO extends DurableObject<Env> {
 			throw new RangeError("quantity must be a non-negative integer");
 		}
 		this.ctx.storage.sql.exec("UPDATE stock SET quantity = ? WHERE id = 1", quantity);
+		this.tellWatchers();
 		return this.readStatus(Date.now());
 	}
 
@@ -86,6 +94,9 @@ export class ListingDO extends DurableObject<Env> {
 		});
 
 		await this.scheduleNextExpiry();
+		if (result.outcome === HoldOutcome.Held) {
+			this.tellWatchers(request.cartId);
+		}
 		return result;
 	}
 
@@ -109,6 +120,7 @@ export class ListingDO extends DurableObject<Env> {
 		});
 
 		await this.scheduleNextExpiry();
+		this.tellWatchers();
 		return outcome;
 	}
 
@@ -121,11 +133,13 @@ export class ListingDO extends DurableObject<Env> {
 			this.ctx.storage.sql.exec("UPDATE stock SET quantity = quantity + ? WHERE id = 1", hold.quantity);
 			this.ctx.storage.sql.exec("DELETE FROM holds WHERE id = ?", holdId);
 		});
+		this.tellWatchers();
 	}
 
 	async release(holdId: string): Promise<void> {
 		this.ctx.storage.sql.exec("DELETE FROM holds WHERE id = ? AND state = ?", holdId, HoldState.Active);
 		await this.scheduleNextExpiry();
+		this.tellWatchers();
 	}
 
 	async status(): Promise<ListingStatus> {
@@ -148,6 +162,34 @@ export class ListingDO extends DurableObject<Env> {
 	override async alarm(): Promise<void> {
 		this.deleteExpiredHolds(Date.now());
 		await this.scheduleNextExpiry();
+		this.tellWatchers();
+	}
+
+	async watch(cartId: string): Promise<void> {
+		this.ctx.storage.sql.exec("INSERT OR REPLACE INTO watchers (cart_id, added_at) VALUES (?, ?)", cartId, Date.now());
+		this.ctx.storage.sql.exec(
+			"DELETE FROM watchers WHERE cart_id NOT IN (SELECT cart_id FROM watchers ORDER BY added_at DESC LIMIT ?)",
+			MAX_WATCHERS,
+		);
+	}
+
+	async unwatch(cartId: string): Promise<void> {
+		this.ctx.storage.sql.exec("DELETE FROM watchers WHERE cart_id = ?", cartId);
+	}
+
+	private tellWatchers(exceptCartId?: string): void {
+		const watchers = this.ctx.storage.sql
+			.exec<WatcherRow>("SELECT cart_id FROM watchers")
+			.toArray()
+			.filter((row) => row.cart_id !== exceptCartId);
+		if (watchers.length === 0) {
+			return;
+		}
+		this.ctx.waitUntil(
+			Promise.allSettled(
+				watchers.map((row) => this.env.CART.get(this.env.CART.idFromName(row.cart_id)).notifyChanged()),
+			),
+		);
 	}
 
 	private findHold(holdId: string): HoldRow | undefined {

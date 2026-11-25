@@ -32,12 +32,15 @@ async function cartResponse(c: { var: AppEnv["Variables"]; env: Env }) {
 
 export const cartRoutes = new Hono<AppEnv>()
 	.get("/", primaryDatabase, requireUser, async (c) => c.json({ cart: await cartResponse(c) }))
+	.get("/live", primaryDatabase, requireUser, (c) =>
+		c.env.CART.get(c.env.CART.idFromName(c.var.user.id)).fetch(c.req.raw),
+	)
 	.post("/items", primaryDatabase, requireUser, zValidator("json", itemBody), async (c) => {
-		await addToCart(c.var.db, c.env.CART, c.var.user.id, c.req.valid("json").listingId);
+		await addToCart(c.var.db, c.env.CART, c.env.LISTING, c.var.user.id, c.req.valid("json").listingId);
 		return c.json({ cart: await cartResponse(c) }, 201);
 	})
 	.delete("/items/:listingId", primaryDatabase, requireUser, zValidator("param", itemParam), async (c) => {
-		await removeFromCart(c.env.CART, c.var.user.id, c.req.valid("param").listingId);
+		await removeFromCart(c.env.CART, c.env.LISTING, c.var.user.id, c.req.valid("param").listingId);
 		return c.json({ cart: await cartResponse(c) });
 	})
 	.post("/checkout", primaryDatabase, requireUser, async (c) => {
