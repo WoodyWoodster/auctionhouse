@@ -1,0 +1,2 @@
+ALTER TABLE "sub_order" DROP CONSTRAINT "sub_order_status_valid";--> statement-breakpoint
+ALTER TABLE "sub_order" ADD CONSTRAINT "sub_order_status_valid" CHECK ("status" in ('pending', 'paid', 'shipped', 'delivered', 'paying_out', 'paid_out', 'refunding', 'refunded', 'cancelled'));

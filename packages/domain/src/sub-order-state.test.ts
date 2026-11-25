@@ -3,12 +3,13 @@ import { SubOrderStatus } from "./marketplace";
 import { assertTransition, canTransition } from "./sub-order-state";
 
 describe("sub-order transitions", () => {
-	it("follows the paid, shipped, delivered, paid-out path", () => {
+	it("follows the paid, shipped, delivered, paying-out, paid-out path", () => {
 		const path = [
 			SubOrderStatus.Pending,
 			SubOrderStatus.Paid,
 			SubOrderStatus.Shipped,
 			SubOrderStatus.Delivered,
+			SubOrderStatus.PayingOut,
 			SubOrderStatus.PaidOut,
 		];
 		for (let i = 0; i < path.length - 1; i++) {
@@ -19,14 +20,27 @@ describe("sub-order transitions", () => {
 		}
 	});
 
-	it("cannot pay out before delivery", () => {
-		expect(canTransition(SubOrderStatus.Paid, SubOrderStatus.PaidOut)).toBe(false);
-		expect(canTransition(SubOrderStatus.Shipped, SubOrderStatus.PaidOut)).toBe(false);
+	it("cannot start paying out before delivery", () => {
+		expect(canTransition(SubOrderStatus.Paid, SubOrderStatus.PayingOut)).toBe(false);
+		expect(canTransition(SubOrderStatus.Shipped, SubOrderStatus.PayingOut)).toBe(false);
+		expect(canTransition(SubOrderStatus.Delivered, SubOrderStatus.PaidOut)).toBe(false);
 	});
 
-	it("allows a refund at any point after payment, including after payout", () => {
+	it("lets a refund be claimed at any settled point after payment, including after payout", () => {
 		for (const from of [SubOrderStatus.Paid, SubOrderStatus.Shipped, SubOrderStatus.Delivered, SubOrderStatus.PaidOut]) {
-			expect(canTransition(from, SubOrderStatus.Refunded)).toBe(true);
+			expect(canTransition(from, SubOrderStatus.Refunding)).toBe(true);
+		}
+	});
+
+	it("never lets a refund and a payout be in progress together", () => {
+		expect(canTransition(SubOrderStatus.PayingOut, SubOrderStatus.Refunding)).toBe(false);
+		expect(canTransition(SubOrderStatus.Refunding, SubOrderStatus.PayingOut)).toBe(false);
+		expect(canTransition(SubOrderStatus.Refunding, SubOrderStatus.PaidOut)).toBe(false);
+	});
+
+	it("only reaches refunded through refunding", () => {
+		for (const from of Object.values(SubOrderStatus)) {
+			expect(canTransition(from, SubOrderStatus.Refunded)).toBe(from === SubOrderStatus.Refunding);
 		}
 	});
 

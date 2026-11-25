@@ -71,29 +71,42 @@ export async function confirmDelivery(
 export async function payOutSubOrder(db: Database, payments: PaymentsGateway, subOrderId: string): Promise<void> {
 	const context = await requireSubOrder(db, subOrderId);
 	const { subOrder, order } = context;
-	if (subOrder.status !== SubOrderStatus.Delivered) {
+	const resuming = subOrder.status === SubOrderStatus.PayingOut;
+	if (!resuming && subOrder.status !== SubOrderStatus.Delivered) {
 		throw new UseCaseError(UseCaseErrorCode.SubOrderWrongState);
 	}
 	const seller = await findSellerById(db, subOrder.sellerId);
 	if (!seller?.stripeAccountId || !seller.transfersActive) {
 		throw new UseCaseError(UseCaseErrorCode.SellerNotReady);
 	}
+	const chargeId = requireChargeId(context);
 
-	const transferId = await payments.transfer({
-		stripeAccountId: seller.stripeAccountId,
-		amountMinorUnits: subOrder.sellerTransferMinorUnits,
-		currency: order.currency,
-		orderId: order.id,
-		chargeId: requireChargeId(context),
-		idempotencyKey: `payout:${subOrder.id}`,
-	});
-	const moved = await transitionSubOrder(db, subOrder.id, SubOrderStatus.Delivered, SubOrderStatus.PaidOut, {
+	if (!resuming) {
+		const claimed = await transitionSubOrder(db, subOrder.id, SubOrderStatus.Delivered, SubOrderStatus.PayingOut);
+		if (!claimed) {
+			throw new UseCaseError(UseCaseErrorCode.SubOrderWrongState);
+		}
+	}
+
+	let transferId: string;
+	try {
+		transferId = await payments.transfer({
+			stripeAccountId: seller.stripeAccountId,
+			amountMinorUnits: subOrder.sellerTransferMinorUnits,
+			currency: order.currency,
+			orderId: order.id,
+			chargeId,
+			idempotencyKey: `payout:${subOrder.id}`,
+		});
+	} catch (error) {
+		await transitionSubOrder(db, subOrder.id, SubOrderStatus.PayingOut, SubOrderStatus.Delivered);
+		throw error;
+	}
+
+	await transitionSubOrder(db, subOrder.id, SubOrderStatus.PayingOut, SubOrderStatus.PaidOut, {
 		stripeTransferId: transferId,
 		paidOutAt: new Date(),
 	});
-	if (!moved) {
-		return;
-	}
 	await insertLedgerEntries(db, [
 		{
 			orderId: order.id,
@@ -107,19 +120,44 @@ export async function payOutSubOrder(db: Database, payments: PaymentsGateway, su
 }
 
 export async function refundSubOrder(db: Database, payments: PaymentsGateway, subOrderId: string): Promise<void> {
-	const context = await requireSubOrder(db, subOrderId);
-	const { subOrder, order } = context;
-	if (!canTransition(subOrder.status, SubOrderStatus.Refunded)) {
-		throw new UseCaseError(UseCaseErrorCode.SubOrderWrongState);
+	const before = await requireSubOrder(db, subOrderId);
+	const chargeId = requireChargeId(before);
+	if (before.subOrder.status !== SubOrderStatus.Refunding) {
+		if (!canTransition(before.subOrder.status, SubOrderStatus.Refunding)) {
+			throw new UseCaseError(UseCaseErrorCode.SubOrderWrongState);
+		}
+		const claimed = await transitionSubOrder(db, subOrderId, before.subOrder.status, SubOrderStatus.Refunding);
+		if (!claimed) {
+			throw new UseCaseError(UseCaseErrorCode.SubOrderWrongState);
+		}
 	}
+
+	const { subOrder, order } = await requireSubOrder(db, subOrderId);
 	const gross = subOrder.itemsMinorUnits + subOrder.shippingMinorUnits;
+	const entries: NewLedgerEntry[] = [];
+
+	if (subOrder.stripeTransferId) {
+		const reversalId = await payments.reverseTransfer({
+			transferId: subOrder.stripeTransferId,
+			amountMinorUnits: subOrder.sellerTransferMinorUnits,
+			idempotencyKey: `reversal:${subOrder.id}`,
+		});
+		entries.push({
+			orderId: order.id,
+			subOrderId: subOrder.id,
+			type: LedgerEntryType.TransferReversal,
+			currency: order.currency,
+			amountMinorUnits: subOrder.sellerTransferMinorUnits,
+			stripeObjectId: reversalId,
+		});
+	}
 
 	const refundId = await payments.refund({
-		chargeId: requireChargeId(context),
+		chargeId,
 		amountMinorUnits: gross,
 		idempotencyKey: `refund:${subOrder.id}`,
 	});
-	const entries: NewLedgerEntry[] = [
+	entries.push(
 		{
 			orderId: order.id,
 			subOrderId: subOrder.id,
@@ -136,26 +174,8 @@ export async function refundSubOrder(db: Database, payments: PaymentsGateway, su
 			amountMinorUnits: -subOrder.commissionMinorUnits,
 			stripeObjectId: `${refundId}:commission`,
 		},
-	];
-	if (subOrder.status === SubOrderStatus.PaidOut && subOrder.stripeTransferId) {
-		const reversalId = await payments.reverseTransfer({
-			transferId: subOrder.stripeTransferId,
-			amountMinorUnits: subOrder.sellerTransferMinorUnits,
-			idempotencyKey: `reversal:${subOrder.id}`,
-		});
-		entries.push({
-			orderId: order.id,
-			subOrderId: subOrder.id,
-			type: LedgerEntryType.TransferReversal,
-			currency: order.currency,
-			amountMinorUnits: subOrder.sellerTransferMinorUnits,
-			stripeObjectId: reversalId,
-		});
-	}
+	);
 
-	const moved = await transitionSubOrder(db, subOrder.id, subOrder.status, SubOrderStatus.Refunded);
-	if (!moved) {
-		throw new UseCaseError(UseCaseErrorCode.SubOrderWrongState);
-	}
 	await insertLedgerEntries(db, entries);
+	await transitionSubOrder(db, subOrder.id, SubOrderStatus.Refunding, SubOrderStatus.Refunded);
 }

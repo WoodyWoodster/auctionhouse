@@ -2,10 +2,12 @@ import { SubOrderStatus } from "./marketplace";
 
 const ALLOWED: Readonly<Record<SubOrderStatus, readonly SubOrderStatus[]>> = {
 	[SubOrderStatus.Pending]: [SubOrderStatus.Paid, SubOrderStatus.Cancelled],
-	[SubOrderStatus.Paid]: [SubOrderStatus.Shipped, SubOrderStatus.Refunded],
-	[SubOrderStatus.Shipped]: [SubOrderStatus.Delivered, SubOrderStatus.Refunded],
-	[SubOrderStatus.Delivered]: [SubOrderStatus.PaidOut, SubOrderStatus.Refunded],
-	[SubOrderStatus.PaidOut]: [SubOrderStatus.Refunded],
+	[SubOrderStatus.Paid]: [SubOrderStatus.Shipped, SubOrderStatus.Refunding],
+	[SubOrderStatus.Shipped]: [SubOrderStatus.Delivered, SubOrderStatus.Refunding],
+	[SubOrderStatus.Delivered]: [SubOrderStatus.PayingOut, SubOrderStatus.Refunding],
+	[SubOrderStatus.PayingOut]: [SubOrderStatus.PaidOut, SubOrderStatus.Delivered],
+	[SubOrderStatus.PaidOut]: [SubOrderStatus.Refunding],
+	[SubOrderStatus.Refunding]: [SubOrderStatus.Refunded],
 	[SubOrderStatus.Refunded]: [],
 	[SubOrderStatus.Cancelled]: [],
 };

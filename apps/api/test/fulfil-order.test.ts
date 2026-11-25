@@ -222,4 +222,61 @@ describe("refunds", () => {
 			expect(p.payments.refunds).toHaveLength(1);
 		});
 	});
+
+	it("never leaves the seller paid when a refund and a payout are requested together", async () => {
+		await paidOrder(async (p) => {
+			await markShipped(p.db, { sellerUserId: p.sellerUserId, subOrderId: p.subOrderId, trackingNumber: "1Z999" });
+
+			await Promise.allSettled([
+				withDatabase(env.DB.connectionString, (db) =>
+					confirmDelivery(db, p.payments, { buyerId: p.buyerId, subOrderId: p.subOrderId }),
+				),
+				withDatabase(env.DB.connectionString, (db) => refundSubOrder(db, p.payments, p.subOrderId)),
+				withDatabase(env.DB.connectionString, (db) => refundSubOrder(db, p.payments, p.subOrderId)),
+			]);
+
+			const status = await p.status();
+			const transferred = p.payments.transfers.length;
+			const reversed = p.payments.reversals.length;
+			const refunded = p.payments.refunds.length;
+			expect(refunded).toBeLessThanOrEqual(1);
+			if (status === SubOrderStatus.Refunded) {
+				expect(refunded).toBe(1);
+				expect(reversed).toBe(transferred);
+				expect(await p.ledgerTotal()).toBe(0);
+			} else {
+				expect(status).toBe(SubOrderStatus.PaidOut);
+				expect(refunded).toBe(0);
+				expect(transferred).toBe(1);
+			}
+		});
+	});
+
+	it("finishes a refund that was interrupted after it was claimed", async () => {
+		await paidOrder(async (p) => {
+			p.payments.failNextRefund = true;
+			await expect(refundSubOrder(p.db, p.payments, p.subOrderId)).rejects.toThrow("payment provider unavailable");
+			expect(await p.status()).toBe(SubOrderStatus.Refunding);
+
+			await refundSubOrder(p.db, p.payments, p.subOrderId);
+			expect(await p.status()).toBe(SubOrderStatus.Refunded);
+			expect(await p.ledgerTotal()).toBe(0);
+		});
+	});
+
+	it("puts the order back to delivered when the transfer fails, so the payout can be retried", async () => {
+		await paidOrder(async (p) => {
+			await markShipped(p.db, { sellerUserId: p.sellerUserId, subOrderId: p.subOrderId, trackingNumber: "1Z999" });
+			p.payments.failNextTransfer = true;
+
+			await expect(
+				confirmDelivery(p.db, p.payments, { buyerId: p.buyerId, subOrderId: p.subOrderId }),
+			).rejects.toThrow("payment provider unavailable");
+			expect(await p.status()).toBe(SubOrderStatus.Delivered);
+
+			await payOutSubOrder(p.db, p.payments, p.subOrderId);
+			expect(await p.status()).toBe(SubOrderStatus.PaidOut);
+			expect(p.payments.transfers).toHaveLength(1);
+		});
+	});
 });

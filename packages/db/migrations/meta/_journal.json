@@ -15,6 +15,13 @@
       "when": 1795586171786,
       "tag": "0001_marketplace_core",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795587589249,
+      "tag": "0002_sub_order_claim_states",
+      "breakpoints": true
     }
   ]
 }

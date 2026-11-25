@@ -16,6 +16,8 @@ export interface FakePayments extends PaymentsGateway {
 	readonly reversals: TransferReversalRequest[];
 	payable: boolean;
 	failNextCheckout: boolean;
+	failNextRefund: boolean;
+	failNextTransfer: boolean;
 	pay(sessionId: string, override?: Partial<CheckoutResult>): void;
 }
 
@@ -37,6 +39,8 @@ export function fakePayments(): FakePayments {
 		reversals,
 		payable: false,
 		failNextCheckout: false,
+		failNextRefund: false,
+		failNextTransfer: false,
 
 		async createSellerAccount({ sellerId }) {
 			const id = `acct_fake_${sellerId}`;
@@ -80,17 +84,29 @@ export function fakePayments(): FakePayments {
 			expired.push(sessionId);
 		},
 		async refund(request) {
-			refunds.push(request);
+			if (this.failNextRefund) {
+				this.failNextRefund = false;
+				throw new Error("payment provider unavailable");
+			}
+			if (!refunds.some((made) => made.idempotencyKey === request.idempotencyKey)) {
+				refunds.push(request);
+			}
 			return `re_fake_${request.idempotencyKey}`;
 		},
 		async transfer(request) {
+			if (this.failNextTransfer) {
+				this.failNextTransfer = false;
+				throw new Error("payment provider unavailable");
+			}
 			if (!transfers.some((made) => made.idempotencyKey === request.idempotencyKey)) {
 				transfers.push(request);
 			}
 			return `tr_fake_${request.idempotencyKey}`;
 		},
 		async reverseTransfer(request) {
-			reversals.push(request);
+			if (!reversals.some((made) => made.idempotencyKey === request.idempotencyKey)) {
+				reversals.push(request);
+			}
 			return `trr_fake_${request.idempotencyKey}`;
 		},
 		pay(sessionId, override = {}) {
