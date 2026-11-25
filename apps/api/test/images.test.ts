@@ -1,4 +1,12 @@
-import { ListingCondition, MAX_IMAGE_BYTES, MAX_IMAGES_PER_LISTING, TraderStatus } from "@auctionhouse/domain";
+import { setListingStatus, withDatabase } from "@auctionhouse/db";
+import {
+	ListingCondition,
+	ListingStatus,
+	MAX_IMAGE_BYTES,
+	MAX_IMAGES_PER_LISTING,
+	TraderStatus,
+} from "@auctionhouse/domain";
+import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { anonymous, signUp, type TestClient } from "./helpers";
 
@@ -122,6 +130,21 @@ describe("listing photos", () => {
 			method: "DELETE",
 		});
 		expect(response.status).toBe(404);
+		expect((await anonymous(image.url)).status).toBe(200);
+	});
+
+	it("keeps the photos of a sold listing: they can no longer be added to or removed", async () => {
+		const { client, listingId } = await sellerWithDraft("Sol");
+		const { image } = await (await client.upload(`/api/listings/${listingId}/images`, png())).json<ImageBody>();
+		await withDatabase(env.DB.connectionString, (db) =>
+			setListingStatus(db, listingId, ListingStatus.Draft, ListingStatus.Sold),
+		);
+
+		const removed = await client.request(`/api/listings/${listingId}/images/${image.url.split("/").pop()}`, {
+			method: "DELETE",
+		});
+		expect(removed.status).toBe(404);
+		expect((await client.upload(`/api/listings/${listingId}/images`, png())).status).toBe(404);
 		expect((await anonymous(image.url)).status).toBe(200);
 	});
 });

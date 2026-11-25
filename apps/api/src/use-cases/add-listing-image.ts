@@ -56,7 +56,7 @@ export async function removeListingImage(
 ): Promise<void> {
 	const seller = await findSellerByUserId(db, input.userId);
 	const listing = await findListingById(db, input.listingId);
-	if (!seller || !listing || listing.sellerId !== seller.id) {
+	if (!seller || !listing || listing.sellerId !== seller.id || !EDITABLE_STATUSES.includes(listing.status)) {
 		throw new UseCaseError(UseCaseErrorCode.ListingNotFound);
 	}
 	const storageKey = imageStorageKey(listing.id, input.fileName);
