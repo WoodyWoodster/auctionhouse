@@ -6,6 +6,7 @@ import {
 	findSellerById,
 	insertPendingOrder,
 	listPendingCheckouts,
+	PendingOrderLimitError,
 } from "@auctionhouse/db";
 import {
 	CHECKOUT_HOLD_TTL_MS,
@@ -58,10 +59,8 @@ export async function startCheckout(
 		throw new UseCaseError(UseCaseErrorCode.OwnListing);
 	}
 
-	let pendingElsewhere = 0;
 	for (const pending of await listPendingCheckouts(db, input.buyerId)) {
 		if (!pending.listingIds.includes(listing.id)) {
-			pendingElsewhere += 1;
 			continue;
 		}
 		if (pending.stripeCheckoutSessionId) {
@@ -72,9 +71,6 @@ export async function startCheckout(
 			}
 		}
 		await abandonCheckout(db, listings, pending.orderId);
-	}
-	if (pendingElsewhere >= MAX_PENDING_CHECKOUTS_PER_BUYER) {
-		throw new UseCaseError(UseCaseErrorCode.TooManyPendingCheckouts);
 	}
 
 	const orderId = crypto.randomUUID();
@@ -95,28 +91,33 @@ export async function startCheckout(
 			itemsMinorUnits: listing.priceMinorUnits * SINGLE_ITEM_QUANTITY,
 			shippingMinorUnits: listing.shippingMinorUnits,
 		};
-		await insertPendingOrder(db, {
-			id: orderId,
-			buyerId: input.buyerId,
-			currency: listing.currency,
-			totalMinorUnits: amounts.itemsMinorUnits + amounts.shippingMinorUnits,
-			subOrders: [
-				{
-					sellerId: seller.id,
-					...amounts,
-					...splitSubOrder(amounts, LAUNCH_FEE_RULE),
-					lines: [
-						{
-							listingId: listing.id,
-							holdId,
-							titleSnapshot: listing.title,
-							quantity: SINGLE_ITEM_QUANTITY,
-							unitPriceMinorUnits: listing.priceMinorUnits,
-						},
-					],
-				},
-			],
-		});
+		await insertPendingOrder(
+			db,
+			{
+				id: orderId,
+				buyerId: input.buyerId,
+				currency: listing.currency,
+				totalMinorUnits: amounts.itemsMinorUnits + amounts.shippingMinorUnits,
+				subOrders: [
+					{
+						sellerId: seller.id,
+						...amounts,
+						...splitSubOrder(amounts, LAUNCH_FEE_RULE),
+						lines: [
+							{
+								listingId: listing.id,
+								holdId,
+								titleSnapshot: listing.title,
+								quantity: SINGLE_ITEM_QUANTITY,
+								unitPriceMinorUnits: listing.priceMinorUnits,
+							},
+						],
+					},
+				],
+
+			},
+			MAX_PENDING_CHECKOUTS_PER_BUYER,
+		);
 
 		const lines: CheckoutLine[] = [
 			{ name: listing.title, unitAmountMinorUnits: listing.priceMinorUnits, quantity: SINGLE_ITEM_QUANTITY },
@@ -142,6 +143,9 @@ export async function startCheckout(
 	} catch (error) {
 		await stock.release(holdId);
 		await cancelPendingOrder(db, orderId);
+		if (error instanceof PendingOrderLimitError) {
+			throw new UseCaseError(UseCaseErrorCode.TooManyPendingCheckouts);
+		}
 		throw error;
 	}
 }

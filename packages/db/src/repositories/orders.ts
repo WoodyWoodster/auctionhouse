@@ -1,7 +1,7 @@
 import { type Currency, type LedgerEntryType, OrderStatus, SubOrderStatus } from "@auctionhouse/domain";
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, count, eq, inArray, isNull } from "drizzle-orm";
 import type { Database } from "../client";
-import { ledgerEntry, order, orderLine, stripeEvent, subOrder } from "../schema";
+import { ledgerEntry, order, orderLine, stripeEvent, subOrder, user } from "../schema";
 
 export type Order = typeof order.$inferSelect;
 export type SubOrder = typeof subOrder.$inferSelect;
@@ -47,8 +47,22 @@ export interface NewLedgerEntry {
 	readonly stripeObjectId: string;
 }
 
-export async function insertPendingOrder(db: Database, input: NewOrder): Promise<void> {
+export class PendingOrderLimitError extends Error {
+	constructor() {
+		super("buyer has too many pending orders");
+	}
+}
+
+export async function insertPendingOrder(db: Database, input: NewOrder, maxPendingPerBuyer: number): Promise<void> {
 	await db.transaction(async (tx) => {
+		await tx.select({ id: user.id }).from(user).where(eq(user.id, input.buyerId)).for("update");
+		const pending = await tx
+			.select({ total: count() })
+			.from(order)
+			.where(and(eq(order.buyerId, input.buyerId), eq(order.status, OrderStatus.Pending)));
+		if ((pending[0]?.total ?? 0) >= maxPendingPerBuyer) {
+			throw new PendingOrderLimitError();
+		}
 		await tx.insert(order).values({
 			id: input.id,
 			buyerId: input.buyerId,

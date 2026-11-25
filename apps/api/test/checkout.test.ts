@@ -11,6 +11,7 @@ import {
 	LedgerEntryType,
 	ListingCondition,
 	ListingStatus,
+	MAX_PENDING_CHECKOUTS_PER_BUYER,
 	OrderStatus,
 	Region,
 	SubOrderStatus,
@@ -34,6 +35,7 @@ interface Market {
 	readonly sellerUserId: string;
 	newBuyer(): Promise<string>;
 	checkoutAnotherListing(buyerId: string): Promise<void>;
+	newListing(): Promise<string>;
 	checkout(buyerId: string): Promise<{ orderId: string; sessionId: string }>;
 	stock(): Promise<{ quantity: number; held: number; available: number }>;
 }
@@ -90,6 +92,13 @@ async function market(run: (market: Market) => Promise<void>): Promise<void> {
 		const stub = env.LISTING.get(env.LISTING.idFromName(listing.id));
 		await stub.setQuantity(1);
 		const payments = fakePayments();
+		const newListing = async () => {
+			const others = await db.insert(schema.listing).values(listingFields).returning({ id: schema.listing.id });
+			const other = others[0];
+			if (!other) throw new Error("listing was not created");
+			await env.LISTING.get(env.LISTING.idFromName(other.id)).setQuantity(1);
+			return other.id;
+		};
 
 		await run({
 			db,
@@ -97,14 +106,11 @@ async function market(run: (market: Market) => Promise<void>): Promise<void> {
 			listingId: listing.id,
 			sellerUserId,
 			newBuyer: () => newUser(db),
+			newListing,
 			async checkoutAnotherListing(buyerId) {
-				const others = await db.insert(schema.listing).values(listingFields).returning({ id: schema.listing.id });
-				const other = others[0];
-				if (!other) throw new Error("listing was not created");
-				await env.LISTING.get(env.LISTING.idFromName(other.id)).setQuantity(1);
 				await startCheckout(db, env.LISTING, payments, {
 					buyerId,
-					listingId: other.id,
+					listingId: await newListing(),
 					successUrl: (orderId) => `https://app.example/orders/${orderId}`,
 					cancelUrl: (orderId) => `https://app.example/orders/${orderId}`,
 				});
@@ -283,6 +289,34 @@ describe("checkout", () => {
 			const ledger = await listLedgerEntries(m.db, orderId);
 			expect(ledger.reduce((sum, entry) => sum + entry.amountMinorUnits, 0)).toBe(0);
 			expect(await m.stock()).toEqual({ quantity: 1, held: 0, available: 1 });
+		});
+	});
+
+	it("holds the limit when one buyer starts many checkouts at the same moment", async () => {
+		await market(async (m) => {
+			const buyer = await m.newBuyer();
+			const listingIds = await Promise.all(Array.from({ length: 8 }, () => m.newListing()));
+
+			const attempts = await Promise.allSettled(
+				listingIds.map((listingId) =>
+					withDatabase(env.DB.connectionString, (db) =>
+						startCheckout(db, env.LISTING, m.payments, {
+							buyerId: buyer,
+							listingId,
+							successUrl: (orderId) => `https://app.example/orders/${orderId}`,
+							cancelUrl: (orderId) => `https://app.example/orders/${orderId}`,
+						}),
+					),
+				),
+			);
+
+			const started = attempts.filter((attempt) => attempt.status === "fulfilled");
+			expect(started).toHaveLength(MAX_PENDING_CHECKOUTS_PER_BUYER);
+			let heldItems = 0;
+			for (const listingId of listingIds) {
+				heldItems += (await env.LISTING.get(env.LISTING.idFromName(listingId)).status()).held;
+			}
+			expect(heldItems).toBe(MAX_PENDING_CHECKOUTS_PER_BUYER);
 		});
 	});
 });
