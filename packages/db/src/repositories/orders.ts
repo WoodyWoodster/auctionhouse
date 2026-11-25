@@ -248,7 +248,17 @@ export async function findSubOrderContext(db: Database, subOrderId: string): Pro
 }
 
 export type SubOrderChanges = Partial<
-	Pick<SubOrder, "trackingNumber" | "shippedAt" | "deliveredAt" | "paidOutAt" | "stripeTransferId">
+	Pick<
+		SubOrder,
+		| "trackingNumber"
+		| "shippedAt"
+		| "deliveredAt"
+		| "deliverySource"
+		| "problemReportedAt"
+		| "problemDescription"
+		| "paidOutAt"
+		| "stripeTransferId"
+	>
 >;
 
 export async function transitionSubOrder(

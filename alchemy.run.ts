@@ -72,6 +72,10 @@ export default Alchemy.Stack(
 			env: {
 				LISTING: Cloudflare.DurableObject("ListingDO"),
 				CART: Cloudflare.DurableObject("CartDO"),
+				PAYOUT_WORKFLOW: Cloudflare.Workflow<{ subOrderId: string }>("PayoutWorkflow", {
+					className: "PayoutWorkflow",
+					workflowName: named("auctionhouse-payout"),
+				}),
 				DB: database,
 				DB_READ: readDatabase,
 				IMAGES: images,

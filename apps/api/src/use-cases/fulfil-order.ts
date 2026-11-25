@@ -8,9 +8,9 @@ import {
 	type SubOrderContext,
 	transitionSubOrder,
 } from "@auctionhouse/db";
-import { canTransition, LedgerEntryType, SubOrderStatus } from "@auctionhouse/domain";
+import { canTransition, DeliverySource, LedgerEntryType, SubOrderStatus } from "@auctionhouse/domain";
 import { UseCaseError, UseCaseErrorCode } from "./errors";
-import type { PaymentsGateway } from "./ports";
+import type { PaymentsGateway, PayoutScheduler } from "./ports";
 
 async function requireSubOrder(db: Database, subOrderId: string): Promise<SubOrderContext> {
 	const context = await findSubOrderContext(db, subOrderId);
@@ -30,6 +30,7 @@ function requireChargeId(context: SubOrderContext): string {
 
 export async function markShipped(
 	db: Database,
+	scheduler: PayoutScheduler,
 	input: { readonly sellerUserId: string; readonly subOrderId: string; readonly trackingNumber: string },
 ): Promise<void> {
 	const context = await requireSubOrder(db, input.subOrderId);
@@ -47,11 +48,13 @@ export async function markShipped(
 	if (!moved) {
 		throw new UseCaseError(UseCaseErrorCode.SubOrderWrongState);
 	}
+	await scheduler.start(input.subOrderId);
 }
 
 export async function confirmDelivery(
 	db: Database,
 	payments: PaymentsGateway,
+	scheduler: PayoutScheduler,
 	input: { readonly buyerId: string; readonly subOrderId: string },
 ): Promise<void> {
 	const context = await requireSubOrder(db, input.subOrderId);
@@ -61,6 +64,7 @@ export async function confirmDelivery(
 	if (context.subOrder.status === SubOrderStatus.Shipped) {
 		await transitionSubOrder(db, input.subOrderId, SubOrderStatus.Shipped, SubOrderStatus.Delivered, {
 			deliveredAt: new Date(),
+			deliverySource: DeliverySource.Buyer,
 		});
 	} else if (
 		context.subOrder.status !== SubOrderStatus.Delivered &&
@@ -69,6 +73,81 @@ export async function confirmDelivery(
 		throw new UseCaseError(UseCaseErrorCode.SubOrderWrongState);
 	}
 	await payOutSubOrder(db, payments, input.subOrderId);
+	await scheduler.notifyDelivered(input.subOrderId, DeliverySource.Buyer);
+}
+
+export async function recordDelivery(
+	db: Database,
+	subOrderId: string,
+	source: Exclude<DeliverySource, typeof DeliverySource.Buyer>,
+): Promise<void> {
+	const { subOrder } = await requireSubOrder(db, subOrderId);
+	if (subOrder.status !== SubOrderStatus.Shipped) {
+		return;
+	}
+	await transitionSubOrder(db, subOrderId, SubOrderStatus.Shipped, SubOrderStatus.Delivered, {
+		deliveredAt: new Date(),
+		deliverySource: source,
+	});
+}
+
+export const DuePayoutOutcome = {
+	PaidOut: "paid_out",
+	NotDue: "not_due",
+} as const;
+export type DuePayoutOutcome = (typeof DuePayoutOutcome)[keyof typeof DuePayoutOutcome];
+
+export async function payOutIfDue(
+	db: Database,
+	payments: PaymentsGateway,
+	subOrderId: string,
+): Promise<DuePayoutOutcome> {
+	const { subOrder } = await requireSubOrder(db, subOrderId);
+	if (subOrder.status !== SubOrderStatus.Delivered && subOrder.status !== SubOrderStatus.PayingOut) {
+		return DuePayoutOutcome.NotDue;
+	}
+	await payOutSubOrder(db, payments, subOrderId);
+	return DuePayoutOutcome.PaidOut;
+}
+
+export async function reportProblem(
+	db: Database,
+	input: { readonly buyerId: string; readonly subOrderId: string; readonly description: string },
+): Promise<void> {
+	const context = await requireSubOrder(db, input.subOrderId);
+	if (context.order.buyerId !== input.buyerId) {
+		throw new UseCaseError(UseCaseErrorCode.SubOrderNotFound);
+	}
+	const { status } = context.subOrder;
+	if (!canTransition(status, SubOrderStatus.ProblemReported)) {
+		throw new UseCaseError(UseCaseErrorCode.SubOrderWrongState);
+	}
+	const held = await transitionSubOrder(db, input.subOrderId, status, SubOrderStatus.ProblemReported, {
+		problemReportedAt: new Date(),
+		problemDescription: input.description,
+	});
+	if (!held) {
+		throw new UseCaseError(UseCaseErrorCode.SubOrderWrongState);
+	}
+}
+
+export async function releaseHeldPayout(db: Database, payments: PaymentsGateway, subOrderId: string): Promise<void> {
+	const { subOrder } = await requireSubOrder(db, subOrderId);
+	if (subOrder.status === SubOrderStatus.ProblemReported) {
+		const released = await transitionSubOrder(
+			db,
+			subOrderId,
+			SubOrderStatus.ProblemReported,
+			SubOrderStatus.Delivered,
+			subOrder.deliveredAt ? {} : { deliveredAt: new Date() },
+		);
+		if (!released) {
+			throw new UseCaseError(UseCaseErrorCode.SubOrderWrongState);
+		}
+	} else if (subOrder.status !== SubOrderStatus.Delivered && subOrder.status !== SubOrderStatus.PayingOut) {
+		throw new UseCaseError(UseCaseErrorCode.SubOrderWrongState);
+	}
+	await payOutSubOrder(db, payments, subOrderId);
 }
 
 export async function payOutSubOrder(db: Database, payments: PaymentsGateway, subOrderId: string): Promise<void> {

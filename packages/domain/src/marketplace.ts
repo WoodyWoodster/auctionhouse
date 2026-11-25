@@ -45,6 +45,7 @@ export const SubOrderStatus = {
 	Paid: "paid",
 	Shipped: "shipped",
 	Delivered: "delivered",
+	ProblemReported: "problem_reported",
 	PayingOut: "paying_out",
 	PaidOut: "paid_out",
 	Refunding: "refunding",

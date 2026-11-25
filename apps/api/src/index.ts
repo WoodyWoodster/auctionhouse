@@ -14,6 +14,7 @@ import { UseCaseError } from "./use-cases/errors";
 
 export { CartDO } from "./durable-objects/cart-do";
 export { ListingDO } from "./durable-objects/listing-do";
+export { PayoutWorkflow } from "./workflows/payout-workflow";
 
 const app = new Hono<AppEnv>()
 	.onError((error, c) => {

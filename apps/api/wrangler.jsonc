@@ -24,6 +24,7 @@
 		{ "binding": "DB", "id": "e0c85f60e78b4f0a881025789458c32f", "localConnectionString": "postgresql://postgres:postgres@localhost:5432/auctionhouse" },
 		{ "binding": "DB_READ", "id": "cd58054995c448edabe625311eb28dd0", "localConnectionString": "postgresql://postgres:postgres@localhost:5432/auctionhouse" }
 	],
+	"workflows": [{ "name": "auctionhouse-payout", "binding": "PAYOUT_WORKFLOW", "class_name": "PayoutWorkflow" }],
 	"r2_buckets": [{ "binding": "IMAGES", "bucket_name": "auctionhouse-images" }],
 	"durable_objects": {
 		"bindings": [

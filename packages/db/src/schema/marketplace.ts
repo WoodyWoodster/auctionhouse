@@ -1,5 +1,6 @@
 import {
 	Currency,
+	DeliverySource,
 	LedgerEntryType,
 	ListingCondition,
 	ListingStatus,
@@ -198,6 +199,9 @@ export const subOrder = pgTable(
 		trackingNumber: text("tracking_number"),
 		shippedAt: timestamp("shipped_at", { withTimezone: true }),
 		deliveredAt: timestamp("delivered_at", { withTimezone: true }),
+		deliverySource: text("delivery_source").$type<DeliverySource>(),
+		problemReportedAt: timestamp("problem_reported_at", { withTimezone: true }),
+		problemDescription: text("problem_description"),
 		paidOutAt: timestamp("paid_out_at", { withTimezone: true }),
 		createdAt: createdAt(),
 		updatedAt: updatedAt(),
@@ -206,6 +210,10 @@ export const subOrder = pgTable(
 		uniqueIndex("sub_order_order_seller_idx").on(table.orderId, table.sellerId),
 		index("sub_order_seller_idx").on(table.sellerId),
 		check("sub_order_status_valid", oneOf("status", SubOrderStatus)),
+		check(
+			"sub_order_delivery_source_valid",
+			sql`${table.deliverySource} is null or ${oneOf("delivery_source", DeliverySource)}`,
+		),
 		check(
 			"sub_order_split_exact",
 			sql`${table.commissionMinorUnits} + ${table.sellerTransferMinorUnits} = ${table.itemsMinorUnits} + ${table.shippingMinorUnits}`,
