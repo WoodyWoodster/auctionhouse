@@ -13,6 +13,7 @@ export default defineConfig({
 					STRIPE_WEBHOOK_SECRET: "whsec_placeholder",
 					EASYPOST_API_KEY: "",
 					TYPESAFE_API_KEY: "",
+					AI_GATEWAY_TOKEN: "",
 					EASYPOST_WEBHOOK_SECRET: "easypost-test-secret",
 				},
 			},

@@ -44,6 +44,22 @@ export default Alchemy.Stack(
 			name: "CLOUDFLARE_API_TOKEN",
 			value: deployToken.value,
 		});
+		const gatewayToken = yield* Cloudflare.ApiToken.AccountApiToken("AiGatewayRunToken", {
+			accountId,
+			policies: [
+				{
+					effect: "allow",
+					permissionGroups: ["AI Gateway Run"],
+					resources: { [`com.cloudflare.api.account.${accountId}`]: "*" },
+				},
+			],
+		});
+		yield* GitHub.Secret("AiGatewayToken", {
+			...REPOSITORY,
+			name: "AI_GATEWAY_TOKEN",
+			value: gatewayToken.value,
+		});
+
 		yield* GitHub.Secret("CloudflareAccountId", {
 			...REPOSITORY,
 			name: "CLOUDFLARE_ACCOUNT_ID",

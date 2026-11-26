@@ -277,28 +277,23 @@ describe("automated message screening", () => {
 	});
 
 	it("is off without a key, and otherwise asks through the AI gateway", async () => {
-		interface Asked {
-			provider: string;
-			endpoint: string;
-			query: { state: unknown; questions: Record<string, unknown> };
-		}
-		const asked: Asked[] = [];
-		const gateway = {
-			gateway: () => ({
-				run: async (request: Asked) => {
-					asked.push(request);
-					return Response.json(answers(0.97));
-				},
-			}),
+		const gateway = { gateway: () => ({ getUrl: async (provider: string) => `https://gateway.test/acct/gw/${provider}` }) };
+		const config = { AI: gateway as unknown as Env["AI"], AI_GATEWAY_ID: "gw", AI_GATEWAY_TOKEN: "gateway-token" };
+		expect(createJevModerator({ ...config, TYPESAFE_API_KEY: "" })).toBeNull();
+		expect(createJevModerator({ ...config, AI_GATEWAY_TOKEN: "", TYPESAFE_API_KEY: "test-key" })).toBeNull();
+
+		const asked: { url: string; headers: Headers; body: { state: unknown; questions: Record<string, unknown> } }[] = [];
+		const send: typeof fetch = async (input, init) => {
+			asked.push({ url: String(input), headers: new Headers(init?.headers), body: JSON.parse(String(init?.body)) });
+			return Response.json(answers(0.97));
 		};
-		const ai = gateway as unknown as Env["AI"];
-		expect(createJevModerator({ AI: ai, AI_GATEWAY_ID: "gw", TYPESAFE_API_KEY: "" })).toBeNull();
-		const moderator = createJevModerator({ AI: ai, AI_GATEWAY_ID: "gw", TYPESAFE_API_KEY: "test-key" });
+		const moderator = createJevModerator({ ...config, TYPESAFE_API_KEY: "test-key" }, send);
 
 		expect(await moderator?.review("Send it by bank transfer instead")).toMatchObject({ flagged: true });
-		expect(asked[0]).toMatchObject({ provider: "custom-typesafe", endpoint: "v1/systemone" });
-		expect(asked[0]?.query.state).toEqual({ message: "Send it by bank transfer instead" });
-		expect(Object.keys(asked[0]?.query.questions ?? {}).sort()).toEqual(Object.values(MessageConcern).sort());
+		expect(asked[0]?.url).toBe("https://gateway.test/acct/gw/custom-typesafe/v1/systemone");
+		expect(asked[0]?.headers.get("cf-aig-authorization")).toBe("Bearer gateway-token");
+		expect(asked[0]?.body.state).toEqual({ message: "Send it by bank transfer instead" });
+		expect(Object.keys(asked[0]?.body.questions ?? {}).sort()).toEqual(Object.values(MessageConcern).sort());
 	});
 
 	it("still delivers a flagged message and shows it to staff only", async () => {

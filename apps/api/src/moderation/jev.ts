@@ -3,9 +3,10 @@ import type { TextModerator, TextReview } from "../use-cases/ports";
 
 const MODEL = "jev-latest";
 const GATEWAY_PROVIDER = "custom-typesafe";
-const SYSTEM_ONE_ENDPOINT = "v1/systemone";
+const SYSTEM_ONE_PATH = "/v1/systemone";
 const QUESTION_TYPE = "noul";
 const FLAG_THRESHOLD = 0.6;
+const TRAILING_SLASH = /\/$/;
 
 interface Judgment {
 	readonly instructions: string;
@@ -62,26 +63,31 @@ export function readConcerns(body: unknown): TextReview {
 export interface JevConfig {
 	readonly AI: Env["AI"];
 	readonly AI_GATEWAY_ID: string;
+	readonly AI_GATEWAY_TOKEN: string;
 	readonly TYPESAFE_API_KEY: string;
 }
 
-export function createJevModerator(env: JevConfig): TextModerator | null {
-	if (env.TYPESAFE_API_KEY === "" || env.AI_GATEWAY_ID === "") {
+export function createJevModerator(env: JevConfig, send: typeof fetch = fetch): TextModerator | null {
+	if (env.TYPESAFE_API_KEY === "" || env.AI_GATEWAY_ID === "" || env.AI_GATEWAY_TOKEN === "") {
 		return null;
 	}
 	return {
 		async review(text) {
-			const response = await env.AI.gateway(env.AI_GATEWAY_ID).run({
-				provider: GATEWAY_PROVIDER,
-				endpoint: SYSTEM_ONE_ENDPOINT,
-				headers: { Authorization: `Bearer ${env.TYPESAFE_API_KEY}`, "Content-Type": "application/json" },
-				query: {
+			const base = await env.AI.gateway(env.AI_GATEWAY_ID).getUrl(GATEWAY_PROVIDER);
+			const response = await send(`${base.replace(TRAILING_SLASH, "")}${SYSTEM_ONE_PATH}`, {
+				method: "POST",
+				headers: {
+					authorization: `Bearer ${env.TYPESAFE_API_KEY}`,
+					"cf-aig-authorization": `Bearer ${env.AI_GATEWAY_TOKEN}`,
+					"content-type": "application/json",
+				},
+				body: JSON.stringify({
 					model: MODEL,
 					state: { message: text },
 					questions: Object.fromEntries(
 						CONCERNS.map((concern) => [concern, { type: QUESTION_TYPE, ...JUDGMENTS[concern] }]),
 					),
-				},
+				}),
 			});
 			if (!response.ok) {
 				throw new Error(`message screening answered ${response.status}`);
