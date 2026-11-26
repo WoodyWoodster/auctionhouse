@@ -4,6 +4,7 @@ import {
   ListingStatus,
   MAX_IMAGE_BYTES,
   MAX_IMAGES_PER_LISTING,
+  MIN_IMAGE_LONG_EDGE,
 } from '@auctionhouse/domain'
 import { deleteApi, ignoreBody, uploadApi } from './api-client'
 import {
@@ -30,10 +31,11 @@ export const PHOTO_ACCEPT = Object.values(ImageFormat)
   .map((format) => format.contentType)
   .join(',')
 
-export const PHOTO_RULES = `JPEG, PNG or WebP, up to ${MAX_IMAGE_MB} MB each. A listing can have up to ${MAX_IMAGES_PER_LISTING} photos.`
+export const PHOTO_RULES = `JPEG, PNG or WebP, up to ${MAX_IMAGE_MB} MB each and at least ${MIN_IMAGE_LONG_EDGE} pixels on the longer side. A listing can have up to ${MAX_IMAGES_PER_LISTING} photos.`
 
 export const PHOTO_MESSAGE = {
   tooLarge: `Too large. Photos can be up to ${MAX_IMAGE_MB} MB each.`,
+  tooSmall: `Too small. Photos need at least ${MIN_IMAGE_LONG_EDGE} pixels on the longer side.`,
   unsupported: 'Not a JPEG, PNG or WebP image, so it cannot be used.',
   unreadable: 'Your browser could not read this file. Choose it again.',
   limitReached: `Not added. A listing can have up to ${MAX_IMAGES_PER_LISTING} photos, and this one is full. Remove a photo to add another.`,
@@ -42,6 +44,7 @@ export const PHOTO_MESSAGE = {
 
 const UPLOAD_MESSAGES: ApiMessages = {
   [API_ERROR.imageTooLarge]: PHOTO_MESSAGE.tooLarge,
+  [API_ERROR.imageTooSmall]: PHOTO_MESSAGE.tooSmall,
   [API_ERROR.imageTypeUnsupported]: PHOTO_MESSAGE.unsupported,
   [API_ERROR.tooManyImages]: PHOTO_MESSAGE.limitReached,
   [API_ERROR.listingNotFound]:
@@ -53,6 +56,7 @@ const UPLOAD_FALLBACK = 'Could not be uploaded. Try again in a moment.'
 
 const FILE_FAILURE_CODES: readonly string[] = [
   API_ERROR.imageTooLarge,
+  API_ERROR.imageTooSmall,
   API_ERROR.imageTypeUnsupported,
   API_ERROR.tooManyImages,
 ]

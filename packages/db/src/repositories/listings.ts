@@ -248,7 +248,13 @@ export async function listListingImages(db: Database, listingIds: readonly strin
 
 export async function insertListingImage(
 	db: Database,
-	input: { readonly listingId: string; readonly storageKey: string; readonly maxImages: number },
+	input: {
+		readonly listingId: string;
+		readonly storageKey: string;
+		readonly width: number;
+		readonly height: number;
+		readonly maxImages: number;
+	},
 ): Promise<ListingImage | undefined> {
 	return db.transaction(async (tx) => {
 		await tx.select({ id: listing.id }).from(listing).where(eq(listing.id, input.listingId)).for("update");
@@ -262,7 +268,13 @@ export async function insertListingImage(
 		const position = existing.reduce((highest, row) => Math.max(highest, row.position), -1) + 1;
 		const rows = await tx
 			.insert(listingImage)
-			.values({ listingId: input.listingId, storageKey: input.storageKey, position })
+			.values({
+				listingId: input.listingId,
+				storageKey: input.storageKey,
+				width: input.width,
+				height: input.height,
+				position,
+			})
 			.returning();
 		return rows[0];
 	});

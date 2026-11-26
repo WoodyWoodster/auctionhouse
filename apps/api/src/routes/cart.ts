@@ -9,8 +9,8 @@ import { createStripe } from "../stripe/client";
 import { createStripeGateway } from "../stripe/gateway";
 import { recordListingEvent } from "../use-cases/funnel";
 import { orderReturnUrl } from "./checkout";
-import { imagePath } from "../use-cases/add-listing-image";
 import { addToCart, checkOutCart, removeFromCart, viewCart } from "../use-cases/cart";
+import { imagePath } from "../use-cases/image-storage";
 
 const itemBody = z.object({ listingId: z.uuid() });
 const cartCheckoutBody = z
@@ -24,9 +24,11 @@ async function cartResponse(c: { var: AppEnv["Variables"]; env: Env }) {
 		...view,
 		groups: view.groups.map((group) => ({
 			...group,
-			items: group.items.map(({ imageStorageKey, ...item }) => ({
+			items: group.items.map(({ image, ...item }) => ({
 				...item,
-				imageUrl: imageStorageKey ? imagePath(imageStorageKey) : null,
+				imageUrl: image ? imagePath(image.storageKey) : null,
+				imageWidth: image?.width ?? null,
+				imageHeight: image?.height ?? null,
 			})),
 		})),
 	};

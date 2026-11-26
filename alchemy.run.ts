@@ -94,6 +94,7 @@ export default Alchemy.Stack(
 				DB: database,
 				DB_READ: readDatabase,
 				IMAGES: images,
+				IMAGE_RESIZER: Cloudflare.Images.Images("IMAGE_RESIZER"),
 				AUTH_RATE_LIMIT: Cloudflare.RateLimit("AUTH_RATE_LIMIT", {
 					namespaceId: 1001,
 					simple: { limit: 20, period: 60 },

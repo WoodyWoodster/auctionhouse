@@ -5,6 +5,7 @@ import {
 	findSellerById,
 	findSellersByIds,
 	type Listing,
+	type ListingImage,
 	listListingImages,
 } from "@auctionhouse/db";
 import { Currency, ListingStatus } from "@auctionhouse/domain";
@@ -18,7 +19,7 @@ type Listings = Env["LISTING"];
 
 export interface CartItem {
 	readonly listing: Listing;
-	readonly imageStorageKey: string | null;
+	readonly image: ListingImage | null;
 	readonly reserved: boolean;
 	readonly purchasable: boolean;
 }
@@ -99,7 +100,7 @@ export async function viewCart(db: Database, carts: Carts, stock: Listings, user
 			.filter((listing): listing is Listing => listing !== undefined && listing.sellerId === seller.id)
 			.map((listing) => ({
 				listing,
-				imageStorageKey: images.find((image) => image.listingId === listing.id)?.storageKey ?? null,
+				image: images.find((image) => image.listingId === listing.id) ?? null,
 				reserved: reserved.has(listing.id),
 				purchasable:
 					listing.status === ListingStatus.Active && seller.userId !== userId && !reserved.has(listing.id),

@@ -6,19 +6,33 @@ import {
 	insertListingImage,
 	type ListingImage,
 } from "@auctionhouse/db";
-import { detectImageFormat, ListingStatus, MAX_IMAGE_BYTES, MAX_IMAGES_PER_LISTING } from "@auctionhouse/domain";
+import {
+	detectImageFormat,
+	ListingStatus,
+	MAX_IMAGE_BYTES,
+	MAX_IMAGES_PER_LISTING,
+	MIN_IMAGE_LONG_EDGE,
+	meetsMinimumImageSize,
+	readImageDimensions,
+} from "@auctionhouse/domain";
 import { UseCaseError, UseCaseErrorCode } from "./errors";
+import { imageStorageKey, variantStorageKeys } from "./image-storage";
 
-const IMAGE_KEY_PREFIX = "listings";
 const EDITABLE_STATUSES: readonly ListingStatus[] = [ListingStatus.Draft, ListingStatus.Active];
 
-export function imagePath(storageKey: string): string {
-	const [, listingId, file] = storageKey.split("/");
-	return `/api/images/${listingId}/${file}`;
-}
-
-export function imageStorageKey(listingId: string, fileName: string): string {
-	return `${IMAGE_KEY_PREFIX}/${listingId}/${fileName}`;
+function inspectUpload(bytes: Uint8Array) {
+	if (bytes.byteLength > MAX_IMAGE_BYTES) {
+		throw new UseCaseError(UseCaseErrorCode.ImageTooLarge);
+	}
+	const format = detectImageFormat(bytes);
+	const dimensions = format && readImageDimensions(bytes, format);
+	if (!format || !dimensions) {
+		throw new UseCaseError(UseCaseErrorCode.ImageTypeUnsupported);
+	}
+	if (!meetsMinimumImageSize(dimensions)) {
+		throw new UseCaseError(UseCaseErrorCode.ImageTooSmall, { ...dimensions, minLongEdge: MIN_IMAGE_LONG_EDGE });
+	}
+	return { format, dimensions };
 }
 
 export async function addListingImage(
@@ -26,13 +40,7 @@ export async function addListingImage(
 	bucket: R2Bucket,
 	input: { readonly userId: string; readonly listingId: string; readonly bytes: Uint8Array },
 ): Promise<ListingImage> {
-	if (input.bytes.byteLength > MAX_IMAGE_BYTES) {
-		throw new UseCaseError(UseCaseErrorCode.ImageTooLarge);
-	}
-	const format = detectImageFormat(input.bytes);
-	if (!format) {
-		throw new UseCaseError(UseCaseErrorCode.ImageTypeUnsupported);
-	}
+	const { format, dimensions } = inspectUpload(input.bytes);
 
 	const seller = await findSellerByUserId(db, input.userId);
 	const listing = await findListingById(db, input.listingId);
@@ -45,6 +53,8 @@ export async function addListingImage(
 	const image = await insertListingImage(db, {
 		listingId: listing.id,
 		storageKey,
+		width: dimensions.width,
+		height: dimensions.height,
 		maxImages: MAX_IMAGES_PER_LISTING,
 	});
 	if (!image) {
@@ -68,5 +78,5 @@ export async function removeListingImage(
 	if (!(await deleteListingImage(db, listing.id, storageKey))) {
 		throw new UseCaseError(UseCaseErrorCode.ImageNotFound);
 	}
-	await bucket.delete(storageKey);
+	await bucket.delete([storageKey, ...variantStorageKeys(listing.id, input.fileName)]);
 }

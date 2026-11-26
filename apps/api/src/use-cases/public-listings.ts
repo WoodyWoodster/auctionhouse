@@ -7,7 +7,7 @@ import {
 	loadCatalogue,
 } from "@auctionhouse/db";
 import { type AttributeValue, attributesForCategory, type ListingCondition, ListingStatus } from "@auctionhouse/domain";
-import { imagePath } from "./add-listing-image";
+import { imagePath } from "./image-storage";
 import { UseCaseError, UseCaseErrorCode } from "./errors";
 
 export interface PublicAttribute {

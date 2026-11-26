@@ -32,6 +32,7 @@
 	],
 	"workflows": [{ "name": "auctionhouse-payout", "binding": "PAYOUT_WORKFLOW", "class_name": "PayoutWorkflow" }],
 	"r2_buckets": [{ "binding": "IMAGES", "bucket_name": "auctionhouse-images" }],
+	"images": { "binding": "IMAGE_RESIZER" },
 	"durable_objects": {
 		"bindings": [
 			{ "name": "LISTING", "class_name": "ListingDO" },

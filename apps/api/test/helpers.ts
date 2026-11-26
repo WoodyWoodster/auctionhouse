@@ -6,7 +6,7 @@ const JSON_HEADERS = { "content-type": "application/json", origin: ORIGIN };
 
 let clientCounter = 0;
 
-export type BindingOverrides = Readonly<Record<string, string>>;
+export type BindingOverrides = Readonly<Record<string, unknown>>;
 
 export interface RequestOptions {
 	readonly method?: string;
@@ -27,8 +27,13 @@ async function send(path: string, init: RequestInit, overrides: BindingOverrides
 	return response;
 }
 
-export function anonymous(path: string): Promise<Response> {
-	return send(path, {});
+export interface AnonymousOptions {
+	readonly headers?: Readonly<Record<string, string>>;
+	readonly bindings?: BindingOverrides;
+}
+
+export function anonymous(path: string, options: AnonymousOptions = {}): Promise<Response> {
+	return send(path, { headers: { ...options.headers } }, options.bindings);
 }
 
 export async function signUp(name: string): Promise<TestClient> {

@@ -127,6 +127,13 @@
       "when": 1795665112946,
       "tag": "0017_general_departments",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1795672030414,
+      "tag": "0018_listing_image_dimensions",
+      "breakpoints": true
     }
   ]
 }

@@ -3,6 +3,7 @@ export * from "./holds";
 export * from "./marketplace";
 export * from "./sub-order-state";
 export * from "./images";
+export * from "./image-dimensions";
 export * from "./verticals";
 export * from "./shipping";
 export * from "./tax-exposure";
