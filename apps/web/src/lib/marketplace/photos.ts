@@ -5,6 +5,8 @@ import {
   MAX_IMAGE_BYTES,
   MAX_IMAGES_PER_LISTING,
   MIN_IMAGE_LONG_EDGE,
+  meetsMinimumImageSize,
+  readImageDimensions,
 } from '@auctionhouse/domain'
 import { deleteApi, ignoreBody, uploadApi } from './api-client'
 import {
@@ -19,7 +21,6 @@ import type { ListingImage } from '@auctionhouse/api-client'
 
 const BYTES_PER_MB = 1024 * 1024
 const MAX_IMAGE_MB = MAX_IMAGE_BYTES / BYTES_PER_MB
-const SIGNATURE_PROBE_BYTES = 16
 const PATH_SEPARATOR = '/'
 
 const PHOTO_EDITABLE_STATUSES: readonly ListingStatus[] = [
@@ -91,10 +92,14 @@ export async function checkPhotoFile(file: File): Promise<PhotoCheck> {
     return rejected(PHOTO_MESSAGE.tooLarge)
   }
   try {
-    const signature = await file.slice(0, SIGNATURE_PROBE_BYTES).arrayBuffer()
-    const format = detectImageFormat(new Uint8Array(signature))
-    return format === undefined
-      ? rejected(PHOTO_MESSAGE.unsupported)
+    const bytes = new Uint8Array(await file.arrayBuffer())
+    const format = detectImageFormat(bytes)
+    if (format === undefined) {
+      return rejected(PHOTO_MESSAGE.unsupported)
+    }
+    const dimensions = readImageDimensions(bytes, format)
+    return dimensions !== undefined && !meetsMinimumImageSize(dimensions)
+      ? rejected(PHOTO_MESSAGE.tooSmall)
       : { ok: true, format }
   } catch {
     return rejected(PHOTO_MESSAGE.unreadable)
