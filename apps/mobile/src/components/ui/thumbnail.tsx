@@ -1,7 +1,7 @@
 import { Image, type ImageLoadEventData } from 'expo-image'
 import { useState } from 'react'
-import { type DimensionValue, View } from 'react-native'
-import { absoluteUrl } from '@/lib/config'
+import { type DimensionValue, PixelRatio, View } from 'react-native'
+import { photoUrl } from '@/lib/photo-url'
 import { ICON_SIZE, PHOTO_ASPECT_RATIO, RADIUS } from '@/theme/tokens'
 import { useTheme } from '@/theme/use-theme'
 import { Icon, type IconName } from './icon'
@@ -63,7 +63,7 @@ export function Thumbnail({
         <Icon name={placeholderIcon} color={theme.matForeground} size={iconSize} />
       ) : (
         <Image
-          source={{ uri: absoluteUrl(path) }}
+          source={{ uri: photoUrl(path, size, PixelRatio.get()) }}
           style={{ width: FULL, height: FULL }}
           contentFit={fit}
           transition={PHOTO_FADE_MS}

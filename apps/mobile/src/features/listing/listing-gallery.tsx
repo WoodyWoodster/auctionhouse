@@ -5,13 +5,14 @@ import {
   type AccessibilityActionEvent,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
+  PixelRatio,
   ScrollView,
   useWindowDimensions,
   View,
 } from 'react-native'
 import { AppText } from '@/components/ui/app-text'
 import { Icon } from '@/components/ui/icon'
-import { absoluteUrl } from '@/lib/config'
+import { photoUrl } from '@/lib/photo-url'
 import {
   HAIRLINE,
   ICON_SIZE,
@@ -149,7 +150,7 @@ export function ListingGallery({ title, images }: ListingGalleryProps) {
           {ordered.map((image, position) => (
             <Image
               key={image.url}
-              source={{ uri: absoluteUrl(image.url) }}
+              source={{ uri: photoUrl(image.url, width, PixelRatio.get()) }}
               style={{ width, height, backgroundColor: theme.surface }}
               contentFit="contain"
               priority={position === 0 ? 'high' : 'normal'}
