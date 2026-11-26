@@ -15,11 +15,11 @@ function itemList(part: OrderContacts["parts"][number]): string {
 	return part.lines.map((line) => `- ${line.titleSnapshot}`).join("\n");
 }
 
-function link(baseUrl: string, path: string): string {
+export function link(baseUrl: string, path: string): string {
 	return new URL(path, baseUrl).toString();
 }
 
-async function deliver(mailer: Mailer, messages: readonly EmailMessage[]): Promise<void> {
+export async function deliver(mailer: Mailer, messages: readonly EmailMessage[]): Promise<void> {
 	for (const message of messages) {
 		try {
 			await mailer.send(message);

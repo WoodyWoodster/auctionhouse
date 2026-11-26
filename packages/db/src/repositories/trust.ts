@@ -468,3 +468,59 @@ export async function listHeldSubOrders(db: Database): Promise<HeldSubOrder[]> {
 		.where(eq(subOrder.status, SubOrderStatus.ProblemReported))
 		.orderBy(asc(subOrder.problemReportedAt));
 }
+
+export interface ListingNotice {
+	readonly listingId: string;
+	readonly listingTitle: string;
+	readonly sellerName: string;
+	readonly sellerEmail: string;
+	readonly statementOfReasons: string | null;
+}
+
+export async function findListingNotice(db: Database, listingId: string): Promise<ListingNotice | undefined> {
+	const latestStatement = sql<string | null>`(
+		select ${listingRestriction.statementOfReasons} from ${listingRestriction}
+		where ${listingRestriction.listingId} = ${listing.id}
+		order by ${listingRestriction.createdAt} desc limit 1
+	)`;
+	const rows = await db
+		.select({
+			listingId: listing.id,
+			listingTitle: listing.title,
+			sellerName: seller.displayName,
+			sellerEmail: user.email,
+			statementOfReasons: latestStatement,
+		})
+		.from(listing)
+		.innerJoin(seller, eq(seller.id, listing.sellerId))
+		.innerJoin(user, eq(user.id, seller.userId))
+		.where(eq(listing.id, listingId))
+		.limit(1);
+	return rows[0];
+}
+
+export interface MessageNotice {
+	readonly conversationId: string;
+	readonly senderName: string;
+	readonly senderEmail: string;
+	readonly listingTitle: string;
+	readonly flagCategories: string | null;
+}
+
+export async function findMessageNotice(db: Database, messageId: string): Promise<MessageNotice | undefined> {
+	const rows = await db
+		.select({
+			conversationId: message.conversationId,
+			senderName: user.name,
+			senderEmail: user.email,
+			listingTitle: listing.title,
+			flagCategories: message.flagCategories,
+		})
+		.from(message)
+		.innerJoin(user, eq(user.id, message.senderId))
+		.innerJoin(conversation, eq(conversation.id, message.conversationId))
+		.innerJoin(listing, eq(listing.id, conversation.listingId))
+		.where(eq(message.id, messageId))
+		.limit(1);
+	return rows[0];
+}

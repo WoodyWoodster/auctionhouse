@@ -4,6 +4,7 @@ import { zValidator } from "@hono/zod-validator";
 import { type Context, Hono } from "hono";
 import { z } from "zod";
 import type { AppEnv } from "../context";
+import { createCloudflareMailer } from "../email/cloudflare-mailer";
 import { primaryDatabase, readDatabase } from "../middleware/database";
 import { createListingScreener } from "../moderation/listing-screener";
 import { requireUser } from "../middleware/session";
@@ -13,9 +14,11 @@ import { createListing } from "../use-cases/create-listing";
 import { editListing } from "../use-cases/edit-listing";
 import { UseCaseError, UseCaseErrorCode } from "../use-cases/errors";
 import { recordListingEvent } from "../use-cases/funnel";
+import { notifyListingRemoved } from "../use-cases/moderation-notifications";
+import type { Mailer, TextModerator } from "../use-cases/ports";
 import { publishListing } from "../use-cases/publish-listing";
 import { appealRemoval } from "../use-cases/reports";
-import { screenListing } from "../use-cases/screen-listing";
+import { ScreeningOutcome, screenListing } from "../use-cases/screen-listing";
 import { withdrawListing } from "../use-cases/withdraw-listing";
 import { imageFileName } from "./images";
 import { imageView, withImages } from "./listing-view";
@@ -98,13 +101,25 @@ async function readLimited(request: Request, maxBytes: number): Promise<Uint8Arr
 	return bytes;
 }
 
+async function screenAndNotify(
+	c: Context<AppEnv>,
+	screener: TextModerator,
+	mailer: Mailer | null,
+	listingId: string,
+): Promise<void> {
+	const outcome = await screenListing(c.var.db, c.env.LISTING, screener, listingId);
+	if (outcome === ScreeningOutcome.Removed && mailer) {
+		await notifyListingRemoved(c.var.db, mailer, { listingId, wasAlreadyRemoved: false }, c.env.BETTER_AUTH_URL);
+	}
+}
+
 function screenInBackground(c: Context<AppEnv>, listingId: string): void {
 	const screener = createListingScreener(c.env);
 	if (screener === null) {
 		return;
 	}
 	c.executionCtx.waitUntil(
-		screenListing(c.var.db, c.env.LISTING, screener, listingId).catch((error: unknown) => {
+		screenAndNotify(c, screener, createCloudflareMailer(c.env), listingId).catch((error: unknown) => {
 			console.error(JSON.stringify({ message: "listing_screening_failed", listingId, error: String(error) }));
 		}),
 	);
