@@ -1,16 +1,23 @@
-import { withDatabase } from "@auctionhouse/db";
+import { findSubOrderContext, withDatabase } from "@auctionhouse/db";
+import { SubOrderStatus } from "@auctionhouse/domain";
 import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { createStripe } from "../src/stripe/client";
+import { refundUnshippedOrdersOfSuspendedSellers, suspendAccount } from "../src/use-cases/account-suspension";
+import { notifyUnshippedOrderRefunded } from "../src/use-cases/notifications";
 import { newListing, newSeller } from "./cart-fixtures";
 import { signEasyPostPayload } from "./easypost-signature";
-import { anonymous, type BindingOverrides, signUp, type TestClient } from "./helpers";
+import { anonymous, type BindingOverrides, signUp, type TestClient, visitor } from "./helpers";
+import { BASE_URL, outbox, type StaffMember, staffMember, UNREACHABLE_EMAIL, userId } from "./moderation-fixtures";
+import { newPayableSeller, newUser, openShop } from "./shop-sales";
 import { TEST_DATABASE_NAME } from "./test-database";
 
 const ROUNDS = 20;
 const SETTLE_TIMEOUT_MS = 2_000;
 const MANY_REQUESTS_TIMEOUT_MS = 30_000;
 const APPLICATION_NAME = `connection-check-${crypto.randomUUID()}`;
+const SUSPENSION_REASON = "Repeatedly listed counterfeit goods after two warnings from staff.";
+const LIFT_NOTE = "Seller sent proof of authenticity for every item.";
 const MCP_HEADERS = {
 	"content-type": "application/json",
 	accept: "application/json, text/event-stream",
@@ -105,6 +112,28 @@ async function everyKindOfRequest(member: TestClient, listingId: string): Promis
 	return responses.map((response) => response.status);
 }
 
+async function everyKindOfStaffRequest(staff: StaffMember, target: TestClient, targetId: string): Promise<number[]> {
+	const asStaff = { ...LABELLED, ADMIN_USER_IDS: staff.id };
+	const account = `/api/admin/accounts/${targetId}`;
+	const responses = [
+		await staff.client.requestAs(asStaff, "/api/admin/accounts-to-review"),
+		await staff.post("/api/admin/accounts/find", { email: target.email }, LABELLED),
+		await staff.post("/api/admin/accounts/find", { email: `nobody-${crypto.randomUUID()}@example.com` }, LABELLED),
+		await staff.post(`${account}/suspend`, { statementOfReasons: SUSPENSION_REASON }, LABELLED),
+		await staff.post(`${account}/suspend`, { statementOfReasons: SUSPENSION_REASON }, LABELLED),
+		await visitor().requestAs(LABELLED, "/api/auth/sign-in/email", {
+			method: "POST",
+			body: { email: target.email, password: target.password },
+		}),
+		await staff.client.requestAs(asStaff, "/api/admin/held-sub-orders"),
+		await staff.client.requestAs(asStaff, "/api/admin/seller-debts"),
+		await staff.post(`${account}/lift-suspension`, { note: LIFT_NOTE }, { ...LABELLED, ...UNREACHABLE_EMAIL }),
+		await staff.post(`${account}/lift-suspension`, { note: LIFT_NOTE }, LABELLED),
+	];
+	await Promise.all(responses.map((response) => response.body?.cancel()));
+	return responses.map((response) => response.status);
+}
+
 function databaseBehind(binding: Hyperdrive): Promise<string | undefined> {
 	return withDatabase(binding.connectionString, async (db) => {
 		const found = await db.execute<{ name: string }>("select current_database() as name");
@@ -146,4 +175,46 @@ describe("database connections", () => {
 
 		await expectAllClosed();
 	}, MANY_REQUESTS_TIMEOUT_MS);
+
+	it("leaves no connection open after staff suspend and reinstate an account many times, emails included", async () => {
+		const staff = await staffMember("Sam");
+		const target = await signUp("Tess");
+		const targetId = await userId(target);
+
+		for (let round = 0; round < ROUNDS; round++) {
+			expect(await everyKindOfStaffRequest(staff, target, targetId), `round ${round}`).toEqual([
+				200, 200, 404, 200, 409, 403, 200, 200, 200, 409,
+			]);
+		}
+
+		expect(staff.sent).toHaveLength(ROUNDS);
+		await expectAllClosed();
+	}, MANY_REQUESTS_TIMEOUT_MS);
+
+	it("holds one connection while a suspended seller's unshipped order is refunded and the buyer is told", async () => {
+		const sale = await withDatabase(env.DB.connectionString, async (db) => {
+			const shop = openShop(db, await newPayableSeller(db));
+			const unshipped = await shop.sell();
+			shop.payments.failNextRefund = true;
+			await suspendAccount(db, env.LISTING, shop.payments, {
+				adminId: await newUser(db),
+				userId: shop.sellerUserId,
+				statementOfReasons: SUSPENSION_REASON,
+				isStaff: () => false,
+			});
+			return { payments: shop.payments, sellerUserId: shop.sellerUserId, subOrderId: unshipped.subOrderId };
+		});
+
+		const status = await withDatabase(PRIMARY.connectionString, async (db) => {
+			const refunds = await refundUnshippedOrdersOfSuspendedSellers(db, sale.payments, sale.sellerUserId);
+			for (const subOrderId of refunds.refundedSubOrderIds) {
+				await notifyUnshippedOrderRefunded(db, outbox().mailer, subOrderId, BASE_URL);
+			}
+			expect(await openConnections()).toBe(1);
+			return (await findSubOrderContext(db, sale.subOrderId))?.subOrder.status;
+		});
+
+		expect(status).toBe(SubOrderStatus.Refunded);
+		await expectAllClosed();
+	});
 });
