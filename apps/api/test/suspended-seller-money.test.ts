@@ -1,4 +1,4 @@
-import { type HeldSubOrder, withDatabase } from "@auctionhouse/db";
+import { findSubOrderContext, type HeldSubOrder, markOrderFullyRefunded, withDatabase } from "@auctionhouse/db";
 import { HeldPayoutReason, LedgerEntryType, SubOrderStatus } from "@auctionhouse/domain";
 import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
@@ -11,6 +11,7 @@ import { UseCaseErrorCode } from "../src/use-cases/errors";
 import { confirmDelivery, DuePayoutOutcome, payOutIfDue, releaseHeldPayout } from "../src/use-cases/fulfil-order";
 import { viewHeldPayouts } from "../src/use-cases/held-payouts";
 import { payDueSubOrders } from "../src/use-cases/pay-due-sub-orders";
+import { payAgain } from "../src/use-cases/repay-after-dispute";
 import {
 	amounts,
 	chargeback,
@@ -94,6 +95,36 @@ describe("a payout owed again to a suspended seller after a dispute is won", () 
 				reason: HeldPayoutReason.SellerSuspended,
 				amountMinorUnits: sale.totalMinorUnits,
 			});
+		});
+	});
+
+	it("is not sent on a stale view of the order once the order has been refunded", async () => {
+		await withShop(async (shop, staff) => {
+			const sale = await paidThenWonBack(shop, staff);
+			const staleView = await findSubOrderContext(shop.db, sale.subOrderId);
+			if (!staleView) throw new Error("sale was not created");
+			const sentBefore = transfersFor(shop, sale).length;
+
+			await markOrderFullyRefunded(shop.db, sale.orderId);
+
+			expect(await payAgain(shop.db, shop.payments, staleView)).toBe(false);
+			expect(transfersFor(shop, sale)).toHaveLength(sentBefore);
+		});
+	});
+
+	it("keeps the amount it decided to send when the transfer fails, so the retry sends the same", async () => {
+		await withShop(async (shop, staff) => {
+			const sale = await paidThenWonBack(shop, staff);
+			const view = await findSubOrderContext(shop.db, sale.subOrderId);
+			if (!view) throw new Error("sale was not created");
+			const sentBefore = transfersFor(shop, sale).length;
+			shop.payments.failNextTransfer = true;
+
+			await expect(payAgain(shop.db, shop.payments, view)).rejects.toThrow();
+			expect(await payAgain(shop.db, shop.payments, view)).toBe(true);
+
+			expect(transfersFor(shop, sale).slice(sentBefore)).toEqual([sale.shareMinorUnits]);
+			expect(await payAgain(shop.db, shop.payments, view)).toBe(false);
 		});
 	});
 

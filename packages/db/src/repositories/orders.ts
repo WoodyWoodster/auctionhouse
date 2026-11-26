@@ -260,6 +260,23 @@ export async function findSubOrderContext(db: Database, subOrderId: string): Pro
 	return rows[0];
 }
 
+export async function withSubOrderLocked<Result>(
+	db: Database,
+	subOrderId: string,
+	work: (tx: Database, context: SubOrderContext | undefined) => Promise<Result>,
+): Promise<Result> {
+	return db.transaction(async (tx) => {
+		const rows = await tx
+			.select({ subOrder, order })
+			.from(subOrder)
+			.innerJoin(order, eq(order.id, subOrder.orderId))
+			.where(eq(subOrder.id, subOrderId))
+			.limit(1)
+			.for("update");
+		return work(tx, rows[0]);
+	});
+}
+
 export type SubOrderChanges = Partial<
 	Pick<
 		SubOrder,
