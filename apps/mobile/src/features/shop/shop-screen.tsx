@@ -10,10 +10,12 @@ import {
 import { Stack } from 'expo-router/stack'
 import { useMemo, useState } from 'react'
 import { View } from 'react-native'
-import { describeRating, ratingLabel } from '@/components/marketplace/rating'
+import { RatingSummary } from '@/components/marketplace/rating-summary'
+import { StarRating } from '@/components/marketplace/star-rating'
 import { AppText } from '@/components/ui/app-text'
 import { Button, BUTTON_VARIANT } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
+import { Card, CARD_TONE } from '@/components/ui/card'
+import { InitialAvatar } from '@/components/ui/initial-avatar'
 import { ErrorState, LoadingState } from '@/components/ui/screen-state'
 import { BrowseView } from '@/features/browse/browse-view'
 import { useShop, useShopReviews } from '@/features/listing/queries'
@@ -25,25 +27,39 @@ const NOT_FOUND = 'This shop could not be found.'
 
 function Fact({ label, value }: { label: string; value: string }) {
   return (
-    <View accessible accessibilityLabel={`${label}: ${value}`}>
-      <AppText variant="caption" tone="muted">
+    <View
+      accessible
+      accessibilityLabel={`${label}: ${value}`}
+      style={{ gap: SPACE.xxs }}
+    >
+      <AppText variant="small" tone="muted">
         {label}
       </AppText>
-      <AppText>{value}</AppText>
+      <AppText variant="detail" weight="semibold">
+        {value}
+      </AppText>
     </View>
   )
 }
 
 function ShopHeader({ shop }: { shop: Shop }) {
   return (
-    <View style={{ gap: SPACE.md }}>
-      <AppText variant="display">{shop.displayName}</AppText>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.lg }}>
+    <View style={{ gap: SPACE.lg }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.lg }}>
+        <InitialAvatar name={shop.displayName} size="lg" />
+        <View style={{ flex: 1, gap: SPACE.xs }}>
+          <AppText variant="title">{shop.displayName}</AppText>
+          <RatingSummary summary={shop.reviews} />
+        </View>
+      </View>
+      <Card
+        tone={CARD_TONE.muted}
+        style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.lg }}
+      >
         <Fact label="Selling as" value={TRADER_STATUS_LABEL[shop.traderStatus]} />
         <Fact label="Based in" value={REGION_LABEL[shop.region]} />
         <Fact label="Selling since" value={formatDate(shop.createdAt)} />
-        <Fact label="Reviews" value={describeRating(shop.reviews)} />
-      </View>
+      </Card>
     </View>
   )
 }
@@ -58,10 +74,14 @@ function ShopReviews({ reviews }: { reviews: readonly ShopReview[] }) {
     <View style={{ gap: SPACE.md }}>
       <AppText variant="title">Reviews</AppText>
       {shown.map((review) => (
-        <Card key={review.id}>
-          <AppText variant="label">{ratingLabel(review.rating)}</AppText>
-          {review.body === '' ? null : <AppText selectable>{review.body}</AppText>}
-          <AppText variant="caption" tone="muted">
+        <Card key={review.id} style={{ gap: SPACE.sm }}>
+          <StarRating rating={review.rating} />
+          {review.body === '' ? null : (
+            <AppText variant="detail" selectable>
+              {review.body}
+            </AppText>
+          )}
+          <AppText variant="small" tone="muted">
             {review.buyerName}, {formatDate(review.createdAt)}
           </AppText>
         </Card>

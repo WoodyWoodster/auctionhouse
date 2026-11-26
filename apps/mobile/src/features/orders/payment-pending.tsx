@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { AppText } from '@/components/ui/app-text'
 import { Button, BUTTON_VARIANT } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
+import { Card, CARD_TONE } from '@/components/ui/card'
 
 const POLLING = { intervalMs: 2000, maxChecks: 10 } as const
 
@@ -20,11 +20,11 @@ export function PaymentPending({ recheck }: { recheck: () => Promise<unknown> })
   }, [checks, isChecking, recheck])
 
   return (
-    <Card accessibilityLiveRegion="polite">
+    <Card tone={CARD_TONE.muted} accessibilityLiveRegion="polite">
       {isChecking ? (
         <>
-          <AppText variant="title">Confirming your payment…</AppText>
-          <AppText tone="muted">
+          <AppText variant="heading">Confirming your payment…</AppText>
+          <AppText variant="detail" tone="muted">
             If you paid, this usually takes a few seconds and this screen
             updates by itself. If you left the payment page without paying, you
             have not been charged.
@@ -32,8 +32,8 @@ export function PaymentPending({ recheck }: { recheck: () => Promise<unknown> })
         </>
       ) : (
         <>
-          <AppText variant="title">Payment is not confirmed yet</AppText>
-          <AppText tone="muted">
+          <AppText variant="heading">Payment is not confirmed yet</AppText>
+          <AppText variant="detail" tone="muted">
             We have not heard from Stripe that this order was paid. If you paid,
             check again in a minute. If you did not pay, you have not been
             charged and the order will be cancelled.

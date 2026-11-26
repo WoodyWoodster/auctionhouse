@@ -2,7 +2,7 @@ import { formatMoney } from '@auctionhouse/api-client'
 import type { Currency } from '@auctionhouse/domain'
 import { View } from 'react-native'
 import { AppText } from '@/components/ui/app-text'
-import { SPACE } from '@/theme/tokens'
+import { HAIRLINE, SPACE } from '@/theme/tokens'
 import { useTheme } from '@/theme/use-theme'
 
 export interface AmountRow {
@@ -19,10 +19,10 @@ interface AmountListProps {
 export function AmountList({ currency, rows }: AmountListProps) {
   const theme = useTheme()
   return (
-    <View style={{ gap: SPACE.xs }}>
+    <View style={{ gap: SPACE.xs + SPACE.xxs }}>
       {rows.map((row) => {
         const amount = formatMoney(row.minorUnits, currency)
-        const weight = row.isTotal === true ? '700' : '400'
+        const isTotal = row.isTotal === true
         return (
           <View
             key={row.label}
@@ -32,24 +32,33 @@ export function AmountList({ currency, rows }: AmountListProps) {
               {
                 flexDirection: 'row',
                 justifyContent: 'space-between',
+                alignItems: 'baseline',
                 gap: SPACE.md,
               },
-              row.isTotal === true
+              isTotal
                 ? {
-                    borderTopWidth: 1,
+                    borderTopWidth: HAIRLINE,
                     borderTopColor: theme.border,
-                    paddingTop: SPACE.xs,
+                    paddingTop: SPACE.sm,
+                    marginTop: SPACE.xxs,
                   }
                 : null,
             ]}
           >
             <AppText
-              tone={row.isTotal === true ? 'default' : 'muted'}
-              style={{ fontWeight: weight, flexShrink: 1 }}
+              variant={isTotal ? 'body' : 'detail'}
+              tone={isTotal ? 'default' : 'muted'}
+              weight={isTotal ? 'bold' : 'regular'}
+              style={{ flexShrink: 1 }}
             >
               {row.label}
             </AppText>
-            <AppText tabular selectable style={{ fontWeight: weight }}>
+            <AppText
+              variant={isTotal ? 'lead' : 'detail'}
+              weight={isTotal ? 'bold' : 'medium'}
+              tabular
+              selectable
+            >
               {amount}
             </AppText>
           </View>

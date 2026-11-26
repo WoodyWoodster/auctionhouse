@@ -10,6 +10,7 @@ import { AppText } from '@/components/ui/app-text'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Icon } from '@/components/ui/icon'
+import { PriceText } from '@/components/ui/price-text'
 import {
   EmptyState,
   ErrorState,
@@ -35,9 +36,16 @@ function OrderRow({ order }: { order: Order }) {
         accessibilityLabel={`Order from ${date}, ${total}, ${status}`}
       >
         <Card style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <View style={{ flex: 1, gap: SPACE.xs }}>
-            <AppText variant="label">Order from {date}</AppText>
-            <AppText tabular>{total}</AppText>
+          <View style={{ flex: 1, gap: SPACE.sm }}>
+            <View style={{ gap: SPACE.xxs }}>
+              <AppText variant="small" tone="muted">
+                Order from {date}
+              </AppText>
+              <PriceText
+                minorUnits={order.totalMinorUnits}
+                currency={order.currency}
+              />
+            </View>
             <StatusBadge label={status} />
           </View>
           <Icon name="chevron" color={theme.mutedForeground} />
@@ -56,6 +64,7 @@ export function OrdersScreen() {
   if (auth.status === AUTH_STATUS.signedOut) {
     return (
       <SignInPrompt
+        icon="bag"
         title="Sign in to see your orders"
         message="Your purchases and their delivery status appear here."
       />
@@ -89,6 +98,7 @@ export function OrdersScreen() {
       }
       ListEmptyComponent={
         <EmptyState
+          icon="bag"
           title="You have not bought anything yet."
           message="When you do, your orders appear here."
           action={

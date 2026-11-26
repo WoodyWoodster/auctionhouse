@@ -12,11 +12,11 @@ import {
 import { useState } from 'react'
 import { Modal, ScrollView, View } from 'react-native'
 import { AppText } from '@/components/ui/app-text'
-import { Button, BUTTON_VARIANT } from '@/components/ui/button'
+import { Button, BUTTON_SIZE, BUTTON_VARIANT } from '@/components/ui/button'
 import { CHOICE_MODE, ChoiceList } from '@/components/ui/choice-list'
 import { Notice } from '@/components/ui/notice'
 import { TextField } from '@/components/ui/text-field'
-import { SPACE } from '@/theme/tokens'
+import { HAIRLINE, SPACE } from '@/theme/tokens'
 import { useTheme } from '@/theme/use-theme'
 import { validatePriceRange } from './browse-query'
 
@@ -78,6 +78,9 @@ function FilterForm({
           justifyContent: 'space-between',
           paddingHorizontal: SPACE.lg,
           paddingTop: SPACE.lg,
+          paddingBottom: SPACE.sm,
+          borderBottomWidth: HAIRLINE,
+          borderBottomColor: theme.border,
         }}
       >
         <AppText variant="title">Filter and sort</AppText>
@@ -106,6 +109,7 @@ function FilterForm({
           }
         />
         <View style={{ gap: SPACE.md }}>
+          <AppText variant="heading">Price</AppText>
           <TextField
             label="Lowest price, in dollars"
             value={draft.minPrice}
@@ -167,18 +171,27 @@ function FilterForm({
           flexDirection: 'row',
           gap: SPACE.md,
           padding: SPACE.lg,
-          borderTopWidth: 1,
+          paddingBottom: SPACE.xl,
+          borderTopWidth: HAIRLINE,
           borderTopColor: theme.border,
+          backgroundColor: theme.card,
+          boxShadow: theme.shadowRaised,
         }}
       >
         <Button
           label="Clear all"
+          size={BUTTON_SIZE.lg}
           variant={BUTTON_VARIANT.outline}
           onPress={clear}
           disabled={countNarrowingFilters(draft) === 0 && draft.sort === null}
           style={{ flex: 1 }}
         />
-        <Button label="Show results" onPress={apply} style={{ flex: 1 }} />
+        <Button
+          label="Show results"
+          size={BUTTON_SIZE.lg}
+          onPress={apply}
+          style={{ flex: 1 }}
+        />
       </View>
     </View>
   )

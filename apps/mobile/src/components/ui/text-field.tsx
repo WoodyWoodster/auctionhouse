@@ -1,7 +1,9 @@
+import { useState } from 'react'
 import { TextInput, type TextInputProps, View } from 'react-native'
-import { FONT_SIZE, MIN_TOUCH_TARGET, RADIUS, SPACE } from '@/theme/tokens'
+import { SPACE } from '@/theme/tokens'
 import { useTheme } from '@/theme/use-theme'
 import { AppText } from './app-text'
+import { useInputStyle } from './use-input-style'
 
 const MULTILINE_MIN_HEIGHT = 110
 
@@ -17,14 +19,20 @@ export function TextField({
   hint,
   multiline = false,
   style,
+  onFocus,
+  onBlur,
   ...rest
 }: TextFieldProps) {
   const theme = useTheme()
+  const [isFocused, setIsFocused] = useState(false)
+  const inputStyle = useInputStyle({ isFocused, hasError: error !== null })
   return (
-    <View style={{ gap: SPACE.xs }}>
-      <AppText variant="label">{label}</AppText>
+    <View style={{ gap: SPACE.xs + SPACE.xxs }}>
+      <AppText variant="detail" weight="semibold">
+        {label}
+      </AppText>
       {hint === undefined ? null : (
-        <AppText variant="caption" tone="muted">
+        <AppText variant="small" tone="muted">
           {hint}
         </AppText>
       )}
@@ -35,24 +43,22 @@ export function TextField({
         multiline={multiline}
         textAlignVertical={multiline ? 'top' : 'center'}
         {...rest}
+        onFocus={(event) => {
+          setIsFocused(true)
+          onFocus?.(event)
+        }}
+        onBlur={(event) => {
+          setIsFocused(false)
+          onBlur?.(event)
+        }}
         style={[
-          {
-            minHeight: multiline ? MULTILINE_MIN_HEIGHT : MIN_TOUCH_TARGET,
-            paddingHorizontal: SPACE.md,
-            paddingVertical: SPACE.sm,
-            fontSize: FONT_SIZE.body,
-            color: theme.foreground,
-            backgroundColor: theme.card,
-            borderWidth: 1,
-            borderColor: error === null ? theme.input : theme.destructive,
-            borderRadius: RADIUS.md,
-            borderCurve: 'continuous',
-          },
+          inputStyle,
+          multiline ? { minHeight: MULTILINE_MIN_HEIGHT } : null,
           style,
         ]}
       />
       {error === null ? null : (
-        <AppText variant="caption" tone="destructive" accessibilityRole="alert">
+        <AppText variant="small" tone="destructive" accessibilityRole="alert">
           {error}
         </AppText>
       )}

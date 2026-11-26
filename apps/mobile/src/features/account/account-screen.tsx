@@ -8,68 +8,64 @@ import { AppText } from '@/components/ui/app-text'
 import { Button, BUTTON_VARIANT } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Icon, type IconName } from '@/components/ui/icon'
+import { InitialAvatar } from '@/components/ui/initial-avatar'
+import { ListRow } from '@/components/ui/list-row'
 import { Notice } from '@/components/ui/notice'
 import { ErrorState, LoadingState } from '@/components/ui/screen-state'
+import { Separator } from '@/components/ui/separator'
 import { StatusBadge } from '@/components/ui/status-badge'
 import { describeAuthFailure } from '@/features/auth/auth-messages'
 import { SignInPrompt } from '@/features/auth/sign-in-prompt'
 import { AUTH_STATUS, useAuth } from '@/features/auth/use-auth'
 import { failureOf } from '@/lib/api/http'
 import { authClient } from '@/lib/auth/auth-client'
+import { APP_NAME } from '@/lib/brand'
 import { WEB_PATH, type WebPath } from '@/lib/config'
 import { openWebsite } from '@/lib/open-website'
 import { QUERY_KEY } from '@/lib/query/keys'
-import { MIN_TOUCH_TARGET, SPACE } from '@/theme/tokens'
+import { ICON_SIZE, SPACE } from '@/theme/tokens'
 import { useTheme } from '@/theme/use-theme'
 import { useAccount, useSeller } from './queries'
-import { APP_NAME } from '@/lib/brand'
 
 const WEBSITE_NOTE = `Creating listings, adding photos and payout setup happen on the ${APP_NAME} website for now. The website opens in your browser, where you may need to sign in again.`
 
 interface RowProps {
   label: string
   detail?: string
-  icon?: IconName
+  icon: IconName
 }
 
-function RowContent({ label, detail, icon = 'chevron' }: RowProps) {
+function RowLeading({ icon }: { icon: IconName }) {
   const theme = useTheme()
-  return (
-    <View
-      style={{
-        minHeight: MIN_TOUCH_TARGET,
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: SPACE.md,
-      }}
-    >
-      <View style={{ flex: 1 }}>
-        <AppText variant="label">{label}</AppText>
-        {detail === undefined ? null : <AppText tone="muted">{detail}</AppText>}
-      </View>
-      <Icon name={icon} color={theme.mutedForeground} />
-    </View>
-  )
+  return <Icon name={icon} color={theme.primary} size={ICON_SIZE.lg} />
 }
 
-function NavRow({ href, ...row }: RowProps & { href: Href }) {
+function NavRow({ href, icon, label, detail }: RowProps & { href: Href }) {
   return (
     <Link href={href} asChild>
       <Pressable accessibilityRole="link">
-        <RowContent {...row} />
+        <ListRow
+          label={label}
+          leading={<RowLeading icon={icon} />}
+          {...(detail === undefined ? {} : { detail })}
+        />
       </Pressable>
     </Link>
   )
 }
 
-function WebsiteRow({ path, ...row }: RowProps & { path: WebPath }) {
+function WebsiteRow({ path, icon, label }: RowProps & { path: WebPath }) {
   return (
     <Pressable
       accessibilityRole="link"
       accessibilityHint={`Opens the ${APP_NAME} website in your browser`}
       onPress={() => void openWebsite(path)}
     >
-      <RowContent {...row} icon="external" />
+      <ListRow
+        label={label}
+        leading={<RowLeading icon={icon} />}
+        trailingIcon="external"
+      />
     </Pressable>
   )
 }
@@ -86,46 +82,66 @@ function payoutLabel(seller: Seller): string {
 function SellingSection({ seller }: { seller: Seller | null }) {
   if (seller === null) {
     return (
-      <Card>
-        <AppText variant="title">Selling</AppText>
-        <AppText>
+      <Card style={{ gap: SPACE.sm }}>
+        <AppText variant="heading">Selling</AppText>
+        <AppText variant="detail">
           You do not have a seller profile yet. Set one up on the website to
           start listing items.
         </AppText>
-        <WebsiteRow label="Start selling on the website" path={WEB_PATH.sell} />
-        <AppText variant="caption" tone="muted">
+        <Separator />
+        <WebsiteRow
+          icon="store"
+          label="Start selling on the website"
+          path={WEB_PATH.sell}
+        />
+        <Separator />
+        <AppText variant="small" tone="muted">
           {WEBSITE_NOTE}
         </AppText>
       </Card>
     )
   }
   return (
-    <Card>
-      <AppText variant="title">Selling</AppText>
-      <View style={{ gap: SPACE.xs }}>
+    <Card style={{ gap: SPACE.sm }}>
+      <AppText variant="heading">Selling</AppText>
+      <View style={{ gap: SPACE.xs, paddingBottom: SPACE.xs }}>
         <AppText variant="label">{seller.displayName}</AppText>
-        <AppText tone="muted">{TRADER_STATUS_LABEL[seller.traderStatus]}</AppText>
+        <AppText variant="small" tone="muted">
+          {TRADER_STATUS_LABEL[seller.traderStatus]}
+        </AppText>
         <StatusBadge
           label={payoutLabel(seller)}
           needsAction={!seller.payoutsActive}
         />
       </View>
+      <Separator />
       <NavRow
+        icon="tag"
         label="Your listings"
         detail="Status and removal reasons"
         href="/selling/listings"
       />
+      <Separator />
       <NavRow
+        icon="truck"
         label="Your sales"
         detail="Addresses and marking items as shipped"
         href="/selling/sales"
       />
-      <WebsiteRow label="Create a listing on the website" path={WEB_PATH.sell} />
+      <Separator />
       <WebsiteRow
+        icon="store"
+        label="Create a listing on the website"
+        path={WEB_PATH.sell}
+      />
+      <Separator />
+      <WebsiteRow
+        icon="lock"
         label="Payout setup on the website"
         path={WEB_PATH.sellOnboarding}
       />
-      <AppText variant="caption" tone="muted">
+      <Separator />
+      <AppText variant="small" tone="muted">
         {WEBSITE_NOTE}
       </AppText>
     </Card>
@@ -171,22 +187,32 @@ export function AccountScreen() {
     <ScrollView
       contentInsetAdjustmentBehavior="automatic"
       style={{ backgroundColor: theme.background }}
-      contentContainerStyle={{ padding: SPACE.lg, gap: SPACE.lg }}
+      contentContainerStyle={{
+        padding: SPACE.lg,
+        paddingBottom: SPACE.xxl,
+        gap: SPACE.lg,
+      }}
     >
-      <View style={{ gap: 2 }}>
-        <AppText variant="display">{auth.user.name}</AppText>
-        <AppText tone="muted" selectable>
-          {auth.user.email}
-        </AppText>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACE.lg }}>
+        <InitialAvatar name={auth.user.name} size="lg" />
+        <View style={{ flex: 1, gap: SPACE.xxs }}>
+          <AppText variant="title">{auth.user.name}</AppText>
+          <AppText variant="detail" tone="muted" selectable>
+            {auth.user.email}
+          </AppText>
+        </View>
       </View>
-      <Card>
-        <AppText variant="title">Buying</AppText>
+      <Card style={{ gap: SPACE.sm }}>
+        <AppText variant="heading">Buying</AppText>
         <NavRow
+          icon="bag"
           label="Your orders"
           detail="Delivery status, problems and reviews"
           href="/orders"
         />
+        <Separator />
         <NavRow
+          icon="message"
           label="Messages"
           detail={unread === 0 ? 'No unread conversations' : unreadLabel(unread)}
           href="/messages"

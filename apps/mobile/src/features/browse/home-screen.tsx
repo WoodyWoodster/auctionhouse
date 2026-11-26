@@ -7,7 +7,6 @@ import { Link } from 'expo-router'
 import { useMemo } from 'react'
 import { Pressable, View } from 'react-native'
 import { AppText } from '@/components/ui/app-text'
-import { Card } from '@/components/ui/card'
 import { Icon } from '@/components/ui/icon'
 import {
   EmptyState,
@@ -15,57 +14,58 @@ import {
   LoadingState,
 } from '@/components/ui/screen-state'
 import { failureOf } from '@/lib/api/http'
-import { TAGLINE } from '@/lib/brand'
-import { SPACE } from '@/theme/tokens'
+import { ICON_SIZE, MIN_TOUCH_TARGET, SPACE } from '@/theme/tokens'
 import { useTheme } from '@/theme/use-theme'
 import type { BrowseScope } from './browse-query'
+import { HomeHero } from './home-hero'
+import { HowItWorks } from './how-it-works'
 import { ListingList } from './listing-list'
 import { useBrowse } from './queries'
+import { VerticalTiles } from './vertical-tiles'
 
 const EVERYTHING: BrowseScope = {}
 
-function VerticalTiles({ catalogue }: { catalogue: Catalogue }) {
+function NewestHeading({ showsSeeAll }: { showsSeeAll: boolean }) {
   const theme = useTheme()
-  if (catalogue.verticals.length === 0) {
-    return null
-  }
   return (
-    <View style={{ gap: SPACE.md }}>
-      <AppText variant="title">Where to start</AppText>
-      {catalogue.verticals.map((vertical) => (
-        <Link
-          key={vertical.id}
-          href={{
-            pathname: '/browse/[verticalId]',
-            params: { verticalId: vertical.id },
-          }}
-          asChild
-        >
+    <View
+      style={{
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        columnGap: SPACE.lg,
+      }}
+    >
+      <AppText variant="title">Newest listings</AppText>
+      {showsSeeAll ? (
+        <Link href="/search" asChild>
           <Pressable
             accessibilityRole="link"
-            accessibilityLabel={`${vertical.name}. ${vertical.description}`}
+            style={{
+              minHeight: MIN_TOUCH_TARGET,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: SPACE.xs,
+            }}
           >
-            <Card style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <View style={{ flex: 1, gap: 2 }}>
-                <AppText variant="lead" style={{ fontWeight: '700' }}>
-                  {vertical.name}
-                </AppText>
-                <AppText tone="muted">{vertical.description}</AppText>
-              </View>
-              <Icon name="chevron" color={theme.mutedForeground} />
-            </Card>
+            <AppText variant="detail" tone="primary" weight="semibold">
+              See all listings
+            </AppText>
+            <Icon name="arrow" color={theme.primary} size={ICON_SIZE.sm} />
           </Pressable>
         </Link>
-      ))}
+      ) : null}
     </View>
   )
 }
 
 export function HomeScreen({ catalogue }: { catalogue: Catalogue }) {
   const newest = useBrowse(EVERYTHING, NO_FILTERS)
+  const newestListings = newest.data?.pages[0]?.listings
   const listings = useMemo(
-    () => gradeListings(catalogue, newest.data?.pages[0]?.listings ?? []),
-    [catalogue, newest.data],
+    () => gradeListings(catalogue, newestListings ?? []),
+    [catalogue, newestListings],
   )
 
   function emptyState() {
@@ -79,6 +79,7 @@ export function HomeScreen({ catalogue }: { catalogue: Catalogue }) {
       />
     ) : (
       <EmptyState
+        icon="tag"
         title="Nothing is for sale yet."
         message="New listings appear here as soon as sellers publish them."
       />
@@ -92,10 +93,11 @@ export function HomeScreen({ catalogue }: { catalogue: Catalogue }) {
       onRefresh={() => void newest.refetch()}
       empty={emptyState()}
       header={
-        <View style={{ gap: SPACE.xl }}>
-          <AppText variant="display">{TAGLINE}</AppText>
-          <VerticalTiles catalogue={catalogue} />
-          <AppText variant="title">Newest listings</AppText>
+        <View style={{ gap: SPACE.xxl }}>
+          <HomeHero />
+          <VerticalTiles catalogue={catalogue} listings={listings} />
+          <HowItWorks />
+          <NewestHeading showsSeeAll={listings.length > 0} />
         </View>
       }
     />

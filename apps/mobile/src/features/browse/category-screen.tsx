@@ -15,7 +15,7 @@ import { useMemo, useState } from 'react'
 import { Pressable, View } from 'react-native'
 import { AppText } from '@/components/ui/app-text'
 import { EmptyState } from '@/components/ui/screen-state'
-import { MIN_TOUCH_TARGET, RADIUS, SPACE } from '@/theme/tokens'
+import { HAIRLINE, MIN_TOUCH_TARGET, RADIUS, SPACE } from '@/theme/tokens'
 import { useTheme } from '@/theme/use-theme'
 import { BrowseView } from './browse-view'
 
@@ -77,7 +77,7 @@ export function CategoryScreen({
         definitions={definitions}
         header={
           <View style={{ gap: SPACE.md }}>
-            <AppText tone="muted">
+            <AppText variant={category === null ? 'body' : 'small'} tone="muted">
               {category === null
                 ? vertical.description
                 : [vertical.name, ...trail.map((item) => item.name)].join(' / ')}
@@ -102,15 +102,17 @@ export function CategoryScreen({
                       style={{
                         minHeight: MIN_TOUCH_TARGET,
                         justifyContent: 'center',
-                        paddingHorizontal: SPACE.md,
-                        borderRadius: RADIUS.lg,
-                        borderCurve: 'continuous',
-                        borderWidth: 1,
-                        borderColor: theme.input,
+                        paddingHorizontal: SPACE.lg,
+                        borderRadius: RADIUS.pill,
+                        borderWidth: HAIRLINE,
+                        borderColor: theme.borderStrong,
                         backgroundColor: theme.card,
+                        boxShadow: theme.shadowControl,
                       }}
                     >
-                      <AppText>{child.name}</AppText>
+                      <AppText variant="detail" weight="semibold">
+                        {child.name}
+                      </AppText>
                     </Pressable>
                   </Link>
                 ))}

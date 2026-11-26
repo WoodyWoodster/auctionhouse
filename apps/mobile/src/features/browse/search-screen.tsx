@@ -5,17 +5,18 @@ import {
   onFirstPage,
 } from '@auctionhouse/api-client'
 import { useState } from 'react'
-import { TextInput, View } from 'react-native'
-import { Button } from '@/components/ui/button'
-import { FONT_SIZE, MIN_TOUCH_TARGET, RADIUS, SPACE } from '@/theme/tokens'
-import { useTheme } from '@/theme/use-theme'
+import { View } from 'react-native'
+import { Button, BUTTON_SIZE } from '@/components/ui/button'
+import { SearchField } from '@/components/ui/search-field'
+import { SPACE } from '@/theme/tokens'
 import type { BrowseScope } from './browse-query'
 import { BrowseView } from './browse-view'
 
 const EVERYTHING: BrowseScope = {}
+const SEARCH_LABEL = 'Search all listings'
+const SEARCH_PROMPT = 'Search pedals, jackets, mugs'
 
 export function SearchScreen({ catalogue }: { catalogue: Catalogue }) {
-  const theme = useTheme()
   const [text, setText] = useState('')
   const [filters, setFilters] = useState(NO_FILTERS)
 
@@ -35,32 +36,15 @@ export function SearchScreen({ catalogue }: { catalogue: Catalogue }) {
           accessibilityRole="search"
           style={{ flexDirection: 'row', gap: SPACE.sm }}
         >
-          <TextInput
-            accessibilityLabel="Search all listings"
-            placeholder="Search all listings"
-            placeholderTextColor={theme.mutedForeground}
+          <SearchField
+            label={SEARCH_LABEL}
+            placeholder={SEARCH_PROMPT}
             value={text}
             onChangeText={setText}
             onSubmitEditing={search}
-            returnKeyType="search"
-            autoCapitalize="none"
-            autoCorrect={false}
-            clearButtonMode="while-editing"
             maxLength={BROWSE_LIMITS.queryMaxLength}
-            style={{
-              flex: 1,
-              minHeight: MIN_TOUCH_TARGET,
-              paddingHorizontal: SPACE.md,
-              fontSize: FONT_SIZE.body,
-              color: theme.foreground,
-              backgroundColor: theme.card,
-              borderWidth: 1,
-              borderColor: theme.input,
-              borderRadius: RADIUS.md,
-              borderCurve: 'continuous',
-            }}
           />
-          <Button label="Search" onPress={search} />
+          <Button label="Search" size={BUTTON_SIZE.lg} onPress={search} />
         </View>
       }
     />

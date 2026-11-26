@@ -4,10 +4,10 @@ import { View } from 'react-native'
 import { Button, BUTTON_VARIANT } from '@/components/ui/button'
 import { Notice } from '@/components/ui/notice'
 import { TextField } from '@/components/ui/text-field'
+import { APP_NAME } from '@/lib/brand'
 import { SPACE } from '@/theme/tokens'
 import { validateProblemDescription } from './order-rules'
 import { useReportProblem } from './queries'
-import { APP_NAME } from '@/lib/brand'
 
 interface ReportProblemProps {
   orderId: string
@@ -32,6 +32,7 @@ export function ReportProblem({ orderId, subOrderId }: ReportProblemProps) {
     return (
       <Button
         label="Report a problem"
+        icon="support"
         variant={BUTTON_VARIANT.outline}
         onPress={() => setIsOpen(true)}
       />

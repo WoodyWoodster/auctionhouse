@@ -12,9 +12,10 @@ import { ListingCard } from './listing-card'
 
 const COLUMNS = 2
 const END_REACHED_THRESHOLD = 0.6
-const COLUMN_STYLE = { gap: SPACE.md } as const
+const COLUMN_STYLE = { gap: SPACE.lg } as const
 const CONTENT_STYLE = {
   padding: SPACE.lg,
+  paddingBottom: SPACE.xxl,
   gap: SPACE.xl,
   flexGrow: 1,
 } as const

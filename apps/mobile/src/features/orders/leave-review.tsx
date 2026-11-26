@@ -36,7 +36,7 @@ export function LeaveReview({ subOrderId, isReviewed }: LeaveReviewProps) {
 
   if (alreadyReviewed) {
     return (
-      <AppText tone="muted" accessibilityLiveRegion="polite">
+      <AppText variant="detail" tone="muted" accessibilityLiveRegion="polite">
         You reviewed this purchase. Thank you.
       </AppText>
     )
@@ -45,6 +45,7 @@ export function LeaveReview({ subOrderId, isReviewed }: LeaveReviewProps) {
     return (
       <Button
         label="Leave a review"
+        icon="star"
         variant={BUTTON_VARIANT.outline}
         onPress={() => setIsOpen(true)}
       />

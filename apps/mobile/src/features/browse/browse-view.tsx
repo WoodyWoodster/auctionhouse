@@ -85,6 +85,7 @@ export function BrowseView({
     }
     return hasCriteria(filters) ? (
       <EmptyState
+        icon="filter"
         title="No listings match."
         message="Try fewer filters or a different search."
         action={
@@ -96,7 +97,7 @@ export function BrowseView({
         }
       />
     ) : (
-      <EmptyState title={emptyTitle} />
+      <EmptyState icon="tag" title={emptyTitle} />
     )
   }
 
@@ -114,7 +115,7 @@ export function BrowseView({
         }}
         empty={emptyState()}
         header={
-          <View style={{ gap: SPACE.md }}>
+          <View style={{ gap: SPACE.lg }}>
             {header}
             <View
               style={{
@@ -125,23 +126,28 @@ export function BrowseView({
                 gap: SPACE.sm,
               }}
             >
-              <View style={{ flexShrink: 1 }}>
+              <View style={{ flexShrink: 1, gap: SPACE.xxs }}>
                 <AppText
-                  tone="muted"
+                  variant="label"
                   tabular
                   accessibilityLiveRegion="polite"
                 >
                   {first === undefined ? ' ' : describeTotal(first.total)}
                 </AppText>
                 {first === undefined ? null : (
-                  <AppText variant="caption" tone="muted">
+                  <AppText variant="small" tone="muted">
                     {SORT_LABEL[first.sort]}
                   </AppText>
                 )}
               </View>
               <Button
                 label={filterButtonLabel(filters)}
-                variant={BUTTON_VARIANT.outline}
+                icon="filter"
+                variant={
+                  countNarrowingFilters(filters) === 0
+                    ? BUTTON_VARIANT.outline
+                    : BUTTON_VARIANT.secondary
+                }
                 onPress={() => setIsFiltering(true)}
               />
             </View>

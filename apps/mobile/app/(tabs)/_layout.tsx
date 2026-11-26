@@ -25,7 +25,9 @@ export default function TabsLayout() {
   return (
     <NativeTabs
       tintColor={theme.primary}
+      iconColor={{ default: theme.mutedForeground, selected: theme.primary }}
       backgroundColor={theme.card}
+      indicatorColor={theme.primarySoft}
       badgeBackgroundColor={theme.tag}
       badgeTextColor={theme.tagForeground}
     >

@@ -14,12 +14,13 @@ import { HoldNotice } from '@/components/marketplace/hold-notice'
 import { LineItems } from '@/components/marketplace/line-items'
 import { PostalAddress } from '@/components/marketplace/postal-address'
 import { AppText } from '@/components/ui/app-text'
-import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
+import { Button, BUTTON_SIZE } from '@/components/ui/button'
+import { Card, CARD_TONE } from '@/components/ui/card'
 import { Notice } from '@/components/ui/notice'
+import { Separator } from '@/components/ui/separator'
 import { StatusBadge } from '@/components/ui/status-badge'
 import { TextField } from '@/components/ui/text-field'
-import { SPACE } from '@/theme/tokens'
+import { RADIUS, SPACE } from '@/theme/tokens'
 import { useShipSale, validateTrackingNumber } from './selling'
 
 const SALE_CURRENCY = Currency.USD
@@ -53,6 +54,8 @@ function ShipForm({ subOrderId }: { subOrderId: string }) {
       <Button
         label="Mark as shipped"
         busyLabel="Saving"
+        icon="truck"
+        size={BUTTON_SIZE.lg}
         busy={ship.isRunning}
         onPress={submit}
       />
@@ -66,17 +69,39 @@ export function SaleCard({ sale }: { sale: Sale }) {
   const awaitsShipping = subOrder.status === SubOrderStatus.Paid
 
   return (
-    <Card>
-      <View style={{ gap: 2 }}>
-        <LineItems lines={lines} />
-        <AppText variant="caption" tone="muted">
+    <Card style={{ gap: SPACE.lg }}>
+      <View style={{ gap: SPACE.sm }}>
+        <AppText variant="small" tone="muted">
           Sold {formatDate(subOrder.createdAt)}
         </AppText>
+        <LineItems lines={lines} />
+        <StatusBadge
+          label={SALE_STATUS_LABEL[subOrder.status]}
+          needsAction={awaitsShipping}
+        />
       </View>
-      <StatusBadge
-        label={SALE_STATUS_LABEL[subOrder.status]}
-        needsAction={awaitsShipping}
-      />
+      <Card tone={CARD_TONE.muted} style={{ borderRadius: RADIUS.xl }}>
+        <PostalAddress
+          heading="Ship to"
+          address={shipTo}
+          missingNote="No delivery address was collected for this sale."
+        />
+        {subOrder.trackingNumber === null ? null : (
+          <AppText variant="detail" selectable>
+            <AppText variant="detail" tone="muted">
+              Tracking number:{' '}
+            </AppText>
+            {subOrder.trackingNumber}
+          </AppText>
+        )}
+      </Card>
+      {hold === null ? (
+        <AppText variant="detail">{describeSalePayout(subOrder)}</AppText>
+      ) : (
+        <HoldNotice hold={hold} />
+      )}
+      {awaitsShipping ? <ShipForm subOrderId={subOrder.id} /> : null}
+      <Separator />
       <AmountList
         currency={SALE_CURRENCY}
         rows={[
@@ -90,23 +115,6 @@ export function SaleCard({ sale }: { sale: Sale }) {
           },
         ]}
       />
-      {subOrder.trackingNumber === null ? null : (
-        <AppText selectable>
-          <AppText tone="muted">Tracking number: </AppText>
-          {subOrder.trackingNumber}
-        </AppText>
-      )}
-      <PostalAddress
-        heading="Ship to"
-        address={shipTo}
-        missingNote="No delivery address was collected for this sale."
-      />
-      {hold === null ? (
-        <AppText>{describeSalePayout(subOrder)}</AppText>
-      ) : (
-        <HoldNotice hold={hold} />
-      )}
-      {awaitsShipping ? <ShipForm subOrderId={subOrder.id} /> : null}
     </Card>
   )
 }

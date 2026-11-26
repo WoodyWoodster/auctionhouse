@@ -1,5 +1,5 @@
 import { View } from 'react-native'
-import { RADIUS, SPACE } from '@/theme/tokens'
+import { HAIRLINE, RADIUS, SPACE } from '@/theme/tokens'
 import { useTheme } from '@/theme/use-theme'
 import { AppText } from './app-text'
 import { Icon } from './icon'
@@ -26,15 +26,18 @@ export function Notice({ message, kind = NOTICE_KIND.error }: NoticeProps) {
         flexDirection: 'row',
         gap: SPACE.sm,
         padding: SPACE.md,
-        borderRadius: RADIUS.md,
+        borderRadius: RADIUS.lg,
         borderCurve: 'continuous',
-        borderWidth: 1,
-        borderColor: isError ? theme.destructive : theme.border,
-        backgroundColor: theme.card,
+        borderWidth: HAIRLINE,
+        borderColor: isError ? theme.destructive : theme.primarySoft,
+        backgroundColor: isError ? theme.card : theme.primarySoft,
       }}
     >
-      {isError ? <Icon name="warning" color={theme.destructive} /> : null}
-      <AppText selectable style={{ flex: 1 }}>
+      <Icon
+        name={isError ? 'warning' : 'info'}
+        color={isError ? theme.destructive : theme.primary}
+      />
+      <AppText variant="detail" selectable style={{ flex: 1 }}>
         {message}
       </AppText>
     </View>

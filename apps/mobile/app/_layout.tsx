@@ -3,6 +3,7 @@ import { StatusBar } from 'expo-status-bar'
 import { AppProviders } from '@/components/app-providers'
 import { useStackOptions } from '@/components/navigation/use-stack-options'
 import { APP_NAME } from '@/lib/brand'
+import { FontProvider } from '@/theme/fonts'
 
 function RootStack() {
   const options = useStackOptions()
@@ -34,9 +35,11 @@ function RootStack() {
 
 export default function RootLayout() {
   return (
-    <AppProviders>
-      <StatusBar style="auto" />
-      <RootStack />
-    </AppProviders>
+    <FontProvider>
+      <AppProviders>
+        <StatusBar style="auto" />
+        <RootStack />
+      </AppProviders>
+    </FontProvider>
   )
 }

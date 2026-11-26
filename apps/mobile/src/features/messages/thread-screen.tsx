@@ -19,8 +19,10 @@ import {
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { AppText } from '@/components/ui/app-text'
-import { Button } from '@/components/ui/button'
+import { Button, BUTTON_SIZE } from '@/components/ui/button'
+import { Icon } from '@/components/ui/icon'
 import { Notice } from '@/components/ui/notice'
+import { useInputStyle } from '@/components/ui/use-input-style'
 import {
   EmptyState,
   ErrorState,
@@ -30,7 +32,7 @@ import { SignInPrompt } from '@/features/auth/sign-in-prompt'
 import { AUTH_STATUS, useAuth } from '@/features/auth/use-auth'
 import { useListing, useShop } from '@/features/listing/queries'
 import { failureOf } from '@/lib/api/http'
-import { FONT_SIZE, MIN_TOUCH_TARGET, RADIUS, SPACE } from '@/theme/tokens'
+import { HAIRLINE, MIN_TOUCH_TARGET, RADIUS, SPACE } from '@/theme/tokens'
 import { useTheme } from '@/theme/use-theme'
 import {
   useConversation,
@@ -61,26 +63,33 @@ function MessageBubble({ message, viewerSide }: MessageBubbleProps) {
       accessibilityLabel={`${sender}, ${when}: ${message.body}`}
       style={{
         alignSelf: isMine ? 'flex-end' : 'flex-start',
+        alignItems: isMine ? 'flex-end' : 'flex-start',
         maxWidth: BUBBLE_WIDTH,
-        gap: 2,
+        gap: SPACE.xs,
       }}
     >
-      <AppText variant="caption" tone="muted">
-        {isMine ? 'You' : `From ${sender}`}, {when}
+      <AppText variant="caption" tone="muted" tabular>
+        <AppText variant="caption" weight="semibold">
+          {isMine ? 'You' : `From ${sender}`}
+        </AppText>
+        {'  '}
+        {when}
       </AppText>
       <View
-        style={{
-          padding: SPACE.md,
-          borderRadius: RADIUS.lg,
-          borderCurve: 'continuous',
-          borderWidth: 1,
-          borderColor: isMine ? theme.primary : theme.border,
-          backgroundColor: isMine ? theme.primary : theme.card,
-        }}
+        style={[
+          {
+            paddingHorizontal: SPACE.lg,
+            paddingVertical: SPACE.md - SPACE.xxs,
+            borderRadius: RADIUS.xxl,
+            borderCurve: 'continuous',
+            backgroundColor: isMine ? theme.primarySoft : theme.secondary,
+          },
+          isMine
+            ? { borderBottomRightRadius: RADIUS.sm }
+            : { borderBottomLeftRadius: RADIUS.sm },
+        ]}
       >
-        <AppText selectable tone={isMine ? 'onPrimary' : 'default'}>
-          {message.body}
-        </AppText>
+        <AppText selectable>{message.body}</AppText>
       </View>
     </View>
   )
@@ -90,8 +99,10 @@ function Compose({ conversationId }: { conversationId: string }) {
   const theme = useTheme()
   const insets = useSafeAreaInsets()
   const [body, setBody] = useState('')
+  const [isFocused, setIsFocused] = useState(false)
   const [fieldError, setFieldError] = useState<string | null>(null)
   const send = useSendMessage(conversationId, () => setBody(''))
+  const inputStyle = useInputStyle({ isFocused })
 
   function submit() {
     const problem = validateMessage(body)
@@ -107,9 +118,10 @@ function Compose({ conversationId }: { conversationId: string }) {
         gap: SPACE.sm,
         padding: SPACE.md,
         paddingBottom: SPACE.md + insets.bottom,
-        borderTopWidth: 1,
+        borderTopWidth: HAIRLINE,
         borderTopColor: theme.border,
-        backgroundColor: theme.background,
+        backgroundColor: theme.card,
+        boxShadow: theme.shadowRaised,
       }}
     >
       <Notice message={fieldError ?? send.error} />
@@ -120,26 +132,17 @@ function Compose({ conversationId }: { conversationId: string }) {
           placeholderTextColor={theme.mutedForeground}
           value={body}
           onChangeText={setBody}
+          onFocus={() => setIsFocused(true)}
+          onBlur={() => setIsFocused(false)}
           multiline
           maxLength={MAX_MESSAGE_LENGTH}
-          style={{
-            flex: 1,
-            minHeight: MIN_TOUCH_TARGET,
-            maxHeight: MAX_COMPOSE_HEIGHT,
-            paddingHorizontal: SPACE.md,
-            paddingVertical: SPACE.sm,
-            fontSize: FONT_SIZE.body,
-            color: theme.foreground,
-            backgroundColor: theme.card,
-            borderWidth: 1,
-            borderColor: theme.input,
-            borderRadius: RADIUS.md,
-            borderCurve: 'continuous',
-          }}
+          style={[inputStyle, { flex: 1, maxHeight: MAX_COMPOSE_HEIGHT }]}
         />
         <Button
           label="Send"
           busyLabel="Sending"
+          icon="send"
+          size={BUTTON_SIZE.lg}
           busy={send.isRunning}
           onPress={submit}
         />
@@ -164,6 +167,7 @@ export function ThreadScreen({ conversationId }: { conversationId: string }) {
   if (auth.status === AUTH_STATUS.signedOut) {
     return (
       <SignInPrompt
+        icon="message"
         title="Sign in to read this conversation"
         message="Messages are only visible to the buyer and the seller."
       />
@@ -205,22 +209,30 @@ export function ThreadScreen({ conversationId }: { conversationId: string }) {
           accessibilityRole="link"
           style={{
             minHeight: MIN_TOUCH_TARGET,
-            justifyContent: 'center',
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: SPACE.md,
             paddingHorizontal: SPACE.lg,
-            borderBottomWidth: 1,
+            paddingVertical: SPACE.sm,
+            borderBottomWidth: HAIRLINE,
             borderBottomColor: theme.border,
+            backgroundColor: theme.card,
           }}
         >
-          <AppText variant="caption" tone="muted">
-            Conversation with {otherRole} about
-          </AppText>
-          <AppText
-            numberOfLines={1}
-            tone="primary"
-            style={{ textDecorationLine: 'underline' }}
-          >
-            {listingTitle}
-          </AppText>
+          <View style={{ flex: 1 }}>
+            <AppText variant="caption" tone="muted">
+              Conversation with {otherRole} about
+            </AppText>
+            <AppText
+              variant="detail"
+              weight="semibold"
+              tone="primary"
+              numberOfLines={1}
+            >
+              {listingTitle}
+            </AppText>
+          </View>
+          <Icon name="chevron" color={theme.mutedForeground} />
         </Pressable>
       </Link>
       <FlatList
@@ -232,6 +244,7 @@ export function ThreadScreen({ conversationId }: { conversationId: string }) {
         keyboardDismissMode="interactive"
         ListEmptyComponent={
           <EmptyState
+            icon="message"
             title="No messages yet."
             message={`Write the first message to ${otherRole} below.`}
           />

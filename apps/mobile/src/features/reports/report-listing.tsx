@@ -10,17 +10,17 @@ import { MAX_REPORT_DETAILS_LENGTH, ReportReason } from '@auctionhouse/domain'
 import { useState } from 'react'
 import { Modal, ScrollView, View } from 'react-native'
 import { AppText } from '@/components/ui/app-text'
-import { Button, BUTTON_VARIANT } from '@/components/ui/button'
+import { Button, BUTTON_SIZE, BUTTON_VARIANT } from '@/components/ui/button'
 import { CHOICE_MODE, ChoiceList } from '@/components/ui/choice-list'
 import { Notice, NOTICE_KIND } from '@/components/ui/notice'
 import { TextField } from '@/components/ui/text-field'
 import { useRequireSignIn } from '@/features/auth/use-require-sign-in'
 import { api } from '@/lib/api/client'
 import { ignoreBody } from '@/lib/api/http'
+import { APP_NAME } from '@/lib/brand'
 import { useApiMutation } from '@/lib/query/use-api-mutation'
 import { SPACE } from '@/theme/tokens'
 import { useTheme } from '@/theme/use-theme'
-import { APP_NAME } from '@/lib/brand'
 
 const SENT_MESSAGE = `Thank you. Your report was sent to ${APP_NAME} staff, who will review this listing.`
 const ALREADY_REPORTED_MESSAGE =
@@ -102,11 +102,15 @@ export function ReportListing({ listingId }: { listingId: string }) {
       >
         <ScrollView
           style={{ backgroundColor: theme.background }}
-          contentContainerStyle={{ padding: SPACE.lg, gap: SPACE.lg }}
+          contentContainerStyle={{
+            padding: SPACE.lg,
+            paddingBottom: SPACE.xxl,
+            gap: SPACE.lg,
+          }}
           keyboardShouldPersistTaps="handled"
         >
           <AppText variant="title">Report this listing</AppText>
-          <AppText tone="muted">
+          <AppText variant="detail" tone="muted">
             Only {APP_NAME} staff read this. The seller is not told who reported
             the listing.
           </AppText>
@@ -135,11 +139,13 @@ export function ReportListing({ listingId }: { listingId: string }) {
           <Button
             label="Send report"
             busyLabel="Sending"
+            size={BUTTON_SIZE.lg}
             busy={report.isRunning}
             onPress={submit}
           />
           <Button
             label="Cancel"
+            size={BUTTON_SIZE.lg}
             variant={BUTTON_VARIANT.outline}
             onPress={() => setIsOpen(false)}
           />

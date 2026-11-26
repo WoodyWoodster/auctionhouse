@@ -20,6 +20,7 @@ export function SalesScreen() {
   if (auth.status === AUTH_STATUS.signedOut) {
     return (
       <SignInPrompt
+        icon="truck"
         title="Sign in to see your sales"
         message="Sales, delivery addresses and payouts appear here."
       />
@@ -54,6 +55,7 @@ export function SalesScreen() {
       }
       ListEmptyComponent={
         <EmptyState
+          icon="truck"
           title="No sales yet."
           message="When a buyer pays for one of your listings, it appears here with the address to ship to."
         />
