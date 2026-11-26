@@ -11,8 +11,8 @@ import { requireUser } from "../middleware/session";
 import { createStripe } from "../stripe/client";
 import { createStripeGateway } from "../stripe/gateway";
 import { imagePath } from "../use-cases/add-listing-image";
-import { addToCart, checkOutCart, EMPTY_CART, removeFromCart, viewCart } from "../use-cases/cart";
-import { type CartOwner, CartOwnerKind, cartOf, newGuestCart, userCart } from "../use-cases/cart-owner";
+import { addToCart, checkOutCart, EMPTY_CART, openLiveCart, removeFromCart, viewCart } from "../use-cases/cart";
+import { type CartOwner, CartOwnerKind, newGuestCart, userCart } from "../use-cases/cart-owner";
 import { UseCaseError, UseCaseErrorCode } from "../use-cases/errors";
 import { recordListingEvent } from "../use-cases/funnel";
 import { mergeGuestCart, NOTHING_MERGED } from "../use-cases/merge-guest-cart";
@@ -54,7 +54,7 @@ export const cartRoutes = new Hono<AppEnv>()
 		if (!c.var.cartOwner) {
 			throw new UseCaseError(UseCaseErrorCode.CartNotStarted);
 		}
-		return cartOf(c.env.CART, c.var.cartOwner).fetch(c.req.raw);
+		return openLiveCart(c.env.CART, c.env.LISTING, c.var.cartOwner, c.req.raw);
 	})
 	.post("/items", primaryDatabase, identifyCartOwner, limitGuestCartAdds, zValidator("json", itemBody), async (c) => {
 		const owner = c.var.cartOwner ?? newGuestCart();

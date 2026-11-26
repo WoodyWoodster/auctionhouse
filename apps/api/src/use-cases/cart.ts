@@ -14,6 +14,7 @@ import { type CartOwner, CartOwnerKind, cartKeyOf, cartOf, userCart } from "./ca
 import { UseCaseError, UseCaseErrorCode } from "./errors";
 import type { PaymentsGateway } from "./ports";
 import { type StartedCheckout, startCheckout } from "./start-checkout";
+import { watchListings } from "./watch-listings";
 
 type Carts = Env["CART"];
 type Listings = Env["LISTING"];
@@ -81,7 +82,20 @@ export async function addToCart(
 	if ((await cartOf(carts, owner).add(listingId, discardAfterMs)) === CartAddOutcome.Full) {
 		throw new UseCaseError(UseCaseErrorCode.CartFull);
 	}
-	await stock.get(stock.idFromName(listingId)).watch(cartKeyOf(owner));
+	await watchListings(stock, owner, [listingId]);
+}
+
+export async function openLiveCart(
+	carts: Carts,
+	stock: Listings,
+	owner: CartOwner,
+	request: Request,
+): Promise<Response> {
+	const cart = cartOf(carts, owner);
+	if (owner.kind === CartOwnerKind.Guest) {
+		await watchListings(stock, owner, await cart.list());
+	}
+	return cart.fetch(request);
 }
 
 export async function removeFromCart(

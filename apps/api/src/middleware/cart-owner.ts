@@ -4,7 +4,7 @@ import { deleteCookie, getSignedCookie, setSignedCookie } from "hono/cookie";
 import { createMiddleware } from "hono/factory";
 import { z } from "zod";
 import type { AppEnv } from "../context";
-import { guestCart, userCart } from "../use-cases/cart-owner";
+import { returningGuestCart, userCart } from "../use-cases/cart-owner";
 import { findSessionUser } from "./session";
 
 export const GUEST_CART_COOKIE = "krimsy_guest_cart";
@@ -56,6 +56,6 @@ export const identifyCartOwner = createMiddleware<AppEnv>(async (c, next) => {
 		return next();
 	}
 	const guestId = await readGuestId(c);
-	c.set("cartOwner", guestId === null ? null : guestCart(guestId));
+	c.set("cartOwner", guestId === null ? null : returningGuestCart(guestId));
 	return next();
 });

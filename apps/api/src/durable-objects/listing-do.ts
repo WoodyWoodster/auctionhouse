@@ -25,7 +25,24 @@ type HoldRow = { quantity: number; state: HoldState; expires_at: number };
 type NextExpiryRow = { next_expiry: number | null };
 type WatcherRow = { cart_id: string };
 
-const MAX_WATCHERS = 500;
+export const WatcherKind = {
+	Account: "account",
+	Guest: "guest",
+} as const;
+export type WatcherKind = (typeof WatcherKind)[keyof typeof WatcherKind];
+
+export const MAX_ACCOUNT_WATCHERS = 500;
+export const MAX_GUEST_WATCHERS = 100;
+
+interface WatcherPool {
+	readonly table: string;
+	readonly capacity: number;
+}
+
+const WATCHER_POOLS: Record<WatcherKind, WatcherPool> = {
+	[WatcherKind.Account]: { table: "watchers", capacity: MAX_ACCOUNT_WATCHERS },
+	[WatcherKind.Guest]: { table: "guest_watchers", capacity: MAX_GUEST_WATCHERS },
+};
 
 function assertPositiveInteger(value: number, label: string): void {
 	if (!Number.isSafeInteger(value) || value <= 0) {
@@ -49,6 +66,10 @@ export class ListingDO extends DurableObject<Env> {
 				expires_at INTEGER NOT NULL
 			);
 			CREATE TABLE IF NOT EXISTS watchers (
+				cart_id TEXT PRIMARY KEY,
+				added_at INTEGER NOT NULL
+			);
+			CREATE TABLE IF NOT EXISTS guest_watchers (
 				cart_id TEXT PRIMARY KEY,
 				added_at INTEGER NOT NULL
 			);
@@ -183,22 +204,26 @@ export class ListingDO extends DurableObject<Env> {
 		this.tellWatchers();
 	}
 
-	async watch(cartId: string): Promise<void> {
-		this.ctx.storage.sql.exec("INSERT OR REPLACE INTO watchers (cart_id, added_at) VALUES (?, ?)", cartId, Date.now());
+	async watch(cartId: string, kind: WatcherKind): Promise<void> {
+		const { table, capacity } = WATCHER_POOLS[kind];
+		this.ctx.storage.sql.exec(`INSERT OR REPLACE INTO ${table} (cart_id, added_at) VALUES (?, ?)`, cartId, Date.now());
 		this.ctx.storage.sql.exec(
-			"DELETE FROM watchers WHERE cart_id NOT IN (SELECT cart_id FROM watchers ORDER BY added_at DESC LIMIT ?)",
-			MAX_WATCHERS,
+			`DELETE FROM ${table} WHERE cart_id NOT IN (
+				SELECT cart_id FROM ${table} ORDER BY added_at DESC, rowid DESC LIMIT ?
+			)`,
+			capacity,
 		);
 	}
 
 	async unwatch(cartId: string): Promise<void> {
-		this.ctx.storage.sql.exec("DELETE FROM watchers WHERE cart_id = ?", cartId);
+		for (const { table } of Object.values(WATCHER_POOLS)) {
+			this.ctx.storage.sql.exec(`DELETE FROM ${table} WHERE cart_id = ?`, cartId);
+		}
 	}
 
 	private tellWatchers(exceptCartId?: string): void {
-		const watchers = this.ctx.storage.sql
-			.exec<WatcherRow>("SELECT cart_id FROM watchers")
-			.toArray()
+		const watchers = Object.values(WATCHER_POOLS)
+			.flatMap(({ table }) => this.ctx.storage.sql.exec<WatcherRow>(`SELECT cart_id FROM ${table}`).toArray())
 			.filter((row) => row.cart_id !== exceptCartId);
 		if (watchers.length === 0) {
 			return;

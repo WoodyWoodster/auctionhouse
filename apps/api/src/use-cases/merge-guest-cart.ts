@@ -1,7 +1,8 @@
 import { type Database, findListingsByIds, findSellersByIds } from "@auctionhouse/db";
 import { ListingStatus } from "@auctionhouse/domain";
 import { CartAddOutcome } from "../durable-objects/cart-do";
-import { cartKeyOf, cartOf, guestCart, userCart } from "./cart-owner";
+import { cartOf, returningGuestCart, userCart } from "./cart-owner";
+import { watchListings } from "./watch-listings";
 
 export interface CartMerge {
 	readonly addedListingIds: readonly string[];
@@ -26,13 +27,13 @@ export async function mergeGuestCart(
 	guestId: string,
 ): Promise<CartMerge> {
 	const account = userCart(userId);
-	const guest = cartOf(carts, guestCart(guestId));
+	const guest = cartOf(carts, returningGuestCart(guestId));
 	const guestListingIds = await guest.list();
 	const wanted = await buyableBy(db, userId, guestListingIds);
 	const outcomes = wanted.length === 0 ? [] : await cartOf(carts, account).addAll(wanted);
 	const added = wanted.filter((_, index) => outcomes[index] === CartAddOutcome.Added);
 	const refused = new Set(wanted.filter((_, index) => outcomes[index] === CartAddOutcome.Full));
-	await Promise.all(added.map((listingId) => stock.get(stock.idFromName(listingId)).watch(cartKeyOf(account))));
+	await watchListings(stock, account, added);
 	await guest.discard();
 	return {
 		addedListingIds: added,

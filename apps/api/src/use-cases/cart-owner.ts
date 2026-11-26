@@ -12,6 +12,7 @@ export interface UserCartOwner {
 export interface GuestCartOwner {
 	readonly kind: typeof CartOwnerKind.Guest;
 	readonly guestId: string;
+	readonly established: boolean;
 }
 
 export type CartOwner = UserCartOwner | GuestCartOwner;
@@ -22,12 +23,12 @@ export function userCart(userId: string): UserCartOwner {
 	return { kind: CartOwnerKind.User, userId };
 }
 
-export function guestCart(guestId: string): GuestCartOwner {
-	return { kind: CartOwnerKind.Guest, guestId };
+export function returningGuestCart(guestId: string): GuestCartOwner {
+	return { kind: CartOwnerKind.Guest, guestId, established: true };
 }
 
 export function newGuestCart(): GuestCartOwner {
-	return guestCart(crypto.randomUUID());
+	return { kind: CartOwnerKind.Guest, guestId: crypto.randomUUID(), established: false };
 }
 
 export function cartKeyOf(owner: CartOwner): string {

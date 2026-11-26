@@ -2,14 +2,17 @@ import { type Database, setListingStatus, withDatabase } from "@auctionhouse/db"
 import { GUEST_CART_TTL_MS, ListingStatus, MAX_CART_LINES, TraderStatus } from "@auctionhouse/domain";
 import { env, runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
 import { describe, expect, it, vi } from "vitest";
+import { MAX_ACCOUNT_WATCHERS, MAX_GUEST_WATCHERS, WatcherKind } from "../src/durable-objects/listing-do";
 import { addToCart, viewCart } from "../src/use-cases/cart";
-import { cartKeyOf, newGuestCart, userCart } from "../src/use-cases/cart-owner";
+import { cartKeyOf, returningGuestCart, userCart } from "../src/use-cases/cart-owner";
 import { startCheckout } from "../src/use-cases/start-checkout";
 import { newListing, newSeller, newUser } from "./cart-fixtures";
 import { fakePayments } from "./fake-payments";
 import { signUp, type Visitor, visitor } from "./helpers";
 
 const GUEST_ADDS_PER_MINUTE = 60;
+const THROWAWAY_CARTS = 50;
+const FLOOD_TIMEOUT_MS = 30_000;
 const PRODUCTION = { BETTER_AUTH_URL: "https://krimsy.example" };
 
 interface CartBody {
@@ -61,6 +64,90 @@ async function cartOf(client: Visitor): Promise<string[]> {
 
 function openLiveCart(client: Visitor): Promise<Response> {
 	return client.request("/api/cart/live", { headers: { upgrade: "websocket" } });
+}
+
+interface Watchers {
+	readonly accounts: string[];
+	readonly guests: string[];
+}
+
+function watchersOf(listingId: string): Promise<Watchers> {
+	return runInDurableObject(env.LISTING.get(env.LISTING.idFromName(listingId)), (_instance, state) => {
+		const cartIdsIn = (table: string) =>
+			state.storage.sql
+				.exec<{ cart_id: string }>(`SELECT cart_id FROM ${table}`)
+				.toArray()
+				.map((row) => row.cart_id);
+		return { accounts: cartIdsIn("watchers"), guests: cartIdsIn("guest_watchers") };
+	});
+}
+
+function guestCartKeyOf(client: Visitor): string {
+	const [, signed = ""] = client.cookies().split("=");
+	return cartKeyOf(returningGuestCart(signed.slice(0, signed.indexOf("."))));
+}
+
+async function listenToCart(client: Visitor): Promise<string[]> {
+	const live = await openLiveCart(client);
+	expect(live.status).toBe(101);
+	const socket = live.webSocket;
+	if (!socket) throw new Error("no live connection was opened");
+	const messages: string[] = [];
+	socket.accept();
+	socket.addEventListener("message", (event) => {
+		messages.push(String(event.data));
+	});
+	return messages;
+}
+
+function reserveForAnotherBuyer(listingId: string): Promise<void> {
+	return seed(async (db) => {
+		await startCheckout(db, env.LISTING, fakePayments(), {
+			buyerId: await newUser(db),
+			listingIds: [listingId],
+			successUrl: (orderId) => `https://app.example/orders/${orderId}`,
+			cancelUrl: (orderId) => `https://app.example/orders/${orderId}`,
+		});
+	});
+}
+
+async function addAsNewGuest(listingId: string): Promise<Visitor> {
+	const guest = visitor();
+	expect((await add(guest, listingId)).status).toBe(201);
+	return guest;
+}
+
+async function addAsReturningGuest(listingId: string): Promise<Visitor> {
+	const guest = await addAsNewGuest(listingId);
+	expect((await add(guest, listingId)).status).toBe(201);
+	return guest;
+}
+
+async function addAsReturningGuests(listingId: string, count: number): Promise<string[]> {
+	const guests = Array.from({ length: count }, () => returningGuestCart(crypto.randomUUID()));
+	await seed(async (db) => {
+		for (const guest of guests) {
+			await addToCart(db, env.CART, env.LISTING, guest, listingId);
+		}
+	});
+	return guests.map(cartKeyOf);
+}
+
+async function fillAccountWatchers(listingId: string): Promise<void> {
+	const stock = env.LISTING.get(env.LISTING.idFromName(listingId));
+	const { accounts } = await watchersOf(listingId);
+	for (let watching = accounts.length; watching < MAX_ACCOUNT_WATCHERS; watching++) {
+		await stock.watch(crypto.randomUUID(), WatcherKind.Account);
+	}
+}
+
+async function watchedByOneBuyerAmongMany(listingId: string) {
+	const buyer = await signUp("Patient");
+	expect((await add(buyer, listingId)).status).toBe(201);
+	const [buyerKey] = (await watchersOf(listingId)).accounts;
+	if (!buyerKey) throw new Error("the buyer's cart is not watching the listing");
+	await fillAccountWatchers(listingId);
+	return { buyerKey, heard: await listenToCart(buyer) };
 }
 
 describe("guest cart", () => {
@@ -335,23 +422,111 @@ describe("guest cart", () => {
 		const [mug] = await shopWith("Stoneware mug");
 		if (!mug) throw new Error("listing was not created");
 		await seed(async (db) => {
-			const guest = newGuestCart();
+			const guest = returningGuestCart(crypto.randomUUID());
 			const buyer = userCart(await newUser(db));
 			await addToCart(db, env.CART, env.LISTING, guest, mug);
 			await addToCart(db, env.CART, env.LISTING, buyer, mug);
+			expect(await watchersOf(mug)).toEqual({ accounts: [cartKeyOf(buyer)], guests: [cartKeyOf(guest)] });
 
 			expect(await runDurableObjectAlarm(env.CART.get(env.CART.idFromName(cartKeyOf(buyer))))).toBe(false);
 			expect(await runDurableObjectAlarm(env.CART.get(env.CART.idFromName(cartKeyOf(guest))))).toBe(true);
 
 			expect((await viewCart(db, env.CART, env.LISTING, guest)).itemCount).toBe(0);
 			expect((await viewCart(db, env.CART, env.LISTING, buyer)).itemCount).toBe(1);
-			const watchers = await runInDurableObject(env.LISTING.get(env.LISTING.idFromName(mug)), (_instance, state) =>
-				state.storage.sql
-					.exec<{ cart_id: string }>("SELECT cart_id FROM watchers")
-					.toArray()
-					.map((row) => row.cart_id),
-			);
-			expect(watchers).toEqual([cartKeyOf(buyer)]);
+			expect(await watchersOf(mug)).toEqual({ accounts: [cartKeyOf(buyer)], guests: [] });
 		});
+	});
+
+	it("watches listings for a guest only once they come back with their cookie", async () => {
+		const [mug, bowl] = await shopWith("Stoneware mug", "Serving bowl");
+		if (!mug || !bowl) throw new Error("listings were not created");
+
+		const guest = await addAsNewGuest(mug);
+		expect(await watchersOf(mug)).toEqual({ accounts: [], guests: [] });
+
+		expect((await add(guest, bowl)).status).toBe(201);
+		expect(await watchersOf(bowl)).toEqual({ accounts: [], guests: [guestCartKeyOf(guest)] });
+		expect(await watchersOf(mug)).toEqual({ accounts: [], guests: [] });
+
+		const messages = await listenToCart(guest);
+		expect(await watchersOf(mug)).toEqual({ accounts: [], guests: [guestCartKeyOf(guest)] });
+		await reserveForAnotherBuyer(mug);
+		await vi.waitFor(() => expect(messages).toHaveLength(1));
+		await reserveForAnotherBuyer(bowl);
+		await vi.waitFor(() => expect(messages).toHaveLength(2));
+	});
+
+	it(
+		"keeps telling a signed-in buyer about a popular listing however many throwaway guest carts add it",
+		async () => {
+			const [mug] = await shopWith("Stoneware mug");
+			if (!mug) throw new Error("listing was not created");
+			const { buyerKey, heard } = await watchedByOneBuyerAmongMany(mug);
+
+			await Promise.all(Array.from({ length: THROWAWAY_CARTS }, () => addAsNewGuest(mug)));
+
+			const watchers = await watchersOf(mug);
+			expect(watchers.accounts).toHaveLength(MAX_ACCOUNT_WATCHERS);
+			expect(watchers.accounts).toContain(buyerKey);
+			expect(watchers.guests).toEqual([]);
+			await reserveForAnotherBuyer(mug);
+			await vi.waitFor(() => expect(heard).toHaveLength(1));
+		},
+		FLOOD_TIMEOUT_MS,
+	);
+
+	it(
+		"makes room for new guests by dropping the longest-watching guest, never a signed-in buyer",
+		async () => {
+			const [mug] = await shopWith("Stoneware mug");
+			if (!mug) throw new Error("listing was not created");
+			const { buyerKey, heard: buyerHeard } = await watchedByOneBuyerAmongMany(mug);
+			const earliest = await addAsNewGuest(mug);
+			const earliestHeard = await listenToCart(earliest);
+			const second = await addAsReturningGuest(mug);
+			const earliestKey = guestCartKeyOf(earliest);
+			const secondKey = guestCartKeyOf(second);
+
+			const crowd = await addAsReturningGuests(mug, MAX_GUEST_WATCHERS - 2);
+			expect(new Set((await watchersOf(mug)).guests)).toEqual(new Set([earliestKey, secondKey, ...crowd]));
+
+			const [oneMore = ""] = await addAsReturningGuests(mug, 1);
+			expect(new Set((await watchersOf(mug)).guests)).toEqual(new Set([secondKey, ...crowd, oneMore]));
+
+			const latest = await addAsNewGuest(mug);
+			const latestHeard = await listenToCart(latest);
+			const watchers = await watchersOf(mug);
+			expect(new Set(watchers.guests)).toEqual(new Set([...crowd, oneMore, guestCartKeyOf(latest)]));
+			expect(watchers.accounts).toHaveLength(MAX_ACCOUNT_WATCHERS);
+			expect(watchers.accounts).toContain(buyerKey);
+
+			await reserveForAnotherBuyer(mug);
+			await vi.waitFor(() => {
+				expect(buyerHeard).toHaveLength(1);
+				expect(latestHeard).toHaveLength(1);
+			});
+			await env.CART.get(env.CART.idFromName(earliestKey)).list();
+			expect(earliestHeard).toEqual([]);
+		},
+		FLOOD_TIMEOUT_MS,
+	);
+
+	it("gives up a guest's place among a listing's watchers when the item is removed or the cart is merged", async () => {
+		const [mug, bowl] = await shopWith("Stoneware mug", "Serving bowl");
+		if (!mug || !bowl) throw new Error("listings were not created");
+		const browser = await addAsReturningGuest(mug);
+		expect((await add(browser, bowl)).status).toBe(201);
+		const guestKey = guestCartKeyOf(browser);
+		expect((await watchersOf(bowl)).guests).toEqual([guestKey]);
+
+		await browser.request(`/api/cart/items/${bowl}`, { method: "DELETE" });
+		expect((await watchersOf(bowl)).guests).toEqual([]);
+
+		const buyer = await browser.signUp("Joiner");
+		await merge(buyer);
+		const watchers = await watchersOf(mug);
+		expect(watchers.guests).toEqual([]);
+		expect(watchers.accounts).toHaveLength(1);
+		expect(watchers.accounts).not.toContain(guestKey);
 	});
 });
