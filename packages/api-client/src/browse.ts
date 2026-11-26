@@ -9,9 +9,9 @@ export const LISTING_SORT = {
 export type ListingSort = (typeof LISTING_SORT)[keyof typeof LISTING_SORT]
 
 export const SORT_LABEL: Record<ListingSort, string> = {
-  [LISTING_SORT.newest]: 'Newest first',
-  [LISTING_SORT.priceLowToHigh]: 'Price, low to high',
-  [LISTING_SORT.priceHighToLow]: 'Price, high to low',
+  [LISTING_SORT.newest]: 'Newest',
+  [LISTING_SORT.priceLowToHigh]: 'Price: low to high',
+  [LISTING_SORT.priceHighToLow]: 'Price: high to low',
   [LISTING_SORT.relevance]: 'Best match',
 }
 

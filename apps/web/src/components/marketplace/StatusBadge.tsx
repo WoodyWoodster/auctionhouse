@@ -1,20 +1,26 @@
 import { Badge } from '#/components/ui/badge'
-import { cn } from '#/lib/utils'
+
+export const STATUS_TONE = {
+  neutral: 'outline',
+  solid: 'solid',
+  success: 'success',
+  warning: 'warning',
+  danger: 'destructive',
+  info: 'info',
+} as const
+export type StatusTone = (typeof STATUS_TONE)[keyof typeof STATUS_TONE]
 
 interface StatusBadgeProps {
   label: string
-  needsAction?: boolean
+  tone?: StatusTone
 }
 
-export function StatusBadge({ label, needsAction = false }: StatusBadgeProps) {
+export function StatusBadge({
+  label,
+  tone = STATUS_TONE.neutral,
+}: StatusBadgeProps) {
   return (
-    <Badge
-      variant="outline"
-      className={cn(
-        'h-auto max-w-full py-1 text-sm whitespace-normal',
-        needsAction && 'border-transparent bg-tag text-tag-foreground',
-      )}
-    >
+    <Badge variant={tone} className="max-w-full py-0.5 whitespace-normal">
       {label}
     </Badge>
   )

@@ -1,10 +1,9 @@
 import { ListingStatus } from '@auctionhouse/domain'
 import { Link, useRouter } from '@tanstack/react-router'
-import { Trash2Icon } from 'lucide-react'
 import { useEffect, useRef } from 'react'
+import { Thumbnail } from '#/components/common/Thumbnail'
 import { FormAlert } from '#/components/forms/FormAlert'
-import { ShippingCost } from '#/components/marketplace/ShippingCost'
-import { StatusBadge } from '#/components/marketplace/StatusBadge'
+import { STATUS_TONE, StatusBadge } from '#/components/marketplace/StatusBadge'
 import { Button } from '#/components/ui/button'
 import {
   describeRemoveFromCartFailure,
@@ -12,15 +11,13 @@ import {
   unavailableLabel,
   unavailableNote,
 } from '#/lib/marketplace/cart'
-import type { CartItem } from '@auctionhouse/api-client'
 import { useApiAction } from '#/lib/marketplace/use-api-action'
-import { formatMoney } from '@auctionhouse/api-client'
+import { CONDITION_LABEL, formatMoney } from '@auctionhouse/api-client'
+import type { CartItem } from '@auctionhouse/api-client'
 import { ROUTES } from '#/lib/site'
 import { cn } from '#/lib/utils'
-import { CartItemPhoto } from './CartItemPhoto'
 
-const TITLE_LINK_CLASS =
-  'rounded-sm underline-offset-4 hover:underline'
+const TITLE_LINK_CLASS = 'rounded-sm underline-offset-4 hover:underline'
 
 interface CartItemRowProps {
   item: CartItem
@@ -53,63 +50,64 @@ export function CartItemRow({
   }, [focusRequest])
 
   return (
-    <li className="flex flex-col gap-3 py-5">
-      <div className="flex items-start gap-4">
-        <CartItemPhoto imageUrl={item.imageUrl} />
-        <div className="flex min-w-0 flex-1 flex-col items-start gap-1.5">
-          <div className="flex w-full flex-col gap-x-4 gap-y-1 sm:flex-row sm:items-start sm:justify-between">
-            <h3 className="min-w-0 leading-snug font-semibold text-pretty">
-              {listing.status === ListingStatus.Active ? (
-                <Link
-                  to={ROUTES.listing}
-                  params={{ id: listing.id }}
-                  className={TITLE_LINK_CLASS}
-                >
-                  {listing.title}
-                </Link>
-              ) : (
-                listing.title
-              )}
-            </h3>
-            <p
-              className={cn(
-                'shrink-0 text-lg leading-snug font-bold tabular-nums',
-                unavailable !== null &&
-                  'font-normal text-muted-foreground line-through',
-              )}
-            >
-              {formatMoney(listing.priceMinorUnits, listing.currency)}
-            </p>
-          </div>
-          {unavailable === null ? null : <StatusBadge label={unavailable} />}
-          <p
-            className={cn(
-              'text-sm text-muted-foreground tabular-nums',
-              unavailable !== null && 'line-through',
+    <li className="flex flex-col gap-3 px-4 py-3 sm:px-6">
+      <div className="flex items-start gap-3 sm:gap-4">
+        <Thumbnail
+          src={item.imageUrl ?? undefined}
+          className={cn(
+            'w-16 shrink-0 rounded-sm',
+            unavailable !== null && 'opacity-60',
+          )}
+        />
+        <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
+          <h3 className="line-clamp-2 type-ui font-medium text-pretty">
+            {listing.status === ListingStatus.Active ? (
+              <Link
+                to={ROUTES.listing}
+                params={{ id: listing.id }}
+                className={TITLE_LINK_CLASS}
+              >
+                {listing.title}
+              </Link>
+            ) : (
+              listing.title
             )}
-          >
-            <ShippingCost
-              minorUnits={listing.shippingMinorUnits}
-              currency={listing.currency}
-              prefixed
-            />
+          </h3>
+          <p className="type-small text-muted-foreground">
+            {CONDITION_LABEL[listing.condition]}
           </p>
           {unavailable === null ? null : (
-            <p className="text-sm text-muted-foreground">
-              {unavailableNote(item)}
-            </p>
+            <div className="mt-1 flex flex-col items-start gap-1">
+              <StatusBadge
+                label={unavailable}
+                tone={item.reserved ? STATUS_TONE.warning : STATUS_TONE.neutral}
+              />
+              <p className="type-small text-muted-foreground">
+                {unavailableNote(item)}
+              </p>
+            </div>
           )}
+        </div>
+        <div className="flex shrink-0 flex-col items-end">
+          <p
+            className={cn(
+              'type-price',
+              unavailable !== null &&
+                'font-normal text-muted-foreground line-through',
+            )}
+          >
+            {formatMoney(listing.priceMinorUnits, listing.currency)}
+          </p>
           <Button
             ref={removeButtonRef}
-            variant="ghost"
-            size="lg"
+            variant="link"
+            size="sm"
             onClick={removal.run}
             disabled={removal.isRunning}
             aria-busy={removal.isRunning}
             aria-label={`Remove ${listing.title} from your cart`}
-            className="-ml-3 h-11 px-3 font-medium text-muted-foreground"
+            className="relative -mr-3 text-muted-foreground after:absolute after:inset-x-0 after:-inset-y-1.5 hover:text-foreground"
           >
-            <Trash2Icon aria-hidden="true" />
             {removal.isRunning ? 'Removing…' : 'Remove'}
           </Button>
         </div>

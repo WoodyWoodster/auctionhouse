@@ -5,7 +5,7 @@ import { isPhotoLimitReached, photoAlt } from '#/lib/marketplace/photos'
 import type { Listing, ListingImage } from '@auctionhouse/api-client'
 import { usePhotoManager } from '#/lib/marketplace/use-photo-manager'
 import { AddPhotosControl } from './AddPhotosControl'
-import { PhotoThumbnail } from './PhotoThumbnail'
+import { PHOTO_GRID_CLASS, PhotoThumbnail } from './PhotoThumbnail'
 import { PhotoUploadList } from './PhotoUploadList'
 
 export function PhotoManager({ listing }: { listing: Listing }) {
@@ -20,17 +20,22 @@ export function PhotoManager({ listing }: { listing: Listing }) {
   }
 
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-3">
-      <h4 id={headingId} className="sr-only">
-        Photos of {listing.title}
+    <section
+      aria-labelledby={headingId}
+      className="@container flex flex-col gap-3"
+    >
+      <h4 id={headingId} className="type-ui font-semibold">
+        Photos
+        <span className="sr-only"> of {listing.title}</span>
       </h4>
       {manager.photos.length > 0 ? (
-        <ul className="flex flex-wrap gap-3">
+        <ul className={PHOTO_GRID_CLASS}>
           {manager.photos.map((photo, index) => (
             <PhotoThumbnail
               key={photo.url}
               src={photo.url}
               alt={photoAlt(listing.title, index)}
+              isCover={index === 0}
               removal={{
                 isRemoving: manager.removingUrl === photo.url,
                 disabled: manager.isBusy,
@@ -40,7 +45,9 @@ export function PhotoManager({ listing }: { listing: Listing }) {
           ))}
         </ul>
       ) : (
-        <p className="text-sm text-muted-foreground">No photos yet.</p>
+        <p className="text-sm text-muted-foreground">
+          No photos yet. A listing needs a photo before it can be published.
+        </p>
       )}
       <AddPhotosControl
         target={listing.title}

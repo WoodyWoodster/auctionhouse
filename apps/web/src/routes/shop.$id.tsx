@@ -1,6 +1,6 @@
 import { createFileRoute, notFound } from '@tanstack/react-router'
-import { BrowseResults } from '#/components/browse/BrowseResults'
 import { ShopHeader } from '#/components/shop/ShopHeader'
+import { ShopListings } from '#/components/shop/ShopListings'
 import { ShopReviews } from '#/components/shop/ShopReviews'
 import { CONTAINER_CLASS } from '#/lib/layout'
 import {
@@ -45,20 +45,20 @@ function ShopPage() {
   }
 
   return (
-    <main className={cn(CONTAINER_CLASS, 'flex-1 py-5 sm:py-10')}>
+    <main
+      className={cn(
+        CONTAINER_CLASS,
+        'flex flex-1 flex-col gap-6 pt-6 pb-12 sm:gap-8 sm:pt-8 sm:pb-16',
+      )}
+    >
       <ShopHeader shop={shop} />
-      <div className="mt-8 sm:mt-10">
-        <BrowseResults
-          filters={filters}
-          page={page}
-          scopeName={null}
-          onApply={apply}
-          heading={`Listings from ${shop.displayName}`}
-        />
-      </div>
-      <div className="mt-12 border-t pt-8">
-        <ShopReviews summary={shop.reviews} reviews={reviews} />
-      </div>
+      <ShopListings
+        shopName={shop.displayName}
+        filters={filters}
+        page={page}
+        onApply={apply}
+      />
+      <ShopReviews summary={shop.reviews} reviews={reviews} />
     </main>
   )
 }

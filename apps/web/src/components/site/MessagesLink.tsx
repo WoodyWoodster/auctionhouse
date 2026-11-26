@@ -1,23 +1,38 @@
 import { Link } from '@tanstack/react-router'
 import { unreadLabel } from '@auctionhouse/api-client'
+import { MessageSquareIcon } from 'lucide-react'
+import { Button } from '#/components/ui/button'
 import { ROUTES } from '#/lib/site'
-import { NAV_LINK_CLASS } from './nav-link'
+import { cn } from '#/lib/utils'
+import { CountBadge } from './CountBadge'
+import { ICON_STROKE } from './menu-styles'
 
-export function MessagesLink({ unreadCount }: { unreadCount: number }) {
+interface MessagesLinkProps {
+  unreadCount: number
+  className?: string
+}
+
+export function MessagesLink({ unreadCount, className }: MessagesLinkProps) {
   return (
-    <Link to={ROUTES.messages} className={NAV_LINK_CLASS}>
-      Messages
-      {unreadCount === 0 ? null : (
-        <>
-          <span
-            aria-hidden="true"
-            className="rounded-full bg-tag px-1.5 text-xs font-bold text-tag-foreground"
-          >
-            {unreadCount}
-          </span>
-          <span className="sr-only">, {unreadLabel(unreadCount)}</span>
-        </>
-      )}
-    </Link>
+    <Button
+      asChild
+      variant="ghost"
+      size="icon"
+      className={cn('relative', className)}
+    >
+      <Link to={ROUTES.messages}>
+        <MessageSquareIcon aria-hidden="true" strokeWidth={ICON_STROKE} />
+        <span className="sr-only">Messages</span>
+        {unreadCount === 0 ? null : (
+          <>
+            <CountBadge
+              count={unreadCount}
+              className="absolute top-0 right-0 ring-2 ring-background"
+            />
+            <span className="sr-only">, {unreadLabel(unreadCount)}</span>
+          </>
+        )}
+      </Link>
+    </Button>
   )
 }

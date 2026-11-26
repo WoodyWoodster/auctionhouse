@@ -9,6 +9,7 @@ import { focusNamedField } from '#/lib/forms/focus-field'
 import { useForm } from '#/lib/forms/use-form'
 import { describeResolveReportFailure } from '#/lib/marketplace/admin'
 import {
+  REPORT_ACTION,
   REPORT_ACTION_DETAILS,
   type ReportAction,
   isAlreadyHandled,
@@ -78,11 +79,19 @@ export function ResolveReportForm({
           hint={details.hint}
         />
         <div className="flex flex-wrap gap-2">
-          <Button type="submit" disabled={form.isSubmitting}>
+          <Button
+            type="submit"
+            size="sm"
+            variant={
+              action === REPORT_ACTION.takeDown ? 'danger-outline' : 'default'
+            }
+            disabled={form.isSubmitting}
+          >
             {form.isSubmitting ? details.submitting : details.submit}
           </Button>
           <Button
             type="button"
+            size="sm"
             variant="outline"
             onClick={onCancel}
             disabled={form.isSubmitting}

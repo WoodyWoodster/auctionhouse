@@ -8,7 +8,12 @@ import { TextAreaField } from '#/components/forms/TextAreaField'
 import { TextField } from '#/components/forms/TextField'
 import { Button } from '#/components/ui/button'
 import { FieldGroup } from '#/components/ui/field'
-import { CARD_CLASS, SECTION_TITLE_CLASS, TEXT_LINK_CLASS } from '#/lib/layout'
+import {
+  PANEL_CLASS,
+  PANEL_PADDING_CLASS,
+  SECTION_TITLE_CLASS,
+  TEXT_LINK_CLASS,
+} from '#/lib/layout'
 import { SELL_ANCHOR } from '#/lib/marketplace/seller-setup'
 import { cn } from '#/lib/utils'
 import { useForm } from '#/lib/forms/use-form'
@@ -43,7 +48,9 @@ import { parseDollars } from '@auctionhouse/api-client'
 import { AttributeFields } from './AttributeFields'
 import { ClassificationFields } from './ClassificationFields'
 import { NewListingPhotos } from './NewListingPhotos'
+import { PayoutBreakdown } from './PayoutBreakdown'
 import { PhotoFailureAlert } from './PhotoFailureAlert'
+import { FORM_COLUMNS_CLASS } from './listing-form-layout'
 import {
   ONE_OFF_SHIPPING,
   SHIPPING_FIELD,
@@ -53,6 +60,14 @@ import {
 const LISTING_CURRENCY = Currency.USD
 const AMOUNT_HINT = 'US dollars, like 24 or 24.50.'
 const DRAFT_SAVED = 'Draft saved. It is in your listings, ready to publish.'
+const DRAFT_SAVED_WITHOUT_PHOTOS =
+  'Draft saved. It needs a photo before you can publish it.'
+const PHOTOS_HINT =
+  'The first photo is the cover buyers see in search. Aim for 3 to 5: the whole item, the back, any labels and any flaws.'
+const DETAILS_HINT =
+  'The title and department decide who finds it. The description answers what the photos cannot.'
+const PRICE_HINT =
+  'Buyers see the item price and the shipping price separately before they pay.'
 const TITLE_HINT =
   'Say what it is in the words a buyer would search for: maker, model, colour or size.'
 const DESCRIPTION_HINT =
@@ -76,6 +91,19 @@ const validateShipping = shippingValidator(LISTING_CURRENCY)
 
 function isOneOff(values: Values): boolean {
   return values[SHIPPING_FIELD.profile] === ONE_OFF_SHIPPING
+}
+
+function shippingMinorUnitsFor(
+  values: Values,
+  profiles: readonly ShippingProfile[],
+): number | null {
+  if (isOneOff(values)) {
+    return parseDollars(values[SHIPPING_FIELD.price])
+  }
+  const profile = profiles.find(
+    (row) => row.id === values[SHIPPING_FIELD.profile],
+  )
+  return profile?.priceMinorUnits ?? null
 }
 
 const VALIDATORS = {
@@ -176,7 +204,7 @@ export function NewListingForm({
         return describeListingFailure(result.failure)
       }
       if (picker.chosen.length === 0) {
-        setSavedNotice(DRAFT_SAVED)
+        setSavedNotice(DRAFT_SAVED_WITHOUT_PHOTOS)
         return null
       }
       const report = await picker.uploadTo(result.value)
@@ -198,27 +226,40 @@ export function NewListingForm({
     <section
       id={SELL_ANCHOR.newListing}
       aria-labelledby="new-listing-heading"
-      className={cn(CARD_CLASS, 'scroll-mt-6 px-5 pt-5 sm:px-6 sm:pt-6', className)}
+      className={cn(PANEL_CLASS, PANEL_PADDING_CLASS, 'scroll-mt-6', className)}
     >
       <h2 id="new-listing-heading" className={SECTION_TITLE_CLASS}>
         {isFirst ? 'Your first listing' : 'New listing'}
       </h2>
-      <p className="mt-1 text-muted-foreground">
-        Four short parts. It saves as a draft, and buyers see it only after you
-        publish it.
+      <p className="mt-1 text-sm text-muted-foreground">
+        Saved as a draft first. Buyers see it only after you publish it.
       </p>
       <form
         noValidate
         onSubmit={form.handleSubmit}
         aria-busy={form.isSubmitting}
-        className="mt-6 flex flex-col gap-6"
+        className="@container mt-6 flex flex-col gap-6"
       >
-        <FormSection
-          step={1}
-          title="What are you selling?"
-          hint="This decides where buyers find it and which details they can filter by."
-        >
+        <FormSection step={1} title="Photos" hint={PHOTOS_HINT}>
+          <NewListingPhotos
+            picker={picker}
+            disabled={form.isSubmitting}
+            minPhotos={classification.vertical?.minPhotos ?? 0}
+          />
+        </FormSection>
+        <FormSection step={2} title="Details" hint={DETAILS_HINT}>
           <FieldGroup>
+            <TextField
+              label="Title"
+              name="title"
+              type="text"
+              autoComplete="off"
+              value={form.values.title}
+              onChange={(value) => form.setValue('title', value)}
+              disabled={form.isSubmitting}
+              error={form.errors.title}
+              hint={TITLE_HINT}
+            />
             <ClassificationFields
               verticals={catalogue.verticals}
               classification={classification}
@@ -227,6 +268,16 @@ export function NewListingForm({
             <AttributeFields
               classification={classification}
               disabled={form.isSubmitting}
+            />
+            <TextAreaField
+              label="Description"
+              name="description"
+              value={form.values.description}
+              onChange={(value) => form.setValue('description', value)}
+              disabled={form.isSubmitting}
+              error={form.errors.description}
+              maxLength={LISTING_LIMITS.descriptionMaxLength}
+              hint={DESCRIPTION_HINT}
             />
             {classification.declaration === null ? null : (
               <CheckboxField
@@ -241,53 +292,9 @@ export function NewListingForm({
             )}
           </FieldGroup>
         </FormSection>
-        <FormSection
-          step={2}
-          title="Describe it"
-          hint="A clear title and an honest description do most of the selling."
-        >
+        <FormSection step={3} title="Price and shipping" hint={PRICE_HINT}>
           <FieldGroup>
-            <TextField
-              label="Title"
-              name="title"
-              type="text"
-              autoComplete="off"
-              value={form.values.title}
-              onChange={(value) => form.setValue('title', value)}
-              disabled={form.isSubmitting}
-              error={form.errors.title}
-              hint={TITLE_HINT}
-            />
-            <TextAreaField
-              label="Description"
-              name="description"
-              value={form.values.description}
-              onChange={(value) => form.setValue('description', value)}
-              disabled={form.isSubmitting}
-              error={form.errors.description}
-              maxLength={LISTING_LIMITS.descriptionMaxLength}
-              hint={DESCRIPTION_HINT}
-            />
-          </FieldGroup>
-        </FormSection>
-        <FormSection
-          step={3}
-          title="Add photos"
-          hint="The first photo is the one buyers see in search. Daylight and a plain background work best."
-        >
-          <NewListingPhotos
-            picker={picker}
-            disabled={form.isSubmitting}
-            minPhotos={classification.vertical?.minPhotos ?? 0}
-          />
-        </FormSection>
-        <FormSection
-          step={4}
-          title="Price and shipping"
-          hint="Buyers see the item price and the shipping price separately before they pay."
-        >
-          <FieldGroup>
-            <div className="grid gap-5 sm:grid-cols-2">
+            <div className={FORM_COLUMNS_CLASS}>
               <TextField
                 label="Price"
                 name="price"
@@ -320,9 +327,14 @@ export function NewListingForm({
               onChange={form.setValue}
               disabled={form.isSubmitting}
             />
+            <PayoutBreakdown
+              itemMinorUnits={parseDollars(form.values.price)}
+              shippingMinorUnits={shippingMinorUnitsFor(form.values, profiles)}
+              currency={LISTING_CURRENCY}
+            />
           </FieldGroup>
         </FormSection>
-        <div className="sticky bottom-0 z-10 -mx-5 flex flex-col gap-3 rounded-b-2xl border-t bg-card/95 px-5 py-4 backdrop-blur sm:-mx-6 sm:px-6">
+        <div className="flex flex-col gap-3 border-t pt-6">
           <FormAlert message={form.formError} />
           <PhotoFailureAlert failures={photoFailures} />
           <p role="status" className="text-sm font-medium empty:hidden">
@@ -339,9 +351,8 @@ export function NewListingForm({
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <Button
               type="submit"
-              size="lg"
               disabled={form.isSubmitting}
-              className="h-12 w-full px-6 text-base sm:w-fit"
+              className="w-full @sm:w-fit"
             >
               {picker.isUploading
                 ? 'Uploading photos…'

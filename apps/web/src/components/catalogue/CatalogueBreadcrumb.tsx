@@ -11,8 +11,9 @@ import {
 import type { Category, NavVertical } from '@auctionhouse/api-client'
 import { ROUTES } from '#/lib/site'
 
-const LINK_CLASS =
-  'inline-flex min-h-11 items-center rounded-sm underline-offset-4 hover:underline sm:min-h-0'
+const LINK_CLASS = 'inline-flex min-h-6 items-center'
+const LIST_CLASS =
+  'scrollbar-none flex-nowrap overflow-x-auto whitespace-nowrap sm:flex-wrap sm:overflow-visible sm:whitespace-normal'
 
 interface CatalogueBreadcrumbProps {
   vertical: NavVertical
@@ -29,7 +30,7 @@ export function CatalogueBreadcrumb({
 
   return (
     <Breadcrumb aria-label="Breadcrumb">
-      <BreadcrumbList className="text-[0.9375rem]">
+      <BreadcrumbList className={LIST_CLASS}>
         <BreadcrumbItem>
           <BreadcrumbLink asChild className={LINK_CLASS}>
             <Link to={ROUTES.home}>Home</Link>
@@ -39,15 +40,15 @@ export function CatalogueBreadcrumb({
           <Fragment key={step.id}>
             <BreadcrumbSeparator />
             <BreadcrumbItem>
-            {endsOnCurrentPage && index === steps.length - 1 ? (
-              <BreadcrumbPage>{step.name}</BreadcrumbPage>
-            ) : (
-              <BreadcrumbLink asChild className={LINK_CLASS}>
-                <Link to={ROUTES.category} params={{ _splat: step.id }}>
-                  {step.name}
-                </Link>
-              </BreadcrumbLink>
-            )}
+              {endsOnCurrentPage && index === steps.length - 1 ? (
+                <BreadcrumbPage>{step.name}</BreadcrumbPage>
+              ) : (
+                <BreadcrumbLink asChild className={LINK_CLASS}>
+                  <Link to={ROUTES.category} params={{ _splat: step.id }}>
+                    {step.name}
+                  </Link>
+                </BreadcrumbLink>
+              )}
             </BreadcrumbItem>
           </Fragment>
         ))}

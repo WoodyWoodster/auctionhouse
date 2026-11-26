@@ -14,13 +14,13 @@ const STATE_PREFIX: Record<StepState, string> = {
 
 const MARKER_CLASS: Record<StepState, string> = {
   [STEP_STATE.done]: 'border-primary bg-primary text-primary-foreground',
-  [STEP_STATE.current]: 'border-primary bg-card text-primary ring-4 ring-primary-soft',
-  [STEP_STATE.upcoming]: 'border-border-strong bg-card text-muted-foreground',
+  [STEP_STATE.current]: 'border-primary bg-card text-foreground',
+  [STEP_STATE.upcoming]: 'border-border-strong bg-card text-subtle',
 }
 
 const LABEL_CLASS: Record<StepState, string> = {
   [STEP_STATE.done]: 'text-foreground',
-  [STEP_STATE.current]: 'font-bold text-foreground',
+  [STEP_STATE.current]: 'font-semibold text-foreground',
   [STEP_STATE.upcoming]: 'text-muted-foreground',
 }
 
@@ -46,7 +46,7 @@ export function ProgressSteps({ label, steps, className }: ProgressStepsProps) {
             <span
               aria-hidden="true"
               className={cn(
-                'absolute top-[0.9375rem] right-1 left-9 h-0.5 rounded-full',
+                'absolute top-3.5 right-1 left-8 h-px',
                 step.state === STEP_STATE.done ? 'bg-primary' : 'bg-border-strong',
               )}
             />
@@ -54,12 +54,12 @@ export function ProgressSteps({ label, steps, className }: ProgressStepsProps) {
           <span
             aria-hidden="true"
             className={cn(
-              'flex size-8 items-center justify-center rounded-full border-2 text-sm font-bold tabular-nums',
+              'flex size-7 items-center justify-center rounded-full border text-xs font-semibold tabular-nums',
               MARKER_CLASS[step.state],
             )}
           >
             {step.state === STEP_STATE.done ? (
-              <CheckIcon className="size-4" strokeWidth={3} />
+              <CheckIcon className="size-3.5" strokeWidth={2.5} />
             ) : (
               index + 1
             )}

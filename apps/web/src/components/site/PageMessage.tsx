@@ -2,7 +2,7 @@ import { Link } from '@tanstack/react-router'
 import { CompassIcon, type LucideIcon, RotateCwIcon, UnplugIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Button } from '#/components/ui/button'
-import { CONTAINER_CLASS } from '#/lib/layout'
+import { CONTAINER_CLASS, PAGE_TITLE_CLASS } from '#/lib/layout'
 import { ROUTES } from '#/lib/site'
 import { cn } from '#/lib/utils'
 
@@ -20,33 +20,26 @@ export function PageMessage({
   action,
 }: PageMessageProps) {
   return (
-    <main className={cn(CONTAINER_CLASS, 'flex-1 py-12 sm:py-20')}>
+    <main className={cn(CONTAINER_CLASS, 'flex-1 py-12 sm:py-16')}>
       <div className="flex max-w-xl flex-col items-start gap-5">
-        <span
+        <Icon
           aria-hidden="true"
-          className="flex size-14 items-center justify-center rounded-full bg-tag-soft text-tag-foreground dark:text-tag"
-        >
-          <Icon className="size-7" />
-        </span>
+          strokeWidth={1.5}
+          className="size-6 text-muted-foreground"
+        />
         <div>
-          <h1 className="font-display text-3xl leading-[1.1] font-bold tracking-tight sm:text-4xl">
-            {title}
-          </h1>
-          <p className="mt-3 max-w-md text-lg text-muted-foreground">
-            {children}
-          </p>
+          <h1 className={PAGE_TITLE_CLASS}>{title}</h1>
+          <p className="mt-2 max-w-md text-muted-foreground">{children}</p>
         </div>
         <div className="flex flex-wrap gap-3">
           {action}
           <Button
             asChild
             variant={action === undefined ? 'default' : 'outline'}
-            size="lg"
-            className="h-12 px-6 text-base"
           >
             <Link to={ROUTES.home}>Browse listings</Link>
           </Button>
-          <Button asChild variant="outline" size="lg" className="h-12 px-6 text-base">
+          <Button asChild variant="outline">
             <Link to={ROUTES.search}>Search everything</Link>
           </Button>
         </div>
@@ -70,11 +63,7 @@ export function ErrorPage() {
       title="This page could not load"
       icon={UnplugIcon}
       action={
-        <Button
-          size="lg"
-          onClick={() => window.location.reload()}
-          className="h-12 px-6 text-base"
-        >
+        <Button onClick={() => window.location.reload()}>
           <RotateCwIcon aria-hidden="true" />
           Try again
         </Button>

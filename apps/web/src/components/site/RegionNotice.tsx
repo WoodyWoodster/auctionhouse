@@ -33,9 +33,9 @@ export function RegionNotice({ visitor }: { visitor: Visitor | null }) {
   return (
     <aside
       aria-label="Where Krimsy ships"
-      className="border-b bg-secondary text-secondary-foreground"
+      className="border-b bg-surface text-muted-foreground"
     >
-      <p className={cn(CONTAINER_CLASS, 'flex items-start gap-2 py-2.5 text-sm')}>
+      <p className={cn(CONTAINER_CLASS, 'flex items-start gap-2 py-2.5 type-ui')}>
         <GlobeIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
         <span>
           It looks like you are in {countryName(visitor.country)}. For now,

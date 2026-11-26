@@ -1,7 +1,6 @@
 import { MAX_REVIEW_LENGTH } from '@auctionhouse/domain'
 import { useRouter } from '@tanstack/react-router'
 import { useEffect, useRef } from 'react'
-import { ChoiceField } from '#/components/forms/ChoiceField'
 import { FormAlert } from '#/components/forms/FormAlert'
 import { TextAreaField } from '#/components/forms/TextAreaField'
 import { Button } from '#/components/ui/button'
@@ -9,23 +8,17 @@ import { FieldGroup } from '#/components/ui/field'
 import { focusNamedField } from '#/lib/forms/focus-field'
 import { useForm } from '#/lib/forms/use-form'
 import {
-  RATINGS,
   describeReviewFailure,
   isAlreadyReviewed,
   leaveReview,
-  ratingLabel,
 } from '#/lib/marketplace/reviews'
 import {
   validateRating,
   validateReviewBody,
 } from '#/lib/marketplace/validation'
+import { StarRatingField } from './StarRatingField'
 
 const FIELD = { rating: 'rating', body: 'body' } as const
-
-const RATING_CHOICES = RATINGS.map((rating) => ({
-  value: String(rating),
-  label: ratingLabel(rating),
-}))
 
 interface ReviewFormProps {
   subOrderId: string
@@ -33,7 +26,11 @@ interface ReviewFormProps {
   onReviewed: () => void
 }
 
-export function ReviewForm({ subOrderId, onCancel, onReviewed }: ReviewFormProps) {
+export function ReviewForm({
+  subOrderId,
+  onCancel,
+  onReviewed,
+}: ReviewFormProps) {
   const router = useRouter()
   const formRef = useRef<HTMLFormElement>(null)
   const form = useForm({
@@ -66,14 +63,13 @@ export function ReviewForm({ subOrderId, onCancel, onReviewed }: ReviewFormProps
       noValidate
       onSubmit={form.handleSubmit}
       aria-busy={form.isSubmitting}
-      className="w-full max-w-prose rounded-xl border bg-muted/50 p-4 sm:p-5"
+      className="w-full max-w-prose rounded-lg border bg-surface p-4 sm:p-5"
     >
       <FieldGroup className="gap-4">
         <FormAlert message={form.formError} />
-        <ChoiceField
+        <StarRatingField
           legend="Your rating of this seller"
           name={FIELD.rating}
-          choices={RATING_CHOICES}
           value={form.values.rating}
           onChange={(value) => form.setValue(FIELD.rating, value)}
           disabled={form.isSubmitting}
@@ -91,21 +87,14 @@ export function ReviewForm({ subOrderId, onCancel, onReviewed }: ReviewFormProps
           hint="Shown on the seller's shop page with your name. A review cannot be changed after you post it."
         />
         <div className="flex flex-wrap gap-3">
-          <Button
-            type="submit"
-            size="lg"
-            disabled={form.isSubmitting}
-            className="h-11 px-4"
-          >
+          <Button type="submit" disabled={form.isSubmitting}>
             {form.isSubmitting ? 'Posting…' : 'Post review'}
           </Button>
           <Button
             type="button"
             variant="outline"
-            size="lg"
             onClick={onCancel}
             disabled={form.isSubmitting}
-            className="h-11 px-4"
           >
             Cancel
           </Button>

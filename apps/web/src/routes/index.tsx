@@ -1,68 +1,54 @@
-import { createFileRoute, Link } from '@tanstack/react-router'
-import { ArrowRightIcon } from 'lucide-react'
-import { VerticalTiles } from '#/components/catalogue/VerticalTiles'
+import { createFileRoute } from '@tanstack/react-router'
+import { VerticalChips } from '#/components/catalogue/VerticalChips'
+import { DepartmentShelf } from '#/components/home/DepartmentShelf'
 import { HomeHero } from '#/components/home/HomeHero'
 import { HowItWorks } from '#/components/home/HowItWorks'
-import { ListingGrid } from '#/components/listings/ListingGrid'
-import { ListingsEmptyState } from '#/components/site/ListingsEmptyState'
+import { JustListed } from '#/components/home/JustListed'
+import { ProofStrip } from '#/components/home/ProofStrip'
+import { SectionHeader } from '#/components/home/SectionHeader'
+import { SellerBand } from '#/components/home/SellerBand'
 import { CONTAINER_CLASS } from '#/lib/layout'
-import { getHomePage } from '#/lib/marketplace/browse.functions'
-import { DEPARTMENTS_ANCHOR, ROUTES } from '#/lib/site'
+import { getHomeView } from '#/lib/marketplace/home.functions'
+import { SITE } from '#/lib/site'
 import { cn } from '#/lib/utils'
 
-const SECTION_HEADING_CLASS =
-  'font-display text-2xl font-bold tracking-tight sm:text-3xl'
+const DEPARTMENTS_HEADING_ID = 'departments-heading'
+const HOME_TITLE = `${SITE.name}: vintage, handmade and secondhand from independent sellers`
 
 export const Route = createFileRoute('/')({
-  loader: () => getHomePage(),
+  loader: () => getHomeView(),
+  head: () => ({ meta: [{ title: HOME_TITLE }] }),
   component: HomePage,
 })
 
 function HomePage() {
-  const { verticals, listings } = Route.useLoaderData()
+  const { departments, justListed, shelves } = Route.useLoaderData()
 
   return (
     <main className="flex-1">
-      <HomeHero listings={listings} />
+      <HomeHero listings={justListed} />
+      <ProofStrip />
       <div
         className={cn(
           CONTAINER_CLASS,
-          'flex flex-col gap-14 pt-10 sm:gap-20 sm:pt-16',
+          'flex flex-col gap-8 pt-6 sm:gap-12',
         )}
       >
-        {verticals.length === 0 ? null : (
-          <section id={DEPARTMENTS_ANCHOR} aria-labelledby="browse-heading">
-            <h2
-              id="browse-heading"
-              className={cn(SECTION_HEADING_CLASS, 'mb-6')}
-            >
-              Shop by department
-            </h2>
-            <VerticalTiles verticals={verticals} listings={listings} />
+        <JustListed listings={justListed} />
+        {departments.length === 0 ? null : (
+          <section aria-labelledby={DEPARTMENTS_HEADING_ID}>
+            <SectionHeader
+              id={DEPARTMENTS_HEADING_ID}
+              title="Browse departments"
+            />
+            <VerticalChips verticals={departments} />
           </section>
         )}
+        {shelves.map((shelf) => (
+          <DepartmentShelf key={shelf.vertical.id} shelf={shelf} />
+        ))}
         <HowItWorks />
-        <section aria-labelledby="listings-heading">
-          <div className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
-            <h2 id="listings-heading" className={SECTION_HEADING_CLASS}>
-              Newest listings
-            </h2>
-            {listings.length === 0 ? null : (
-              <Link
-                to={ROUTES.search}
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-sm font-semibold text-primary underline-offset-4 hover:underline"
-              >
-                See all listings
-                <ArrowRightIcon aria-hidden="true" className="size-4" />
-              </Link>
-            )}
-          </div>
-          {listings.length === 0 ? (
-            <ListingsEmptyState />
-          ) : (
-            <ListingGrid listings={listings} />
-          )}
-        </section>
+        <SellerBand />
       </div>
     </main>
   )

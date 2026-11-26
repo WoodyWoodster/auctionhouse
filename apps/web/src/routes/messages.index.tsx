@@ -1,6 +1,10 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { MessagesSquareIcon } from 'lucide-react'
-import { ConversationRow } from '#/components/messages/ConversationRow'
+import { ConversationList } from '#/components/messages/ConversationList'
+import {
+  MESSAGES_PANE,
+  MessagesLayout,
+} from '#/components/messages/MessagesLayout'
 import { EmptyState } from '#/components/site/EmptyState'
 import { ErrorPage } from '#/components/site/PageMessage'
 import { StaleNotice } from '#/components/site/StaleNotice'
@@ -29,31 +33,49 @@ function MessagesPage() {
     return <ErrorPage />
   }
 
-  return (
-    <main className={cn(NARROW_CONTAINER_CLASS, 'flex-1 py-6 sm:py-12')}>
-      <h1 className={PAGE_TITLE_CLASS}>Messages</h1>
-      <StaleNotice isStale={inbox.isStale} />
-      {inbox.value.length === 0 ? (
+  if (inbox.value.length === 0) {
+    return (
+      <main className={cn(NARROW_CONTAINER_CLASS, 'flex-1 py-6 sm:py-12')}>
+        <h1 className={PAGE_TITLE_CLASS}>Messages</h1>
+        <StaleNotice isStale={inbox.isStale} />
         <EmptyState
           icon={MessagesSquareIcon}
           title="No messages yet"
           className="mt-6"
           actions={
-            <Button asChild size="lg" className="h-12 px-6 text-base">
+            <Button asChild>
               <Link to={ROUTES.home}>Browse listings</Link>
             </Button>
           }
         >
-          To ask a seller a question, open a listing and choose Message the
-          seller. Their replies arrive here.
+          To ask a seller a question, open a listing and choose Message seller.
+          Replies arrive here.
         </EmptyState>
-      ) : (
-        <ul className="mt-6 flex flex-col gap-3">
-          {inbox.value.map((conversation) => (
-            <ConversationRow key={conversation.id} conversation={conversation} />
-          ))}
-        </ul>
-      )}
-    </main>
+      </main>
+    )
+  }
+
+  return (
+    <MessagesLayout
+      mobilePane={MESSAGES_PANE.list}
+      list={
+        <>
+          <ConversationList conversations={inbox.value} currentId={null} />
+          <StaleNotice isStale={inbox.isStale} />
+        </>
+      }
+    >
+      <div className="flex flex-1 flex-col items-center justify-center gap-1 p-8 text-center">
+        <MessagesSquareIcon
+          aria-hidden="true"
+          strokeWidth={1.5}
+          className="size-6 text-muted-foreground"
+        />
+        <p className="mt-2 type-title-sm">Select a conversation</p>
+        <p className="type-ui text-muted-foreground">
+          Choose one from the list to read it and reply.
+        </p>
+      </div>
+    </MessagesLayout>
   )
 }

@@ -5,6 +5,7 @@ import { NativeSelectOption } from '#/components/ui/native-select'
 import type { ShippingProfile } from '@auctionhouse/api-client'
 import { SHIPPING_PROFILE_LIMITS } from '@auctionhouse/api-client'
 import { formatMoney } from '@auctionhouse/api-client'
+import { FORM_COLUMNS_CLASS } from './listing-form-layout'
 
 export const ONE_OFF_SHIPPING = ''
 
@@ -41,7 +42,7 @@ export function ShippingFields({
           value={values[SHIPPING_FIELD.profile]}
           onChange={(value) => onChange(SHIPPING_FIELD.profile, value)}
           disabled={disabled}
-          hint="A listing that uses a profile follows the profile when you change its price."
+          hint="A listing on a profile follows the profile when you change its price."
           required={false}
         >
           <NativeSelectOption value={ONE_OFF_SHIPPING}>
@@ -55,7 +56,7 @@ export function ShippingFields({
         </SelectField>
       )}
       {isOneOff ? (
-        <div className="grid gap-5 sm:grid-cols-2">
+        <div className={FORM_COLUMNS_CLASS}>
           <TextField
             label="Shipping price"
             name={SHIPPING_FIELD.price}
@@ -69,7 +70,7 @@ export function ShippingFields({
             hint="Enter 0 for free shipping."
           />
           <TextField
-            label="Save as a shipping profile (optional)"
+            label="Save as profile (optional)"
             name={SHIPPING_FIELD.profileName}
             type="text"
             autoComplete="off"
@@ -77,7 +78,7 @@ export function ShippingFields({
             onChange={(value) => onChange(SHIPPING_FIELD.profileName, value)}
             disabled={disabled}
             error={errors[SHIPPING_FIELD.profileName]}
-            hint="Name this price, like Small parcel, to reuse it on later listings."
+            hint="Name it, like Small parcel, to reuse this price on later listings."
             required={false}
             maxLength={SHIPPING_PROFILE_LIMITS.nameMaxLength}
           />

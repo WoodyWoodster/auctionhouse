@@ -1,8 +1,16 @@
+import { XIcon } from 'lucide-react'
+import { Thumbnail } from '#/components/common/Thumbnail'
+import { Badge } from '#/components/ui/badge'
 import { Button } from '#/components/ui/button'
+import { cn } from '#/lib/utils'
+
+export const PHOTO_GRID_CLASS =
+  'grid grid-cols-3 gap-2 @sm:grid-cols-4 @2xl:grid-cols-6 @4xl:grid-cols-8'
 
 interface PhotoThumbnailProps {
   src: string
   alt: string
+  isCover: boolean
   removal?: {
     isRemoving: boolean
     disabled: boolean
@@ -10,28 +18,41 @@ interface PhotoThumbnailProps {
   }
 }
 
-export function PhotoThumbnail({ src, alt, removal }: PhotoThumbnailProps) {
+export function PhotoThumbnail({
+  src,
+  alt,
+  isCover,
+  removal,
+}: PhotoThumbnailProps) {
   return (
-    <li className="flex w-24 flex-col gap-2 sm:w-28">
-      <img
+    <li className="relative">
+      <Thumbnail
         src={src}
         alt={alt}
-        loading="lazy"
-        decoding="async"
-        className="aspect-square w-full rounded-xl border bg-muted object-cover"
+        className={cn(
+          'rounded-md',
+          removal?.isRemoving === true && 'opacity-50',
+        )}
       />
+      {isCover ? (
+        <Badge variant="solid" className="absolute bottom-1.5 left-1.5">
+          Cover
+        </Badge>
+      ) : null}
       {removal === undefined ? null : (
         <Button
           type="button"
-          variant="ghost"
-          size="lg"
+          variant="outline"
+          size="icon-sm"
           onClick={removal.onRemove}
           disabled={removal.disabled}
           aria-busy={removal.isRemoving}
-          className="h-11 text-muted-foreground"
+          className="absolute top-1.5 right-1.5"
         >
-          {removal.isRemoving ? 'Removing…' : 'Remove'}
-          <span className="sr-only">: {alt}</span>
+          <XIcon aria-hidden="true" />
+          <span className="sr-only">
+            {removal.isRemoving ? 'Removing' : 'Remove'}: {alt}
+          </span>
         </Button>
       )}
     </li>

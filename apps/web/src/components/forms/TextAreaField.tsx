@@ -54,7 +54,7 @@ export function TextAreaField({
         maxLength={maxLength}
         aria-invalid={hasError}
         aria-describedby={describedBy}
-        className="min-h-32 bg-card px-3"
+        className="min-h-32"
       />
       {hasHint ? (
         <FieldDescription id={hintId}>{hint}</FieldDescription>

@@ -1,20 +1,28 @@
-import { useLocation } from '@tanstack/react-router'
+import { Link } from '@tanstack/react-router'
 import type { SessionUser } from '#/lib/auth/session'
 import type { Account, NavVertical } from '@auctionhouse/api-client'
+import { Button } from '#/components/ui/button'
 import { CONTAINER_CLASS } from '#/lib/layout'
 import { ROUTES } from '#/lib/site'
 import { cn } from '#/lib/utils'
 import { AccountMenu } from './AccountMenu'
 import { CartLink } from './CartLink'
+import { DepartmentBar } from './DepartmentBar'
+import { DepartmentsMenu } from './DepartmentsMenu'
 import { GuestActions } from './GuestActions'
-import { MainNav } from './MainNav'
+import { LogoLink } from './Logo'
+import { MessagesLink } from './MessagesLink'
+import { MobileMenu } from './MobileMenu'
 import { SearchForm } from './SearchForm'
-import { VerticalNav } from './VerticalNav'
-import { Wordmark } from './Wordmark'
+import { sellLinkLabel } from './sell-link'
+import { SHELL_LAYOUT, useShellLayout } from './shell-layout'
+
+const HEADER_ROW_CLASS = 'flex h-14 items-center lg:h-16'
 
 interface SiteHeaderProps {
   user: SessionUser | null
   account: Account | null
+  isSeller: boolean
   cartItemCount: number | null
   verticals: readonly NavVertical[]
 }
@@ -22,48 +30,72 @@ interface SiteHeaderProps {
 export function SiteHeader({
   user,
   account,
+  isSeller,
   cartItemCount,
   verticals,
 }: SiteHeaderProps) {
-  const isHome =
-    useLocation({ select: (location) => location.pathname }) === ROUTES.home
+  const layout = useShellLayout()
+
+  if (layout === SHELL_LAYOUT.minimal) {
+    return (
+      <header className="border-b bg-background">
+        <div className={cn(CONTAINER_CLASS, HEADER_ROW_CLASS)}>
+          <LogoLink />
+        </div>
+      </header>
+    )
+  }
 
   return (
-    <header className="border-b bg-background">
-      <div
-        className={cn(
-          CONTAINER_CLASS,
-          'flex flex-wrap items-center gap-x-2 gap-y-2 py-2.5 md:flex-nowrap md:gap-x-5 md:py-3',
-        )}
-      >
-        <Wordmark />
-        {isHome ? null : (
-          <SearchForm
-            variant="header"
-            label="Search all listings"
-            placeholder="Search all listings"
-            className="order-last w-full md:order-none md:max-w-2xl md:flex-1"
+    <>
+      <header className="sticky top-0 z-40 border-b bg-background">
+        <div className={cn(CONTAINER_CLASS, HEADER_ROW_CLASS, 'gap-2 lg:gap-3')}>
+          <MobileMenu
+            user={user}
+            account={account}
+            isSeller={isSeller}
+            verticals={verticals}
+            className="-ml-2 lg:hidden"
           />
-        )}
-        <nav
-          aria-label="Account"
-          className="ml-auto flex min-w-0 items-center gap-1"
-        >
-          {user === null ? <GuestActions /> : <AccountMenu user={user} />}
-        </nav>
-        <CartLink itemCount={cartItemCount} />
-      </div>
-      <div className="border-t bg-muted/50">
-        <div
-          className={cn(
-            CONTAINER_CLASS,
-            'scrollbar-none flex items-center justify-between gap-6 overflow-x-auto',
-          )}
-        >
-          <VerticalNav verticals={verticals} />
-          <MainNav isSignedIn={user !== null} account={account} />
+          <LogoLink />
+          <DepartmentsMenu
+            verticals={verticals}
+            label="Departments"
+            className="ml-2 hidden lg:inline-flex"
+          />
+          <SearchForm className="mx-2 hidden max-w-180 min-w-0 flex-1 md:flex" />
+          <nav
+            aria-label="Account"
+            className="-mr-2 ml-auto flex shrink-0 items-center gap-1"
+          >
+            <Button
+              asChild
+              variant="outline"
+              className="mr-1 hidden lg:inline-flex"
+            >
+              <Link to={ROUTES.sell}>{sellLinkLabel(isSeller)}</Link>
+            </Button>
+            {user === null ? (
+              <GuestActions />
+            ) : (
+              <>
+                <MessagesLink
+                  unreadCount={account?.unreadConversations ?? 0}
+                  className="hidden lg:inline-flex"
+                />
+                <AccountMenu user={user} account={account} />
+              </>
+            )}
+            <CartLink itemCount={cartItemCount} />
+          </nav>
         </div>
+      </header>
+      <div className="border-b bg-background md:hidden">
+        <SearchForm className={cn(CONTAINER_CLASS, 'py-2')} />
       </div>
-    </header>
+      {layout === SHELL_LAYOUT.browse ? (
+        <DepartmentBar verticals={verticals} />
+      ) : null}
+    </>
   )
 }

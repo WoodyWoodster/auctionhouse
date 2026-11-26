@@ -1,47 +1,45 @@
 import type { LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { PANEL_CLASS } from '#/lib/layout'
 import { cn } from '#/lib/utils'
 
-const TONE_CLASS = {
-  primary: 'bg-primary-soft text-primary',
-  tag: 'bg-tag-soft text-tag-foreground dark:text-tag',
-} as const
+const TITLE_ELEMENT = { p: 'p', h2: 'h2', h3: 'h3' } as const
 
 interface EmptyStateProps {
-  icon: LucideIcon
   title: string
+  titleAs?: keyof typeof TITLE_ELEMENT
   children: ReactNode
+  icon?: LucideIcon
   actions?: ReactNode
-  tone?: keyof typeof TONE_CLASS
   className?: string
 }
 
 export function EmptyState({
-  icon: Icon,
   title,
+  titleAs = TITLE_ELEMENT.p,
   children,
+  icon: Icon,
   actions,
-  tone = 'primary',
   className,
 }: EmptyStateProps) {
+  const Title = TITLE_ELEMENT[titleAs]
   return (
     <div
       className={cn(
-        'flex flex-col items-start gap-4 rounded-2xl border border-dashed border-border-strong p-6 sm:p-10',
+        PANEL_CLASS,
+        'flex flex-col items-start gap-4 p-6 sm:p-8',
         className,
       )}
     >
-      <span
-        aria-hidden="true"
-        className={cn(
-          'flex size-12 items-center justify-center rounded-full',
-          TONE_CLASS[tone],
-        )}
-      >
-        <Icon className="size-6" />
-      </span>
+      {Icon === undefined ? null : (
+        <Icon
+          aria-hidden="true"
+          strokeWidth={1.5}
+          className="size-6 text-muted-foreground"
+        />
+      )}
       <div className="max-w-md">
-        <p className="font-display text-xl font-bold tracking-tight">{title}</p>
+        <Title className="type-title-md">{title}</Title>
         <p className="mt-1 text-muted-foreground">{children}</p>
       </div>
       {actions === undefined ? null : (

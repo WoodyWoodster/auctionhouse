@@ -1,41 +1,40 @@
-import { LockKeyholeIcon } from 'lucide-react'
 import type { FormEventHandler, ReactNode } from 'react'
 import { FormAlert } from '#/components/forms/FormAlert'
 import { Button } from '#/components/ui/button'
 import { FieldGroup } from '#/components/ui/field'
-import { CARD_CLASS } from '#/lib/layout'
-import { cn } from '#/lib/utils'
+import { PAGE_TITLE_CLASS } from '#/lib/layout'
+import type { AuthCopy } from './auth-intent'
 
 interface AuthPageProps {
-  title: string
-  reason: string
+  copy: AuthCopy
   submitLabel: string
   submittingLabel: string
   isSubmitting: boolean
   formError: string | null
   onSubmit: FormEventHandler<HTMLFormElement>
   children: ReactNode
-  footer: ReactNode
+  note?: ReactNode
+  switchPrompt: string
+  switchLink: ReactNode
 }
 
 export function AuthPage({
-  title,
-  reason,
+  copy,
   submitLabel,
   submittingLabel,
   isSubmitting,
   formError,
   onSubmit,
   children,
-  footer,
+  note,
+  switchPrompt,
+  switchLink,
 }: AuthPageProps) {
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-start px-4 py-8 sm:py-16">
-      <div className={cn(CARD_CLASS, 'p-6 sm:p-8')}>
-        <h1 className="font-display text-3xl font-bold tracking-tight">
-          {title}
-        </h1>
-        <p className="mt-2 text-muted-foreground">{reason}</p>
+    <main className="mx-auto w-full max-w-108 flex-1 px-4 py-8 sm:py-16">
+      <div className="sm:rounded-lg sm:border sm:bg-card sm:p-8">
+        <h1 className={PAGE_TITLE_CLASS}>{copy.title}</h1>
+        <p className="mt-2 text-muted-foreground">{copy.reason}</p>
         <form
           noValidate
           onSubmit={onSubmit}
@@ -49,18 +48,19 @@ export function AuthPage({
               type="submit"
               size="lg"
               disabled={isSubmitting}
-              className="h-12 w-full text-base"
+              className="w-full"
             >
               {isSubmitting ? submittingLabel : submitLabel}
             </Button>
+            {note === undefined ? null : (
+              <p className="type-small text-muted-foreground">{note}</p>
+            )}
           </FieldGroup>
         </form>
+        <p className="mt-6 border-t pt-6 type-ui text-muted-foreground">
+          {switchPrompt} {switchLink}
+        </p>
       </div>
-      <p className="mt-6 text-center text-muted-foreground">{footer}</p>
-      <p className="mt-6 flex items-center justify-center gap-2 text-center text-sm text-muted-foreground">
-        <LockKeyholeIcon aria-hidden="true" className="size-4 shrink-0" />
-        When you buy, you pay once on a page hosted by Stripe.
-      </p>
     </main>
   )
 }

@@ -1,7 +1,11 @@
 import { type ReactNode, type Ref, useId } from 'react'
+import { ADMIN_SECTION_LABEL, type AdminSectionId } from './admin-sections'
+import { SectionCount } from './SectionCount'
 
 interface AdminSectionProps {
-  title: string
+  id: AdminSectionId
+  count: number | null
+  countNote?: string
   summary: string
   notice?: string | null
   noticeRef?: Ref<HTMLParagraphElement>
@@ -9,7 +13,9 @@ interface AdminSectionProps {
 }
 
 export function AdminSection({
-  title,
+  id,
+  count,
+  countNote,
   summary,
   notice = null,
   noticeRef,
@@ -18,18 +24,27 @@ export function AdminSection({
   const headingId = useId()
 
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-3">
-      <div>
-        <h2 id={headingId} className="font-display text-xl font-bold">
-          {title}
+    <section
+      id={id}
+      aria-labelledby={headingId}
+      className="flex scroll-mt-4 flex-col gap-3"
+    >
+      <div className="flex flex-col gap-1">
+        <h2 id={headingId} className="flex items-center gap-2 type-title-sm">
+          {ADMIN_SECTION_LABEL[id]}
+          {count === null ? null : (
+            <SectionCount count={count} note={countNote} />
+          )}
         </h2>
-        <p className="text-sm text-muted-foreground">{summary}</p>
+        <p className="max-w-3xl type-small text-muted-foreground">
+          {summary}
+        </p>
       </div>
       <p
         ref={noticeRef}
         tabIndex={-1}
         role="status"
-        className="rounded-sm text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="rounded-md border bg-surface px-3 py-2 font-medium empty:hidden"
       >
         {notice}
       </p>

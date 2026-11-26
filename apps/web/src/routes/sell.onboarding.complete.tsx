@@ -13,8 +13,9 @@ import {
 import { PAYOUT_TIMING, SELL_ANCHOR } from '#/lib/marketplace/seller-setup'
 import { useApiAction } from '#/lib/marketplace/use-api-action'
 import { ROUTES, pageTitle } from '#/lib/site'
+import { cn } from '#/lib/utils'
 
-const STATUS_ICON_CLASS = 'mt-1 size-5 shrink-0 text-primary'
+const STATUS_ICON_CLASS = 'mt-0.5 size-5 shrink-0 text-muted-foreground'
 
 export const Route = createFileRoute('/sell/onboarding/complete')({
   head: () => ({ meta: [{ title: pageTitle('Payout setup') }] }),
@@ -45,20 +46,26 @@ function OnboardingCompletePage() {
 
   return (
     <PayoutSetupPanel progress={progress}>
-      <div role="status" className="text-lg">
+      <div role="status">
         {isChecking ? (
           <p className="flex items-start gap-3">
-            <LoaderCircleIcon aria-hidden="true" className={`${STATUS_ICON_CLASS} animate-spin`} />
+            <LoaderCircleIcon
+              aria-hidden="true"
+              className={cn(STATUS_ICON_CLASS, 'animate-spin')}
+            />
             Checking your payout setup with Stripe…
           </p>
         ) : null}
         {!isChecking && payable === true ? (
           <>
             <p className="flex items-start gap-3 font-semibold">
-              <CircleCheckIcon aria-hidden="true" className={STATUS_ICON_CLASS} />
+              <CircleCheckIcon
+                aria-hidden="true"
+                className="mt-0.5 size-5 shrink-0 text-success"
+              />
               Payouts are active. You can publish your listings now.
             </p>
-            <p className="mt-3 max-w-prose text-base text-muted-foreground">
+            <p className="mt-3 max-w-prose text-muted-foreground">
               {PAYOUT_TIMING}
             </p>
           </>
@@ -73,8 +80,11 @@ function OnboardingCompletePage() {
       </div>
       <FormAlert message={check.error} />
       {!isChecking && payable === true ? (
-        <Button asChild size="lg" className="h-12 px-6 text-base">
-          <Link to={ROUTES.sell} hash={hasListings ? SELL_ANCHOR.listings : SELL_ANCHOR.newListing}>
+        <Button asChild>
+          <Link
+            to={ROUTES.sell}
+            hash={hasListings ? SELL_ANCHOR.listings : SELL_ANCHOR.newListing}
+          >
             {hasListings ? 'Go to your listings' : 'List your first item'}
           </Link>
         </Button>
@@ -84,12 +94,7 @@ function OnboardingCompletePage() {
           {payable === false ? (
             <PayoutSetupButton label="Continue payout setup" />
           ) : null}
-          <Button
-            variant="outline"
-            size="lg"
-            onClick={check.run}
-            className="h-12 px-6 text-base"
-          >
+          <Button variant="outline" onClick={check.run}>
             Check again
           </Button>
         </div>

@@ -42,7 +42,7 @@ export function CheckboxField({
           required={required}
           aria-invalid={hasError}
           aria-describedby={hasError ? errorId : undefined}
-          className="mt-2 size-5 bg-card"
+          className="mt-2"
         />
         <FieldLabel htmlFor={id} className="py-2 font-normal">
           {label}

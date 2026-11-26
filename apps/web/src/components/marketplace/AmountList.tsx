@@ -18,7 +18,7 @@ export function AmountList({ rows, currency, className }: AmountListProps) {
   return (
     <dl
       className={cn(
-        'grid max-w-xs grid-cols-[1fr_auto] gap-x-6 gap-y-1.5 text-[0.9375rem]',
+        'grid max-w-xs grid-cols-[1fr_auto] gap-x-6 gap-y-1.5 text-sm',
         className,
       )}
     >
@@ -27,7 +27,7 @@ export function AmountList({ rows, currency, className }: AmountListProps) {
           key={row.label}
           className={cn(
             'col-span-2 grid grid-cols-subgrid',
-            row.isTotal === true && 'mt-1.5 border-t pt-3 text-lg font-bold',
+            row.isTotal === true && 'mt-1.5 border-t pt-3 type-price-md',
           )}
         >
           <dt className={cn(row.isTotal !== true && 'text-muted-foreground')}>

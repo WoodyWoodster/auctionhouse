@@ -31,11 +31,14 @@ export function LeaveReview({ subOrderId, isReviewed }: LeaveReviewProps) {
         ref={thanks.targetRef}
         tabIndex={-1}
         role="status"
-        className="flex items-center gap-2 rounded-sm text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="flex items-center gap-2 rounded-sm type-ui text-muted-foreground"
       >
-        <StarIcon aria-hidden="true" className="size-4 shrink-0 fill-tag text-tag" />
+        <StarIcon
+          aria-hidden="true"
+          className="size-4 shrink-0 fill-star text-star"
+        />
         {wasJustReviewed
-          ? 'Thank you. Your review is now on the seller\'s shop page.'
+          ? "Thank you. Your review is now on the seller's shop page."
           : 'You reviewed this seller.'}
       </p>
     )
@@ -53,12 +56,9 @@ export function LeaveReview({ subOrderId, isReviewed }: LeaveReviewProps) {
         <Button
           ref={trigger.targetRef}
           variant="outline"
-          size="lg"
           onClick={() => setIsOpen(true)}
           aria-expanded={false}
-          className="h-11 px-4"
         >
-          <StarIcon aria-hidden="true" />
           Review this seller
         </Button>
       )}

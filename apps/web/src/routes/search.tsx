@@ -1,35 +1,48 @@
-import { createFileRoute, Link, notFound } from '@tanstack/react-router'
+import { createFileRoute, notFound } from '@tanstack/react-router'
 import { BrowseView } from '#/components/browse/BrowseView'
-import { Button } from '#/components/ui/button'
+import { departmentOptions, NO_FACETS } from '#/components/browse/facets'
+import { loadSuggestions } from '#/components/browse/suggestions'
 import { CONTAINER_CLASS } from '#/lib/layout'
 import {
   type BrowseFilters,
+  countNarrowingFilters,
   normalizeBrowseSearch,
-  queryOnly,
   readBrowseFilters,
   toBrowseSearch,
 } from '@auctionhouse/api-client'
 import { getSearchPage } from '#/lib/marketplace/browse.functions'
-import { pageTitle, ROUTES } from '#/lib/site'
+import { pageTitle } from '#/lib/site'
 import { cn } from '#/lib/utils'
 
-const NO_GRADES = [] as const
-const NO_GROUPS = [] as const
 const ROBOTS_NO_INDEX = 'noindex, follow'
+const TITLE = { all: 'All listings', fallback: 'Search' } as const
+
+function resultsTitle(filters: BrowseFilters, total: number): string {
+  if (filters.query === '') {
+    return TITLE.all
+  }
+  return total === 0 && countNarrowingFilters(filters) === 0
+    ? `No results for "${filters.query}"`
+    : `Results for "${filters.query}"`
+}
 
 export const Route = createFileRoute('/search')({
   validateSearch: normalizeBrowseSearch,
   loaderDeps: ({ search }) => ({ search }),
   loader: async ({ deps }) => {
-    const page = await getSearchPage({ data: deps.search })
-    if (page === null) {
+    const found = await getSearchPage({ data: deps.search })
+    if (found === null) {
       throw notFound()
     }
-    return page
+    const hasCriteria = Object.keys(deps.search).length > 0
+    return {
+      ...found,
+      suggestions: hasCriteria ? await loadSuggestions(found.page.total) : [],
+    }
   },
   head: () => ({
     meta: [
-      { title: pageTitle('Search') },
+      { title: pageTitle(TITLE.fallback) },
       { name: 'robots', content: ROBOTS_NO_INDEX },
     ],
   }),
@@ -37,7 +50,7 @@ export const Route = createFileRoute('/search')({
 })
 
 function SearchPage() {
-  const { verticals, page } = Route.useLoaderData()
+  const { verticals, page, suggestions } = Route.useLoaderData()
   const filters = readBrowseFilters(Route.useSearch())
   const navigate = Route.useNavigate()
 
@@ -46,47 +59,20 @@ function SearchPage() {
   }
 
   return (
-    <main className={cn(CONTAINER_CLASS, 'flex-1 py-5 sm:py-10')}>
-      <header className="mb-6 flex flex-col gap-5 sm:mb-10">
-        <h1 className="font-display text-3xl leading-[1.05] font-bold tracking-tight text-balance sm:text-5xl">
-          {filters.query === ''
-            ? 'All listings'
-            : `Results for "${filters.query}"`}
-        </h1>
-        {filters.query === '' ? (
-          <p className="-mt-2 max-w-prose text-muted-foreground sm:text-lg">
-            Everything for sale on Krimsy, from every seller. Add anything to
-            one cart and pay once.
-          </p>
-        ) : null}
-        {verticals.length === 0 ? null : (
-          <nav aria-label="Search within one part of the marketplace">
-            <ul className="flex flex-wrap items-center gap-2">
-              {verticals.map((vertical) => (
-                <li key={vertical.id}>
-                  <Button asChild variant="outline" size="lg" className="h-11 rounded-full px-5">
-                    <Link
-                      to={ROUTES.category}
-                      params={{ _splat: vertical.id }}
-                      search={queryOnly(filters.query)}
-                    >
-                      Only {vertical.name}
-                    </Link>
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          </nav>
-        )}
-      </header>
+    <main className={cn(CONTAINER_CLASS, 'flex-1 pt-4 pb-12 sm:pt-6 sm:pb-16')}>
       <BrowseView
+        title={resultsTitle(filters, page.total)}
         filters={filters}
         onApply={apply}
         page={page}
-        searchLabel="Search all listings"
+        facets={{
+          ...NO_FACETS,
+          departments: departmentOptions(verticals, page),
+        }}
+        searchLabel={null}
         scopeName={null}
-        grades={NO_GRADES}
-        groups={NO_GROUPS}
+        departments={verticals}
+        suggestions={suggestions}
       />
     </main>
   )

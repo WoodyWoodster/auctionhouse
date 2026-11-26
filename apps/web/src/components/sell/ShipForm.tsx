@@ -1,5 +1,4 @@
 import { useRouter } from '@tanstack/react-router'
-import { PackageCheckIcon } from 'lucide-react'
 import { FormAlert } from '#/components/forms/FormAlert'
 import { TextField } from '#/components/forms/TextField'
 import { Button } from '#/components/ui/button'
@@ -8,7 +7,12 @@ import { useForm } from '#/lib/forms/use-form'
 import { describeShipFailure, shipSale } from '#/lib/marketplace/selling'
 import { validateTrackingNumber } from '#/lib/marketplace/validation'
 
-export function ShipForm({ subOrderId }: { subOrderId: string }) {
+interface ShipFormProps {
+  subOrderId: string
+  note: string
+}
+
+export function ShipForm({ subOrderId, note }: ShipFormProps) {
   const router = useRouter()
   const form = useForm({
     initialValues: { trackingNumber: '' },
@@ -31,7 +35,7 @@ export function ShipForm({ subOrderId }: { subOrderId: string }) {
       aria-busy={form.isSubmitting}
       aria-label="Mark this sale as shipped"
     >
-      <FieldGroup className="gap-4">
+      <FieldGroup className="gap-3">
         <FormAlert message={form.formError} />
         <TextField
           label="Tracking number"
@@ -42,17 +46,20 @@ export function ShipForm({ subOrderId }: { subOrderId: string }) {
           onChange={(value) => form.setValue('trackingNumber', value)}
           disabled={form.isSubmitting}
           error={form.errors.trackingNumber}
-          hint="From your postage label. The buyer sees it and can follow the parcel."
+          hint="From your postage label."
         />
-        <Button
-          type="submit"
-          size="lg"
-          disabled={form.isSubmitting}
-          className="h-12 w-full text-base"
-        >
-          <PackageCheckIcon aria-hidden="true" />
-          {form.isSubmitting ? 'Saving…' : 'Mark as shipped'}
-        </Button>
+        <div className="flex flex-col gap-x-4 gap-y-2 sm:flex-row sm:items-center">
+          <Button
+            type="submit"
+            disabled={form.isSubmitting}
+            className="w-full shrink-0 sm:w-fit"
+          >
+            {form.isSubmitting ? 'Saving…' : 'Mark as shipped'}
+          </Button>
+          <p role="status" className="type-small text-muted-foreground">
+            {note}
+          </p>
+        </div>
       </FieldGroup>
     </form>
   )

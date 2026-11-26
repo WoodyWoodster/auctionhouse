@@ -1,4 +1,4 @@
-import { useNavigate } from '@tanstack/react-router'
+import { useMatchRoute, useNavigate, useSearch } from '@tanstack/react-router'
 import { SearchIcon } from 'lucide-react'
 import { type FormEvent, useId } from 'react'
 import { Button } from '#/components/ui/button'
@@ -11,39 +11,24 @@ import {
 import { ROUTES } from '#/lib/site'
 import { cn } from '#/lib/utils'
 
-const VARIANT = {
-  header: {
-    icon: 'left-3.5 size-4',
-    input:
-      'h-11 rounded-full border-border-strong bg-muted pr-24 pl-10 text-base focus-visible:bg-card md:text-[0.9375rem]',
-    button: 'right-1 h-9 rounded-full px-4',
-    buttonVariant: 'outline',
-  },
-  hero: {
-    icon: 'left-5 size-5',
-    input:
-      'h-14 rounded-full border-border-strong bg-card pr-32 pl-13 text-base shadow-card sm:h-16 sm:text-lg md:text-lg',
-    button: 'right-2 h-10 rounded-full px-5 text-base sm:h-12 sm:px-7',
-    buttonVariant: 'default',
-  },
-} as const
+const SEARCH_LABEL = 'Search all listings'
+const SEARCH_PLACEHOLDER = 'Search for anything'
 
-interface SearchFormProps {
-  variant: keyof typeof VARIANT
-  label: string
-  placeholder: string
-  className?: string
+function useCurrentQuery(): string {
+  const matchRoute = useMatchRoute()
+  const query = useSearch({
+    strict: false,
+    select: (search) => search[BROWSE_PARAM.query],
+  })
+  return matchRoute({ to: ROUTES.search }) !== false && typeof query === 'string'
+    ? query
+    : ''
 }
 
-export function SearchForm({
-  variant,
-  label,
-  placeholder,
-  className,
-}: SearchFormProps) {
+export function SearchForm({ className }: { className?: string }) {
   const id = useId()
   const navigate = useNavigate()
-  const style = VARIANT[variant]
+  const currentQuery = useCurrentQuery()
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -60,34 +45,26 @@ export function SearchForm({
       method="get"
       action={ROUTES.search}
       onSubmit={submit}
-      className={cn('relative flex items-center', className)}
+      className={cn('flex items-stretch', className)}
     >
       <label htmlFor={id} className="sr-only">
-        {label}
+        {SEARCH_LABEL}
       </label>
-      <SearchIcon
-        aria-hidden="true"
-        className={cn(
-          'pointer-events-none absolute text-muted-foreground',
-          style.icon,
-        )}
-      />
       <Input
+        key={currentQuery}
         id={id}
         name={BROWSE_PARAM.query}
         type="search"
         autoComplete="off"
-        placeholder={placeholder}
+        enterKeyHint="search"
+        defaultValue={currentQuery}
+        placeholder={SEARCH_PLACEHOLDER}
         maxLength={BROWSE_LIMITS.queryMaxLength}
-        className={cn('min-w-0 flex-1', style.input)}
+        className="min-w-0 flex-1 rounded-r-none border-r-0 focus-visible:z-10"
       />
-      <Button
-        type="submit"
-        variant={style.buttonVariant}
-        size="lg"
-        className={cn('absolute', style.button)}
-      >
-        Search
+      <Button type="submit" className="h-11 w-12 rounded-l-none px-0">
+        <SearchIcon aria-hidden="true" className="size-5" />
+        <span className="sr-only">Search</span>
       </Button>
     </form>
   )

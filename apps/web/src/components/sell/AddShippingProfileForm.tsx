@@ -1,3 +1,8 @@
+import {
+  API_MESSAGE,
+  SHIPPING_PROFILE_LIMITS,
+  parseDollars,
+} from '@auctionhouse/api-client'
 import { Currency } from '@auctionhouse/domain'
 import { useRouter } from '@tanstack/react-router'
 import { FormAlert } from '#/components/forms/FormAlert'
@@ -5,8 +10,6 @@ import { TextField } from '#/components/forms/TextField'
 import { Button } from '#/components/ui/button'
 import { FieldGroup } from '#/components/ui/field'
 import { useForm } from '#/lib/forms/use-form'
-import { API_MESSAGE } from '@auctionhouse/api-client'
-import { SHIPPING_PROFILE_LIMITS } from '@auctionhouse/api-client'
 import {
   createShippingProfile,
   describeShippingProfileFailure,
@@ -15,7 +18,6 @@ import {
   shippingValidator,
   validateShippingProfileName,
 } from '#/lib/marketplace/validation'
-import { parseDollars } from '@auctionhouse/api-client'
 
 const VALIDATORS = {
   name: validateShippingProfileName,
@@ -47,7 +49,7 @@ export function AddShippingProfileForm() {
       onSubmit={form.handleSubmit}
       aria-busy={form.isSubmitting}
       aria-label="Add a shipping profile"
-      className="mt-4"
+      className="mt-3"
     >
       <FieldGroup>
         <FormAlert message={form.formError} />
@@ -80,9 +82,8 @@ export function AddShippingProfileForm() {
         <Button
           type="submit"
           variant="outline"
-          size="lg"
           disabled={form.isSubmitting}
-          className="h-11 w-full sm:w-fit sm:px-6"
+          className="w-full sm:w-fit"
         >
           {form.isSubmitting ? 'Adding…' : 'Add profile'}
         </Button>

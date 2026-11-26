@@ -1,16 +1,18 @@
-import { SubOrderStatus } from '@auctionhouse/domain'
+import type { Sale } from '@auctionhouse/api-client'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { PackageIcon, StoreIcon } from 'lucide-react'
-import { SellNav } from '#/components/sell/SellNav'
 import { SaleCard } from '#/components/sell/SaleCard'
+import { awaitsShipping } from '#/components/sell/sale-summary'
+import { SellerPageHeader } from '#/components/sell/SellerPageHeader'
+import { SellerShell } from '#/components/sell/SellerShell'
 import { EmptyState } from '#/components/site/EmptyState'
 import { Button } from '#/components/ui/button'
 import { requireSignedIn } from '#/lib/auth/redirect'
-import { PAGE_TITLE_CLASS, SECTION_TITLE_CLASS } from '#/lib/layout'
+import { CONTAINER_CLASS, SECTION_TITLE_CLASS } from '#/lib/layout'
 import { PAYOUT_TIMING_SHORT } from '#/lib/marketplace/seller-setup'
 import { getSellerSales } from '#/lib/marketplace/sellers.functions'
-import type { Sale } from '@auctionhouse/api-client'
 import { ROUTES, pageTitle } from '#/lib/site'
+import { cn } from '#/lib/utils'
 
 export const Route = createFileRoute('/sell/orders')({
   head: () => ({ meta: [{ title: pageTitle('Sales') }] }),
@@ -18,10 +20,6 @@ export const Route = createFileRoute('/sell/orders')({
     requireSignedIn(await getSellerSales(), location.href),
   component: SalesPage,
 })
-
-function awaitsShipping(sale: Sale): boolean {
-  return sale.subOrder.status === SubOrderStatus.Paid
-}
 
 function toShipSummary(count: number): string {
   if (count === 0) {
@@ -43,11 +41,11 @@ function SaleGroup({ headingId, heading, sales }: SaleGroupProps) {
     return null
   }
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-4">
+    <section aria-labelledby={headingId} className="flex flex-col gap-3">
       <h2 id={headingId} className={SECTION_TITLE_CLASS}>
         {heading}{' '}
-        <span className="font-sans text-base font-normal tracking-normal text-muted-foreground tabular-nums">
-          ({sales.length})
+        <span className="type-ui font-normal text-muted-foreground tabular-nums">
+          {sales.length}
         </span>
       </h2>
       <ul className="flex flex-col gap-4">
@@ -61,26 +59,45 @@ function SaleGroup({ headingId, heading, sales }: SaleGroupProps) {
 
 function SalesPage() {
   const { isSeller, sales } = Route.useLoaderData()
+
+  if (!isSeller) {
+    return (
+      <div className={cn(CONTAINER_CLASS, 'py-8 sm:py-12')}>
+        <EmptyState
+          icon={StoreIcon}
+          title="You are not selling yet"
+          titleAs="h2"
+          actions={
+            <Button asChild>
+              <Link to={ROUTES.sell}>See how selling works</Link>
+            </Button>
+          }
+        >
+          You do not have a shop yet, so there are no sales. Creating one takes
+          two answers.
+        </EmptyState>
+      </div>
+    )
+  }
+
   const toShip = sales.filter(awaitsShipping)
   const rest = sales.filter((sale) => !awaitsShipping(sale))
 
   return (
-    <>
-      <SellNav />
-      <header>
-        <h1 className={PAGE_TITLE_CLASS}>Sales</h1>
-        {sales.length === 0 ? null : (
-          <p className="mt-1 text-muted-foreground">
-            {toShipSummary(toShip.length)}
-          </p>
-        )}
-      </header>
-      {sales.length === 0 && isSeller ? (
+    <SellerShell>
+      <SellerPageHeader
+        title="Sales"
+        description={
+          sales.length === 0 ? undefined : toShipSummary(toShip.length)
+        }
+      />
+      {sales.length === 0 ? (
         <EmptyState
           icon={PackageIcon}
           title="No sales yet"
+          titleAs="h2"
           actions={
-            <Button asChild size="lg" className="h-11 px-5">
+            <Button asChild>
               <Link to={ROUTES.sell}>Go to your listings</Link>
             </Button>
           }
@@ -89,27 +106,12 @@ function SalesPage() {
           ship to. {PAYOUT_TIMING_SHORT}
         </EmptyState>
       ) : null}
-      {sales.length === 0 && !isSeller ? (
-        <EmptyState
-          icon={StoreIcon}
-          tone="tag"
-          title="You are not selling yet"
-          actions={
-            <Button asChild size="lg" className="h-11 px-5">
-              <Link to={ROUTES.sell}>Start selling</Link>
-            </Button>
-          }
-        >
-          You do not have a seller profile yet, so there are no sales. Creating
-          one takes two answers.
-        </EmptyState>
-      ) : null}
       <SaleGroup headingId="sales-to-ship" heading="To ship" sales={toShip} />
       <SaleGroup
         headingId="sales-other"
         heading={toShip.length === 0 ? 'All sales' : 'Shipped and finished'}
         sales={rest}
       />
-    </>
+    </SellerShell>
   )
 }

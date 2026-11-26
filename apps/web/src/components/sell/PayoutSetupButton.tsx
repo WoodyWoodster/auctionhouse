@@ -8,11 +8,9 @@ export function PayoutSetupButton({ label }: { label: string }) {
   return (
     <div className="flex flex-col items-start gap-3">
       <Button
-        size="lg"
         onClick={setup.run}
         disabled={setup.isRunning}
         aria-busy={setup.isRunning}
-        className="h-12 px-6 text-base"
       >
         {setup.isRunning ? 'Opening Stripe…' : label}
       </Button>

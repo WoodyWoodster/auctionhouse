@@ -1,10 +1,15 @@
-import { getRequest } from '@tanstack/react-start/server'
+import {
+  appendResponseHeader,
+  getRequest,
+} from '@tanstack/react-start/server'
 import { env } from 'cloudflare:workers'
 import { HTTP_STATUS } from '@auctionhouse/api-client'
 import type { Authed } from '@auctionhouse/api-client'
 
 const COOKIE_HEADER = 'cookie'
 const VISITOR_COUNTRY_HEADER = 'cf-ipcountry'
+const VISITOR_ADDRESS_HEADER = 'cf-connecting-ip'
+const SET_COOKIE_HEADER = 'set-cookie'
 const FORWARDED_HEADERS = [COOKIE_HEADER, VISITOR_COUNTRY_HEADER] as const
 const JSON_CONTENT_TYPE = { 'content-type': 'application/json' } as const
 const POST_METHOD = 'POST'
@@ -68,25 +73,39 @@ export async function findPublic<Value>(
 export interface ApiPostOutcome {
   status: number
   body: unknown
+  setCookies: string[]
+}
+
+export function visitorCookie(): string | null {
+  return getRequest().headers.get(COOKIE_HEADER)
 }
 
 export async function postAsVisitor(
   path: string,
   payload: unknown,
+  cookie: string | null,
 ): Promise<ApiPostOutcome> {
   const request = getRequest()
-  const cookie = request.headers.get(COOKIE_HEADER)
+  const address = request.headers.get(VISITOR_ADDRESS_HEADER)
   const response = await env.API.fetch(new URL(path, request.url), {
     method: POST_METHOD,
     headers: {
       ...JSON_CONTENT_TYPE,
       ...(cookie === null ? {} : { [COOKIE_HEADER]: cookie }),
+      ...(address === null ? {} : { [VISITOR_ADDRESS_HEADER]: address }),
     },
     body: JSON.stringify(payload),
   })
   return {
     status: response.status,
     body: await response.json().catch(() => null),
+    setCookies: response.headers.getSetCookie(),
+  }
+}
+
+export function sendCookiesToBrowser(setCookies: readonly string[]): void {
+  for (const setCookie of setCookies) {
+    appendResponseHeader(SET_COOKIE_HEADER, setCookie)
   }
 }
 

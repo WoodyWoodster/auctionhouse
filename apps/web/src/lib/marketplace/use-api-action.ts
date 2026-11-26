@@ -4,7 +4,7 @@ import type { ApiFailure } from '@auctionhouse/api-client'
 
 interface ApiActionOptions<Value> {
   request: () => Promise<ApiResult<Value>>
-  describeFailure: (failure: ApiFailure) => string
+  describeFailure: (failure: ApiFailure) => string | null
   onSuccess: (value: Value) => Promise<void> | void
   onFailure?: (failure: ApiFailure) => Promise<void> | void
   leavesPage?: boolean

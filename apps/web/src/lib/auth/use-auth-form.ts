@@ -1,5 +1,6 @@
 import { useRouter } from '@tanstack/react-router'
 import { type FieldValidator, useForm } from '#/lib/forms/use-form'
+import { claimGuestCart } from '#/lib/marketplace/guest-cart-merge'
 import { ROUTES } from '#/lib/site'
 import {
   AUTH_MESSAGE,
@@ -35,6 +36,7 @@ export function useAuthForm<Field extends string>({
   }
 
   async function leave() {
+    await claimGuestCart()
     await router.invalidate()
     const returnPath = safeReturnPath(redirectTo)
     await (returnPath === null

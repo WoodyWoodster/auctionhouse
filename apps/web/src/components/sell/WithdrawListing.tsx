@@ -47,9 +47,9 @@ export function WithdrawListing({
   if (!isAsking) {
     return (
       <Button
-        variant="ghost"
+        variant="danger-outline"
+        size="sm"
         onClick={() => setIsAsking(true)}
-        className="h-11 w-fit px-3 text-muted-foreground"
       >
         {copy.trigger}
       </Button>
@@ -61,25 +61,25 @@ export function WithdrawListing({
       role="group"
       aria-label={copy.trigger}
       aria-busy={withdraw.isRunning}
-      className="flex flex-col gap-3 rounded-xl border bg-muted/40 p-4"
+      className="flex flex-col gap-3 rounded-lg border bg-card p-4"
     >
       <p className="text-sm font-medium">{copy.question}</p>
       <div className="flex flex-wrap gap-2">
         <Button
-          variant="destructive"
+          variant="danger-outline"
+          size="sm"
           onClick={withdraw.run}
           disabled={withdraw.isRunning}
           aria-busy={withdraw.isRunning}
-          className="h-11 px-5"
         >
           {withdraw.isRunning ? 'Removing…' : copy.confirm}
         </Button>
         <Button
           variant="outline"
+          size="sm"
           autoFocus
           onClick={() => setIsAsking(false)}
           disabled={withdraw.isRunning}
-          className="h-11 px-5"
         >
           Keep it
         </Button>

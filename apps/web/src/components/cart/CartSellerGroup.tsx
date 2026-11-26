@@ -1,8 +1,14 @@
-import { StoreIcon } from 'lucide-react'
-import { AmountList } from '#/components/marketplace/AmountList'
+import { Link } from '@tanstack/react-router'
+import { InitialAvatar } from '#/components/marketplace/InitialAvatar'
 import { CART_CURRENCY } from '#/lib/marketplace/cart'
+import { formatMoney } from '@auctionhouse/api-client'
 import type { CartGroup, CartItem } from '@auctionhouse/api-client'
+import { ROUTES } from '#/lib/site'
 import { CartItemRow } from './CartItemRow'
+import { itemCountLabel } from './count-label'
+
+const FOOTER_CLASS =
+  'flex items-baseline justify-between gap-4 border-t px-4 py-3 type-small text-muted-foreground sm:px-6'
 
 interface CartSellerGroupProps {
   group: CartGroup
@@ -19,26 +25,23 @@ export function CartSellerGroup({
   const hasBuyableItems = group.items.some((item) => item.purchasable)
 
   return (
-    <section
-      aria-labelledby={headingId}
-      className="rounded-2xl border bg-card px-5 pt-5 pb-4 shadow-control sm:px-6"
-    >
-      <h2
-        id={headingId}
-        className="flex items-center gap-2 font-display text-lg font-bold tracking-tight"
-      >
-        <StoreIcon
-          aria-hidden="true"
-          className="size-5 shrink-0 text-muted-foreground"
-        />
-        <span>
-          <span className="font-sans text-sm font-normal tracking-normal text-muted-foreground">
-            Sold by{' '}
-          </span>
-          {group.sellerName}
-        </span>
-      </h2>
-      <ul className="mt-3 divide-y border-y">
+    <section aria-labelledby={headingId}>
+      <div className="flex min-h-12 items-center gap-3 border-b bg-surface px-4 py-2 sm:px-6">
+        <InitialAvatar name={group.sellerName} size="small" />
+        <h2 id={headingId} className="min-w-0 truncate type-title-sm">
+          <Link
+            to={ROUTES.shop}
+            params={{ id: group.sellerId }}
+            className="rounded-sm underline-offset-4 hover:underline"
+          >
+            {group.sellerName}
+          </Link>
+        </h2>
+        <p className="ml-auto shrink-0 type-small text-muted-foreground">
+          {itemCountLabel(group.items.length)}
+        </p>
+      </div>
+      <ul className="divide-y">
         {group.items.map((item) => (
           <CartItemRow
             key={item.listing.id}
@@ -48,22 +51,20 @@ export function CartSellerGroup({
           />
         ))}
       </ul>
-      <div className="mt-4 flex justify-end">
-        {hasBuyableItems ? (
-          <AmountList
-            currency={CART_CURRENCY}
-            className="w-full sm:w-64"
-            rows={[
-              { label: 'Items', minorUnits: group.itemsMinorUnits },
-              { label: 'Shipping', minorUnits: group.shippingMinorUnits },
-            ]}
-          />
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            Nothing from this seller can be bought right now.
-          </p>
-        )}
-      </div>
+      {hasBuyableItems ? (
+        <p className={FOOTER_CLASS}>
+          <span className="min-w-0">Shipping from {group.sellerName}</span>
+          <span className="shrink-0 text-foreground tabular-nums">
+            {group.shippingMinorUnits === 0
+              ? 'Free'
+              : formatMoney(group.shippingMinorUnits, CART_CURRENCY)}
+          </span>
+        </p>
+      ) : (
+        <p className={FOOTER_CLASS}>
+          Nothing from this seller can be bought right now.
+        </p>
+      )}
     </section>
   )
 }

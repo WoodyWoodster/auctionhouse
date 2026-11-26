@@ -2,7 +2,7 @@ import type { OrderLine } from '@auctionhouse/api-client'
 
 export function LineItems({ lines }: { lines: readonly OrderLine[] }) {
   return (
-    <ul className="font-display text-lg leading-snug font-bold">
+    <ul className="type-title-sm">
       {lines.map((line) => (
         <li key={line.id}>
           {line.title}

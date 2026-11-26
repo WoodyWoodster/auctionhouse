@@ -11,11 +11,17 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
+import { Route as BuyerProtectionRouteImport } from './routes/buyer-protection'
 import { Route as CartRouteImport } from './routes/cart'
+import { Route as FeesRouteImport } from './routes/fees'
+import { Route as HelpRouteImport } from './routes/help'
+import { Route as PrivacyRouteImport } from './routes/privacy'
+import { Route as ProhibitedItemsRouteImport } from './routes/prohibited-items'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as SellRouteImport } from './routes/sell'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as SignUpRouteImport } from './routes/sign-up'
+import { Route as TermsRouteImport } from './routes/terms'
 import { Route as CSplatRouteImport } from './routes/c.$'
 import { Route as CartAddRouteImport } from './routes/cart_.add'
 import { Route as ListingsIdRouteImport } from './routes/listings.$id'
@@ -25,6 +31,7 @@ import { Route as OrdersIndexRouteImport } from './routes/orders.index'
 import { Route as OrdersIdRouteImport } from './routes/orders.$id'
 import { Route as SellIndexRouteImport } from './routes/sell.index'
 import { Route as SellOrdersRouteImport } from './routes/sell.orders'
+import { Route as SellShippingRouteImport } from './routes/sell.shipping'
 import { Route as ShopIdRouteImport } from './routes/shop.$id'
 import { Route as SellOnboardingIndexRouteImport } from './routes/sell.onboarding.index'
 import { Route as SellOnboardingCompleteRouteImport } from './routes/sell.onboarding.complete'
@@ -39,9 +46,34 @@ const AdminRoute = AdminRouteImport.update({
   path: '/admin',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BuyerProtectionRoute = BuyerProtectionRouteImport.update({
+  id: '/buyer-protection',
+  path: '/buyer-protection',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CartRoute = CartRouteImport.update({
   id: '/cart',
   path: '/cart',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FeesRoute = FeesRouteImport.update({
+  id: '/fees',
+  path: '/fees',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HelpRoute = HelpRouteImport.update({
+  id: '/help',
+  path: '/help',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProhibitedItemsRoute = ProhibitedItemsRouteImport.update({
+  id: '/prohibited-items',
+  path: '/prohibited-items',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SearchRoute = SearchRouteImport.update({
@@ -62,6 +94,11 @@ const SignInRoute = SignInRouteImport.update({
 const SignUpRoute = SignUpRouteImport.update({
   id: '/sign-up',
   path: '/sign-up',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TermsRoute = TermsRouteImport.update({
+  id: '/terms',
+  path: '/terms',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CSplatRoute = CSplatRouteImport.update({
@@ -109,6 +146,11 @@ const SellOrdersRoute = SellOrdersRouteImport.update({
   path: '/orders',
   getParentRoute: () => SellRoute,
 } as any)
+const SellShippingRoute = SellShippingRouteImport.update({
+  id: '/shipping',
+  path: '/shipping',
+  getParentRoute: () => SellRoute,
+} as any)
 const ShopIdRoute = ShopIdRouteImport.update({
   id: '/shop/$id',
   path: '/shop/$id',
@@ -128,17 +170,24 @@ const SellOnboardingCompleteRoute = SellOnboardingCompleteRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
+  '/buyer-protection': typeof BuyerProtectionRoute
   '/cart': typeof CartRoute
+  '/fees': typeof FeesRoute
+  '/help': typeof HelpRoute
+  '/privacy': typeof PrivacyRoute
+  '/prohibited-items': typeof ProhibitedItemsRoute
   '/search': typeof SearchRoute
   '/sell': typeof SellRouteWithChildren
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
+  '/terms': typeof TermsRoute
   '/c/$': typeof CSplatRoute
   '/cart/add': typeof CartAddRoute
   '/listings/$id': typeof ListingsIdRoute
   '/messages/$id': typeof MessagesIdRoute
   '/orders/$id': typeof OrdersIdRoute
   '/sell/orders': typeof SellOrdersRoute
+  '/sell/shipping': typeof SellShippingRoute
   '/shop/$id': typeof ShopIdRoute
   '/messages/': typeof MessagesIndexRoute
   '/orders/': typeof OrdersIndexRoute
@@ -149,16 +198,23 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
+  '/buyer-protection': typeof BuyerProtectionRoute
   '/cart': typeof CartRoute
+  '/fees': typeof FeesRoute
+  '/help': typeof HelpRoute
+  '/privacy': typeof PrivacyRoute
+  '/prohibited-items': typeof ProhibitedItemsRoute
   '/search': typeof SearchRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
+  '/terms': typeof TermsRoute
   '/c/$': typeof CSplatRoute
   '/cart/add': typeof CartAddRoute
   '/listings/$id': typeof ListingsIdRoute
   '/messages/$id': typeof MessagesIdRoute
   '/orders/$id': typeof OrdersIdRoute
   '/sell/orders': typeof SellOrdersRoute
+  '/sell/shipping': typeof SellShippingRoute
   '/shop/$id': typeof ShopIdRoute
   '/messages': typeof MessagesIndexRoute
   '/orders': typeof OrdersIndexRoute
@@ -170,17 +226,24 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
+  '/buyer-protection': typeof BuyerProtectionRoute
   '/cart': typeof CartRoute
+  '/fees': typeof FeesRoute
+  '/help': typeof HelpRoute
+  '/privacy': typeof PrivacyRoute
+  '/prohibited-items': typeof ProhibitedItemsRoute
   '/search': typeof SearchRoute
   '/sell': typeof SellRouteWithChildren
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
+  '/terms': typeof TermsRoute
   '/c/$': typeof CSplatRoute
   '/cart_/add': typeof CartAddRoute
   '/listings/$id': typeof ListingsIdRoute
   '/messages/$id': typeof MessagesIdRoute
   '/orders/$id': typeof OrdersIdRoute
   '/sell/orders': typeof SellOrdersRoute
+  '/sell/shipping': typeof SellShippingRoute
   '/shop/$id': typeof ShopIdRoute
   '/messages/': typeof MessagesIndexRoute
   '/orders/': typeof OrdersIndexRoute
@@ -193,17 +256,24 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/admin'
+    | '/buyer-protection'
     | '/cart'
+    | '/fees'
+    | '/help'
+    | '/privacy'
+    | '/prohibited-items'
     | '/search'
     | '/sell'
     | '/sign-in'
     | '/sign-up'
+    | '/terms'
     | '/c/$'
     | '/cart/add'
     | '/listings/$id'
     | '/messages/$id'
     | '/orders/$id'
     | '/sell/orders'
+    | '/sell/shipping'
     | '/shop/$id'
     | '/messages/'
     | '/orders/'
@@ -214,16 +284,23 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/admin'
+    | '/buyer-protection'
     | '/cart'
+    | '/fees'
+    | '/help'
+    | '/privacy'
+    | '/prohibited-items'
     | '/search'
     | '/sign-in'
     | '/sign-up'
+    | '/terms'
     | '/c/$'
     | '/cart/add'
     | '/listings/$id'
     | '/messages/$id'
     | '/orders/$id'
     | '/sell/orders'
+    | '/sell/shipping'
     | '/shop/$id'
     | '/messages'
     | '/orders'
@@ -234,17 +311,24 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/admin'
+    | '/buyer-protection'
     | '/cart'
+    | '/fees'
+    | '/help'
+    | '/privacy'
+    | '/prohibited-items'
     | '/search'
     | '/sell'
     | '/sign-in'
     | '/sign-up'
+    | '/terms'
     | '/c/$'
     | '/cart_/add'
     | '/listings/$id'
     | '/messages/$id'
     | '/orders/$id'
     | '/sell/orders'
+    | '/sell/shipping'
     | '/shop/$id'
     | '/messages/'
     | '/orders/'
@@ -256,11 +340,17 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdminRoute: typeof AdminRoute
+  BuyerProtectionRoute: typeof BuyerProtectionRoute
   CartRoute: typeof CartRoute
+  FeesRoute: typeof FeesRoute
+  HelpRoute: typeof HelpRoute
+  PrivacyRoute: typeof PrivacyRoute
+  ProhibitedItemsRoute: typeof ProhibitedItemsRoute
   SearchRoute: typeof SearchRoute
   SellRoute: typeof SellRouteWithChildren
   SignInRoute: typeof SignInRoute
   SignUpRoute: typeof SignUpRoute
+  TermsRoute: typeof TermsRoute
   CSplatRoute: typeof CSplatRoute
   CartAddRoute: typeof CartAddRoute
   ListingsIdRoute: typeof ListingsIdRoute
@@ -287,11 +377,46 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/buyer-protection': {
+      id: '/buyer-protection'
+      path: '/buyer-protection'
+      fullPath: '/buyer-protection'
+      preLoaderRoute: typeof BuyerProtectionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/cart': {
       id: '/cart'
       path: '/cart'
       fullPath: '/cart'
       preLoaderRoute: typeof CartRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/fees': {
+      id: '/fees'
+      path: '/fees'
+      fullPath: '/fees'
+      preLoaderRoute: typeof FeesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/help': {
+      id: '/help'
+      path: '/help'
+      fullPath: '/help'
+      preLoaderRoute: typeof HelpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/prohibited-items': {
+      id: '/prohibited-items'
+      path: '/prohibited-items'
+      fullPath: '/prohibited-items'
+      preLoaderRoute: typeof ProhibitedItemsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/search': {
@@ -320,6 +445,13 @@ declare module '@tanstack/react-router' {
       path: '/sign-up'
       fullPath: '/sign-up'
       preLoaderRoute: typeof SignUpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/terms': {
+      id: '/terms'
+      path: '/terms'
+      fullPath: '/terms'
+      preLoaderRoute: typeof TermsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/c/$': {
@@ -385,6 +517,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SellOrdersRouteImport
       parentRoute: typeof SellRoute
     }
+    '/sell/shipping': {
+      id: '/sell/shipping'
+      path: '/shipping'
+      fullPath: '/sell/shipping'
+      preLoaderRoute: typeof SellShippingRouteImport
+      parentRoute: typeof SellRoute
+    }
     '/shop/$id': {
       id: '/shop/$id'
       path: '/shop/$id'
@@ -411,6 +550,7 @@ declare module '@tanstack/react-router' {
 
 interface SellRouteChildren {
   SellOrdersRoute: typeof SellOrdersRoute
+  SellShippingRoute: typeof SellShippingRoute
   SellIndexRoute: typeof SellIndexRoute
   SellOnboardingCompleteRoute: typeof SellOnboardingCompleteRoute
   SellOnboardingIndexRoute: typeof SellOnboardingIndexRoute
@@ -418,6 +558,7 @@ interface SellRouteChildren {
 
 const SellRouteChildren: SellRouteChildren = {
   SellOrdersRoute: SellOrdersRoute,
+  SellShippingRoute: SellShippingRoute,
   SellIndexRoute: SellIndexRoute,
   SellOnboardingCompleteRoute: SellOnboardingCompleteRoute,
   SellOnboardingIndexRoute: SellOnboardingIndexRoute,
@@ -428,11 +569,17 @@ const SellRouteWithChildren = SellRoute._addFileChildren(SellRouteChildren)
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminRoute: AdminRoute,
+  BuyerProtectionRoute: BuyerProtectionRoute,
   CartRoute: CartRoute,
+  FeesRoute: FeesRoute,
+  HelpRoute: HelpRoute,
+  PrivacyRoute: PrivacyRoute,
+  ProhibitedItemsRoute: ProhibitedItemsRoute,
   SearchRoute: SearchRoute,
   SellRoute: SellRouteWithChildren,
   SignInRoute: SignInRoute,
   SignUpRoute: SignUpRoute,
+  TermsRoute: TermsRoute,
   CSplatRoute: CSplatRoute,
   CartAddRoute: CartAddRoute,
   ListingsIdRoute: ListingsIdRoute,

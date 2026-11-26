@@ -27,10 +27,10 @@ function RestartOnboardingPage() {
   return (
     <PayoutSetupPanel progress={progress}>
       {setup.error === null ? (
-        <p role="status" className="flex items-start gap-3 text-lg">
+        <p role="status" className="flex items-start gap-3">
           <LoaderCircleIcon
             aria-hidden="true"
-            className="mt-1 size-5 shrink-0 animate-spin text-primary"
+            className="mt-0.5 size-5 shrink-0 animate-spin text-muted-foreground"
           />
           Your setup link expired. Getting a new one and sending you back to
           Stripe…
@@ -38,12 +38,7 @@ function RestartOnboardingPage() {
       ) : (
         <>
           <FormAlert message={setup.error} />
-          <Button
-            size="lg"
-            onClick={setup.run}
-            disabled={setup.isRunning}
-            className="h-12 px-6 text-base"
-          >
+          <Button onClick={setup.run} disabled={setup.isRunning}>
             Try again
           </Button>
         </>

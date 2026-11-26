@@ -6,11 +6,13 @@ import { TextAreaField } from '#/components/forms/TextAreaField'
 import { Button } from '#/components/ui/button'
 import { FieldGroup } from '#/components/ui/field'
 import { useForm } from '#/lib/forms/use-form'
+import { TEXT_LINK_CLASS } from '#/lib/layout'
 import {
   appealRemoval,
   describeAppealFailure,
 } from '#/lib/marketplace/selling'
 import { validateAppealNote } from '#/lib/marketplace/validation'
+import { cn } from '#/lib/utils'
 
 export function AppealRemoval({ listingId }: { listingId: string }) {
   const router = useRouter()
@@ -30,7 +32,7 @@ export function AppealRemoval({ listingId }: { listingId: string }) {
 
   if (isSent) {
     return (
-      <p role="status" className="text-sm font-medium">
+      <p role="status" className="text-sm font-medium text-foreground">
         Review requested. A member of staff will look at this listing and
         either put it back on sale or explain why it stays removed.
       </p>
@@ -39,7 +41,12 @@ export function AppealRemoval({ listingId }: { listingId: string }) {
 
   return (
     <details>
-      <summary className="flex min-h-11 w-fit cursor-pointer items-center rounded-sm text-sm font-semibold text-primary underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+      <summary
+        className={cn(
+          TEXT_LINK_CLASS,
+          'flex min-h-8 w-fit cursor-pointer items-center text-sm',
+        )}
+      >
         Think this is a mistake? Ask for a review
       </summary>
       <form
@@ -64,7 +71,7 @@ export function AppealRemoval({ listingId }: { listingId: string }) {
           <Button
             type="submit"
             disabled={form.isSubmitting}
-            className="h-11 w-fit px-6"
+            className="w-fit"
           >
             {form.isSubmitting ? 'Sending…' : 'Ask for a review'}
           </Button>

@@ -3,9 +3,9 @@ import { formatMoney } from '@auctionhouse/api-client'
 import { cn } from '#/lib/utils'
 
 const SIZE_CLASS = {
-  default: 'text-lg',
-  medium: 'text-2xl',
-  large: 'text-4xl',
+  default: 'type-price',
+  medium: 'type-price-md',
+  large: 'type-price-lg',
 } as const
 
 interface PriceTagProps {
@@ -20,12 +20,7 @@ export function PriceTag({
   size = 'default',
 }: PriceTagProps) {
   return (
-    <span
-      className={cn(
-        'leading-none font-bold tracking-tight tabular-nums',
-        SIZE_CLASS[size],
-      )}
-    >
+    <span className={cn('text-foreground', SIZE_CLASS[size])}>
       {formatMoney(minorUnits, currency)}
     </span>
   )

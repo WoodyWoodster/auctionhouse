@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { signInSearch } from '#/lib/auth/redirect'
+import { TEXT_LINK_CLASS } from '#/lib/layout'
 import type { ROUTES } from '#/lib/site'
 
 interface AuthSwitchLinkProps {
@@ -13,7 +14,7 @@ export function AuthSwitchLink({ to, returnTo, children }: AuthSwitchLinkProps) 
     <Link
       to={to}
       search={signInSearch(returnTo)}
-      className="rounded-sm font-medium text-primary underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+      className={TEXT_LINK_CLASS}
     >
       {children}
     </Link>

@@ -1,3 +1,4 @@
+import { MAX_IMAGES_PER_LISTING } from '@auctionhouse/domain'
 import { FieldLegend, FieldSet } from '#/components/ui/field'
 import { useFocusRequest } from '#/lib/forms/use-focus-request'
 import { chosenPhotoAlt, isPhotoLimitReached } from '#/lib/marketplace/photos'
@@ -5,19 +6,24 @@ import type {
   ChosenPhoto,
   PhotoPicker,
 } from '#/lib/marketplace/use-photo-picker'
-import { AddPhotosControl } from './AddPhotosControl'
-import { PhotoThumbnail } from './PhotoThumbnail'
+import { ADD_PHOTOS_SIZE, AddPhotosControl } from './AddPhotosControl'
+import { PHOTO_GRID_CLASS, PhotoThumbnail } from './PhotoThumbnail'
 import { PhotoUploadList } from './PhotoUploadList'
 
 const NEW_LISTING_TARGET = 'this new listing'
 
-function legendFor(minPhotos: number): string {
-  if (minPhotos < 1) {
-    return 'Photos (at least one is needed to publish)'
-  }
-  return minPhotos === 1
-    ? 'Photos (at least 1 needed to publish)'
-    : `Photos (at least ${minPhotos} needed to publish)`
+function needed(minPhotos: number): string {
+  return minPhotos <= 1
+    ? 'At least 1 is needed to publish.'
+    : `At least ${minPhotos} are needed to publish.`
+}
+
+function legendFor(count: number, minPhotos: number): string {
+  const added =
+    count === 0
+      ? 'No photos added yet.'
+      : `${count} of ${MAX_IMAGES_PER_LISTING} photos added.`
+  return count >= Math.max(minPhotos, 1) ? added : `${added} ${needed(minPhotos)}`
 }
 
 interface NewListingPhotosProps {
@@ -32,6 +38,7 @@ export function NewListingPhotos({
   minPhotos,
 }: NewListingPhotosProps) {
   const addInput = useFocusRequest<HTMLInputElement>()
+  const hasPhotos = picker.chosen.length > 0
 
   function remove(photo: ChosenPhoto) {
     picker.remove(photo)
@@ -39,15 +46,22 @@ export function NewListingPhotos({
   }
 
   return (
-    <FieldSet className="gap-3">
-      <FieldLegend variant="label">{legendFor(minPhotos)}</FieldLegend>
-      {picker.chosen.length > 0 ? (
-        <ul className="flex flex-wrap gap-3">
+    <FieldSet className="@container gap-3">
+      <FieldLegend
+        variant="label"
+        className="mb-2 font-normal text-muted-foreground tabular-nums"
+      >
+        <span className="sr-only">Photos. </span>
+        {legendFor(picker.chosen.length, minPhotos)}
+      </FieldLegend>
+      {hasPhotos ? (
+        <ul className={PHOTO_GRID_CLASS}>
           {picker.chosen.map((photo, index) => (
             <PhotoThumbnail
               key={photo.id}
               src={photo.previewUrl}
               alt={chosenPhotoAlt(photo.file.name, index)}
+              isCover={index === 0}
               removal={{ isRemoving: false, disabled, onRemove: () => remove(photo) }}
             />
           ))}
@@ -59,6 +73,7 @@ export function NewListingPhotos({
         disabled={disabled || isPhotoLimitReached(picker.chosen.length)}
         inputRef={addInput.targetRef}
         onFiles={picker.choose}
+        size={hasPhotos ? ADD_PHOTOS_SIZE.bar : ADD_PHOTOS_SIZE.zone}
       />
       <PhotoUploadList uploads={picker.uploads} />
     </FieldSet>

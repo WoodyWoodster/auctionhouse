@@ -1,58 +1,81 @@
 import { Link } from '@tanstack/react-router'
+import { useEffect, useRef } from 'react'
 import { FormAlert } from '#/components/forms/FormAlert'
 import { PriceTag } from '#/components/marketplace/PriceTag'
-import { ShippingCost } from '#/components/marketplace/ShippingCost'
 import { Button } from '#/components/ui/button'
-import type { Listing } from '@auctionhouse/api-client'
+import { type Listing, formatMoney } from '@auctionhouse/api-client'
 import { useAddToCart } from '#/lib/marketplace/use-add-to-cart'
 import { ROUTES } from '#/lib/site'
+import { AddToCartAction } from './AddToCartAction'
 
 interface StickyBuyBarProps {
   listing: Listing
-  isSignedIn: boolean
   isInCart: boolean
+  isHidden: boolean
 }
 
-export function StickyBuyBar({ listing, isSignedIn, isInCart }: StickyBuyBarProps) {
-  const cart = useAddToCart({ listingId: listing.id, isSignedIn, isInCart })
+export function StickyBuyBar({
+  listing,
+  isInCart,
+  isHidden,
+}: StickyBuyBarProps) {
+  const cart = useAddToCart({ listingId: listing.id, isInCart })
+  const barRef = useRef<HTMLElement>(null)
+
+  useEffect(() => {
+    if (isHidden) {
+      return
+    }
+    const root = document.documentElement
+    const barHeight = `${barRef.current?.offsetHeight ?? 0}px`
+    root.style.scrollPaddingBottom = barHeight
+    document.body.style.paddingBottom = barHeight
+    return () => {
+      root.style.scrollPaddingBottom = ''
+      document.body.style.paddingBottom = ''
+    }
+  }, [isHidden])
 
   return (
     <aside
+      ref={barRef}
       aria-label="Add this item to your cart"
-      className="fixed inset-x-0 bottom-0 z-40 border-t bg-card/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-raised backdrop-blur md:hidden"
+      hidden={isHidden}
+      className="fixed inset-x-0 bottom-0 z-40 bg-background px-4 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-sticky-bottom md:hidden"
     >
-      <FormAlert message={cart.error} />
-      <div className="flex items-center justify-between gap-4">
-        <p className="flex min-w-0 flex-col gap-1">
+      {cart.error === null ? null : (
+        <div className="pb-2">
+          <FormAlert message={cart.error} />
+        </div>
+      )}
+      <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-center gap-4">
+        <p className="flex min-w-0 flex-col">
           <PriceTag
             minorUnits={listing.priceMinorUnits}
             currency={listing.currency}
             size="medium"
           />
-          <span className="truncate text-sm text-muted-foreground">
-            <ShippingCost
-              minorUnits={listing.shippingMinorUnits}
-              currency={listing.currency}
-              prefixed
-            />
+          <span className="truncate type-small text-muted-foreground tabular-nums">
+            {listing.shippingMinorUnits === 0
+              ? 'Free shipping'
+              : `${formatMoney(
+                  listing.priceMinorUnits + listing.shippingMinorUnits,
+                  listing.currency,
+                )} total`}
           </span>
         </p>
         {isInCart ? (
-          <Button asChild size="lg" className="h-12 shrink-0 px-6 text-base">
+          <Button asChild variant="brand" size="lg" className="w-full">
             <Link ref={cart.cartLinkRef} to={ROUTES.cart}>
               View cart
             </Link>
           </Button>
         ) : (
-          <Button
-            size="lg"
-            onClick={cart.add}
-            disabled={cart.isAdding}
-            aria-busy={cart.isAdding}
-            className="h-12 shrink-0 px-6 text-base"
-          >
-            {cart.isAdding ? 'Adding…' : 'Add to cart'}
-          </Button>
+          <AddToCartAction
+            isAdding={cart.isAdding}
+            onAdd={cart.add}
+            className="w-full"
+          />
         )}
       </div>
       <p role="status" className="sr-only">

@@ -1,10 +1,15 @@
 export const SITE = {
   name: 'Krimsy',
+  tagline: 'One-of-a-kind finds from independent sellers, with one checkout.',
   description:
-    'A marketplace for independent sellers. Fill one cart from as many shops as you like and pay once.',
+    'One-of-a-kind finds from independent sellers, with one checkout. Vintage, handmade and secondhand, all in one cart.',
 } as const
 
-export const DEPARTMENTS_ANCHOR = 'departments'
+export const BRAND_ASSET = {
+  favicon: '/favicon.svg',
+  touchIcon: '/apple-touch-icon.png',
+  themeColor: '#ffffff',
+} as const
 
 export const ROUTES = {
   home: '/',
@@ -25,6 +30,12 @@ export const ROUTES = {
   messages: '/messages',
   conversation: '/messages/$id',
   admin: '/admin',
+  help: '/help',
+  fees: '/fees',
+  buyerProtection: '/buyer-protection',
+  prohibitedItems: '/prohibited-items',
+  terms: '/terms',
+  privacy: '/privacy',
 } as const
 
 export function listingPath(id: string): string {

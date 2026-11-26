@@ -1,61 +1,113 @@
 import { Link } from '@tanstack/react-router'
+import { EmptyState } from '#/components/site/EmptyState'
 import { Button } from '#/components/ui/button'
 import {
   type BrowseFilters,
   countNarrowingFilters,
-  hasCriteria,
   NO_FILTERS,
   queryOnly,
   toBrowseSearch,
 } from '@auctionhouse/api-client'
 import { ROUTES } from '#/lib/site'
+import { withoutNarrowingFilters } from './applied-filters'
 
 interface BrowseEmptyStateProps {
   filters: BrowseFilters
   scopeName: string | null
 }
 
-function explain(filters: BrowseFilters, scopeName: string | null): string {
+interface EmptyCopy {
+  title: string
+  body: string
+}
+
+function describe(
+  filters: BrowseFilters,
+  scopeName: string | null,
+  isNarrowed: boolean,
+): EmptyCopy {
   const place = scopeName === null ? '' : ` in ${scopeName}`
-  if (filters.query !== '' && countNarrowingFilters(filters) > 0) {
-    return `Nothing${place} matches "${filters.query}" with these filters. Remove a filter, or check the spelling.`
+  if (filters.query !== '' && isNarrowed) {
+    return {
+      title: `No results for "${filters.query}"${place} with these filters`,
+      body: 'Remove a filter to see more, or check the spelling.',
+    }
   }
   if (filters.query !== '') {
-    return `Nothing${place} matches "${filters.query}". Check the spelling, or try a shorter or more general word.`
+    return {
+      title:
+        scopeName === null
+          ? 'Try a different search'
+          : `No results for "${filters.query}"${place}`,
+      body: 'Check the spelling or try a broader word.',
+    }
   }
-  if (hasCriteria(filters)) {
-    return `Nothing${place} matches these filters. Remove one to see more.`
+  if (isNarrowed) {
+    return {
+      title: `No listings${place} match these filters`,
+      body: 'Remove a filter to see more.',
+    }
   }
-  return `Nothing is listed${place} yet.`
+  return {
+    title: `No listings${place} yet`,
+    body: 'List an item and it will be the first thing buyers see here.',
+  }
 }
 
 export function BrowseEmptyState({ filters, scopeName }: BrowseEmptyStateProps) {
-  const filtered = hasCriteria(filters)
+  const isNarrowed = countNarrowingFilters(filters) > 0
+  const hasQuery = filters.query !== ''
+  const { title, body } = describe(filters, scopeName, isNarrowed)
+  const showsBrowseAll =
+    scopeName === null ? hasQuery : !hasQuery && !isNarrowed
 
   return (
-    <div className="rounded-2xl border border-dashed border-border-strong p-6 sm:p-10">
-      <h2 className="font-display text-xl font-bold tracking-tight">No listings to show</h2>
-      <p className="mt-2 max-w-prose text-muted-foreground">{explain(filters, scopeName)}</p>
-      <div className="mt-5 flex flex-wrap gap-3">
-        {filtered ? (
-          <Button asChild size="lg" className="h-11 px-4">
-            <Link to="." search={toBrowseSearch(NO_FILTERS)}>
-              Clear search and filters
-            </Link>
-          </Button>
-        ) : (
-          <Button asChild size="lg" className="h-11 px-4">
-            <Link to={ROUTES.sell}>List an item</Link>
-          </Button>
-        )}
-        {filters.query !== '' && scopeName !== null ? (
-          <Button asChild variant="outline" size="lg" className="h-11 px-4">
-            <Link to={ROUTES.search} search={queryOnly(filters.query)}>
-              Search everything for "{filters.query}"
-            </Link>
-          </Button>
-        ) : null}
-      </div>
-    </div>
+    <EmptyState
+      title={title}
+      titleAs="h2"
+      actions={
+        <>
+          {isNarrowed ? (
+            <Button asChild>
+              <Link
+                to="."
+                search={toBrowseSearch(withoutNarrowingFilters(filters))}
+                resetScroll={false}
+              >
+                Clear filters
+              </Link>
+            </Button>
+          ) : null}
+          {hasQuery && scopeName !== null ? (
+            <>
+              <Button asChild variant={isNarrowed ? 'outline' : 'default'}>
+                <Link to={ROUTES.search} search={queryOnly(filters.query)}>
+                  Search all departments
+                </Link>
+              </Button>
+              {isNarrowed ? null : (
+                <Button asChild variant="outline">
+                  <Link to="." search={toBrowseSearch(NO_FILTERS)}>
+                    See everything in {scopeName}
+                  </Link>
+                </Button>
+              )}
+            </>
+          ) : null}
+          {showsBrowseAll ? (
+            <Button asChild variant={isNarrowed ? 'outline' : 'default'}>
+              <Link to={ROUTES.search}>Browse all listings</Link>
+            </Button>
+          ) : null}
+          {hasQuery || isNarrowed ? null : (
+            <Button asChild variant={showsBrowseAll ? 'outline' : 'default'}>
+              <Link to={ROUTES.sell}>List an item</Link>
+            </Button>
+          )}
+        </>
+      }
+    >
+      {body}
+    </EmptyState>
   )
 }

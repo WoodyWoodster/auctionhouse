@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { ProgressSteps } from '#/components/marketplace/ProgressSteps'
-import { CARD_CLASS } from '#/lib/layout'
+import { NARROW_CONTAINER_CLASS, PANEL_CLASS } from '#/lib/layout'
 import type { SellerProgress } from '#/lib/marketplace/seller-loader'
 import { describeSellerSetup } from '#/lib/marketplace/seller-setup'
 import { cn } from '#/lib/utils'
@@ -14,19 +14,14 @@ export function PayoutSetupPanel({ progress, children }: PayoutSetupPanelProps) 
   const setup = describeSellerSetup(progress.seller, progress.listings)
 
   return (
-    <section
-      className={cn(
-        CARD_CLASS,
-        'mx-auto flex w-full max-w-2xl flex-col gap-6 p-6 sm:p-8',
-      )}
-    >
-      <ProgressSteps label="Steps to your first sale" steps={setup.steps} />
-      <div className="flex flex-col items-start gap-4 border-t pt-6">
-        <h1 className="font-display text-3xl font-bold tracking-tight">
-          Payout setup
-        </h1>
-        {children}
-      </div>
-    </section>
+    <div className={cn(NARROW_CONTAINER_CLASS, 'py-6 sm:py-10')}>
+      <section className={cn(PANEL_CLASS, 'flex flex-col gap-6 p-4 sm:p-6')}>
+        <ProgressSteps label="Steps to your first sale" steps={setup.steps} />
+        <div className="flex flex-col items-start gap-4 border-t pt-6">
+          <h1 className="type-title-lg">Payout setup</h1>
+          {children}
+        </div>
+      </section>
+    </div>
   )
 }

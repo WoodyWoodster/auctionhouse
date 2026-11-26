@@ -1,8 +1,10 @@
 import { Link } from '@tanstack/react-router'
-import { LockKeyholeIcon } from 'lucide-react'
 import { formatMoney } from '@auctionhouse/api-client'
 import type { GradedListing } from '@auctionhouse/api-client'
+import { Thumbnail } from '#/components/common/Thumbnail'
+import { ShippingCost } from '#/components/marketplace/ShippingCost'
 import { ROUTES } from '#/lib/site'
+import { cn } from '#/lib/utils'
 
 const PREVIEW_SIZE = 3
 const MIN_SELLERS = 2
@@ -22,11 +24,12 @@ function pickFromDifferentSellers(
   return Array.from(picked.values())
 }
 
-export function OneCartPreview({
-  listings,
-}: {
+interface OneCartPreviewProps {
   listings: readonly GradedListing[]
-}) {
+  className?: string
+}
+
+export function OneCartPreview({ listings, className }: OneCartPreviewProps) {
   const picks = pickFromDifferentSellers(listings)
   const [first] = picks
   if (first === undefined || picks.length < MIN_SELLERS) {
@@ -38,49 +41,53 @@ export function OneCartPreview({
   )
 
   return (
-    <figure className="hidden rounded-2xl border bg-card p-5 shadow-raised lg:block">
-      <figcaption className="flex items-baseline justify-between gap-3">
-        <span className="font-display text-xl font-bold tracking-tight">
-          {picks.length} sellers, one payment
+    <figure
+      className={cn('hidden rounded-lg border bg-card lg:block', className)}
+    >
+      <figcaption className="flex items-baseline justify-between gap-3 border-b px-4 py-3">
+        <span className="type-ui font-semibold">
+          {picks.length} sellers. One payment.
         </span>
-        <span className="text-sm text-muted-foreground">For example</span>
+        <span className="type-small text-subtle">Example cart</span>
       </figcaption>
-      <ul className="mt-4 divide-y border-y">
+      <ul className="divide-y px-4">
         {picks.map((listing) => (
           <li key={listing.id}>
             <Link
               to={ROUTES.listing}
               params={{ id: listing.id }}
-              className="group/row flex items-center gap-3 rounded-md py-3"
+              className="group/row flex items-center gap-3 rounded-sm py-1.5"
             >
-              <img
+              <Thumbnail
                 src={listing.images[0]?.url}
-                alt=""
-                loading="lazy"
-                decoding="async"
-                className="aspect-square w-14 shrink-0 rounded-lg border bg-muted object-cover"
+                className="w-10 shrink-0 rounded-md"
               />
-              <span className="line-clamp-2 min-w-0 flex-1 text-sm leading-snug font-medium underline-offset-4 group-hover/row:underline">
-                {listing.title}
+              <span className="min-w-0 flex-1">
+                <span className="block truncate type-ui underline-offset-2 group-hover/row:underline">
+                  {listing.title}
+                </span>
+                <span className="block type-small text-muted-foreground">
+                  <ShippingCost
+                    minorUnits={listing.shippingMinorUnits}
+                    currency={listing.currency}
+                    prefixed
+                  />
+                </span>
               </span>
-              <span className="text-sm font-bold">
+              <span className="type-ui font-medium tabular-nums">
                 {formatMoney(listing.priceMinorUnits, listing.currency)}
               </span>
             </Link>
           </li>
         ))}
       </ul>
-      <p className="mt-4 flex items-baseline justify-between gap-3">
-        <span className="text-sm text-muted-foreground">
+      <p className="flex items-baseline justify-between gap-3 border-t px-4 py-3">
+        <span className="type-ui text-muted-foreground">
           Total with shipping
         </span>
-        <span className="text-2xl font-bold tracking-tight">
+        <span className="type-price-md">
           {formatMoney(total, first.currency)}
         </span>
-      </p>
-      <p className="mt-4 flex items-center gap-2 rounded-lg bg-primary-soft px-3 py-2.5 text-sm font-medium">
-        <LockKeyholeIcon aria-hidden="true" className="size-4 text-primary" />
-        Paid once, on a page hosted by Stripe
       </p>
     </figure>
   )

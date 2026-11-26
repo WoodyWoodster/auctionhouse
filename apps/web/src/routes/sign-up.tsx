@@ -1,7 +1,8 @@
-import { createFileRoute } from '@tanstack/react-router'
+import { Link, createFileRoute } from '@tanstack/react-router'
+import { AUTH_FIELD_TYPE, AuthField } from '#/components/auth/AuthField'
 import { AuthPage } from '#/components/auth/AuthPage'
 import { AuthSwitchLink } from '#/components/auth/AuthSwitchLink'
-import { TextField } from '#/components/forms/TextField'
+import { SIGN_UP_COPY, authIntent } from '#/components/auth/auth-intent'
 import { authClient } from '#/lib/auth/client'
 import { validateAuthSearch } from '#/lib/auth/redirect'
 import { useAuthForm } from '#/lib/auth/use-auth-form'
@@ -10,11 +11,20 @@ import {
   validateName,
   validateNewPassword,
 } from '#/lib/auth/validation'
+import { TEXT_LINK_CLASS } from '#/lib/layout'
 import { ROUTES, pageTitle } from '#/lib/site'
 
 export const Route = createFileRoute('/sign-up')({
   validateSearch: validateAuthSearch,
-  head: () => ({ meta: [{ title: pageTitle('Create account') }] }),
+  head: ({ match }) => ({
+    meta: [
+      {
+        title: pageTitle(
+          SIGN_UP_COPY[authIntent(match.search.redirect)].title,
+        ),
+      },
+    ],
+  }),
   component: SignUpPage,
 })
 
@@ -38,44 +48,56 @@ function SignUpPage() {
 
   return (
     <AuthPage
-      title="Create your account"
-      reason="One account to buy from every seller on Krimsy in a single cart, and to sell your own things."
+      copy={SIGN_UP_COPY[authIntent(redirect)]}
       submitLabel="Create account"
       submittingLabel="Creating account…"
       isSubmitting={form.isSubmitting}
       formError={form.formError}
       onSubmit={form.handleSubmit}
-      footer={
+      note={
         <>
-          Already have an account?{' '}
-          <AuthSwitchLink to={ROUTES.signIn} returnTo={redirect}>Sign in</AuthSwitchLink>
+          How your account and data are handled is set out in the{' '}
+          <Link to={ROUTES.terms} className={TEXT_LINK_CLASS}>
+            terms of use
+          </Link>{' '}
+          and the{' '}
+          <Link to={ROUTES.privacy} className={TEXT_LINK_CLASS}>
+            privacy page
+          </Link>
+          .
         </>
       }
+      switchPrompt="Already have an account?"
+      switchLink={
+        <AuthSwitchLink to={ROUTES.signIn} returnTo={redirect}>
+          Sign in
+        </AuthSwitchLink>
+      }
     >
-      <TextField
+      <AuthField
         label="Name"
         name="name"
-        type="text"
+        type={AUTH_FIELD_TYPE.text}
         autoComplete="name"
         value={form.values.name}
         onChange={(value) => form.setValue('name', value)}
         disabled={form.isSubmitting}
         error={form.errors.name}
       />
-      <TextField
+      <AuthField
         label="Email address"
         name="email"
-        type="email"
+        type={AUTH_FIELD_TYPE.email}
         autoComplete="email"
         value={form.values.email}
         onChange={(value) => form.setValue('email', value)}
         disabled={form.isSubmitting}
         error={form.errors.email}
       />
-      <TextField
+      <AuthField
         label="Password"
         name="password"
-        type="password"
+        type={AUTH_FIELD_TYPE.password}
         autoComplete="new-password"
         value={form.values.password}
         onChange={(value) => form.setValue('password', value)}

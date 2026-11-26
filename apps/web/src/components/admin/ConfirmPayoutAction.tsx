@@ -51,12 +51,13 @@ export function ConfirmPayoutAction({
       role="group"
       aria-label={details.trigger}
       aria-busy={moving.isRunning}
-      className="flex max-w-prose flex-col gap-2 rounded-md border border-l-4 border-l-tag bg-muted/40 p-3"
+      className="flex max-w-prose flex-col gap-3"
     >
       <p className="font-medium">{details.question(payout)}</p>
       <div className="flex flex-wrap gap-2">
         <Button
-          variant="destructive"
+          variant="danger-outline"
+          size="sm"
           onClick={moving.run}
           disabled={moving.isRunning}
         >
@@ -65,6 +66,7 @@ export function ConfirmPayoutAction({
         <Button
           ref={cancelRef}
           variant="outline"
+          size="sm"
           onClick={onCancel}
           disabled={moving.isRunning}
         >

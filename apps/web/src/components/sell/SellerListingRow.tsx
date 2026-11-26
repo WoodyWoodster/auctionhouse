@@ -1,40 +1,47 @@
 import { ListingStatus } from '@auctionhouse/domain'
 import { Link, useRouter } from '@tanstack/react-router'
-import { ImageIcon } from 'lucide-react'
+import { useId, useState } from 'react'
+import { Thumbnail } from '#/components/common/Thumbnail'
 import { FormAlert } from '#/components/forms/FormAlert'
 import { ShippingCost } from '#/components/marketplace/ShippingCost'
-import { StatusBadge } from '#/components/marketplace/StatusBadge'
+import {
+  STATUS_TONE,
+  StatusBadge,
+  type StatusTone,
+} from '#/components/marketplace/StatusBadge'
 import { Button } from '#/components/ui/button'
-import { LISTING_STATUS_LABEL } from '@auctionhouse/api-client'
-import { QUIET_CARD_CLASS } from '#/lib/layout'
+import { LISTING_STATUS_LABEL, formatMoney } from '@auctionhouse/api-client'
+import type { GradedSellerListing } from '@auctionhouse/api-client'
 import { canEditPhotos, photoAlt } from '#/lib/marketplace/photos'
 import {
   describePublishFailure,
   publishListing,
 } from '#/lib/marketplace/selling'
-import type { GradedSellerListing } from '@auctionhouse/api-client'
 import { useApiAction } from '#/lib/marketplace/use-api-action'
-import { formatMoney } from '@auctionhouse/api-client'
 import { ROUTES } from '#/lib/site'
 import { cn } from '#/lib/utils'
-import { EditListing } from './EditListing'
 import { ListingPhotos } from './ListingPhotos'
-import { PhotoManager } from './PhotoManager'
 import { RemovalNotice } from './RemovalNotice'
-import { WithdrawListing } from './WithdrawListing'
+import { SellerListingEditor } from './SellerListingEditor'
+import {
+  LISTING_TABLE_END_PADDING_CLASS,
+  LISTING_TABLE_ROW_CLASS,
+  LISTING_TABLE_START_PADDING_CLASS,
+} from './seller-listing-grid'
 
-const TITLE_LINK_CLASS =
-  'rounded-sm underline decoration-border-strong underline-offset-4 outline-none hover:decoration-foreground focus-visible:ring-3 focus-visible:ring-ring/50'
-
-const DISCLOSURE_CLASS =
-  'flex min-h-11 w-fit cursor-pointer items-center rounded-sm text-sm font-semibold text-primary underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50'
-
-function photoCountLabel(count: number): string {
-  if (count === 0) {
-    return 'Add photos'
-  }
-  return count === 1 ? 'Manage photos (1)' : `Manage photos (${count})`
+const TONE_BY_STATUS: Record<ListingStatus, StatusTone> = {
+  [ListingStatus.Draft]: STATUS_TONE.warning,
+  [ListingStatus.Active]: STATUS_TONE.success,
+  [ListingStatus.Sold]: STATUS_TONE.solid,
+  [ListingStatus.Removed]: STATUS_TONE.danger,
 }
+
+const FULL_ROW_CLASS = cn(
+  LISTING_TABLE_START_PADDING_CLASS,
+  LISTING_TABLE_END_PADDING_CLASS,
+  'col-span-full',
+)
+const DETAIL_CLASS = cn(FULL_ROW_CLASS, 'border-t bg-surface py-4')
 
 export function SellerListingRow({
   listing,
@@ -42,114 +49,140 @@ export function SellerListingRow({
   listing: GradedSellerListing
 }) {
   const router = useRouter()
+  const detailId = useId()
+  const isDraft = listing.status === ListingStatus.Draft
+  const isEditable = canEditPhotos(listing.status)
+  const hasPhotos = listing.images.length > 0
+  const [isOpen, setIsOpen] = useState(isDraft && !hasPhotos)
   const publish = useApiAction({
     request: () => publishListing(listing.id),
     describeFailure: describePublishFailure,
     onSuccess: () => router.invalidate(),
   })
-  const isDraft = listing.status === ListingStatus.Draft
-  const cover = listing.images.at(0)
+  const hasDetail = isEditable || hasPhotos
+  const openLabel = isEditable ? 'Edit' : 'Photos'
 
   return (
-    <li className={cn(QUIET_CARD_CLASS, 'flex flex-col gap-4 p-4 sm:p-5')}>
-      <div className="flex items-start gap-4">
-        {cover === undefined ? (
-          <span
-            aria-hidden="true"
-            className="flex size-16 shrink-0 items-center justify-center rounded-xl border border-dashed border-border-strong bg-muted text-muted-foreground sm:size-20"
-          >
-            <ImageIcon className="size-6" />
-          </span>
-        ) : (
-          <img
-            src={cover.url}
-            alt={photoAlt(listing.title, 0)}
-            loading="lazy"
-            decoding="async"
-            className="size-16 shrink-0 rounded-xl border bg-muted object-cover sm:size-20"
-          />
+    <li className={LISTING_TABLE_ROW_CLASS}>
+      <div
+        className={cn(
+          LISTING_TABLE_ROW_CLASS,
+          'gap-y-2 py-3 @2xl:items-center @2xl:py-2.5',
         )}
-        <div className="flex min-w-0 flex-1 flex-wrap items-start justify-between gap-x-4 gap-y-2">
-          <div className="min-w-0">
-            <h3 className="font-display text-lg leading-snug font-bold">
-              {listing.status === ListingStatus.Active ? (
-                <Link
-                  to={ROUTES.listing}
-                  params={{ id: listing.id }}
-                  className={TITLE_LINK_CLASS}
-                >
-                  {listing.title}
-                </Link>
-              ) : (
-                listing.title
-              )}
-            </h3>
-            <p className="mt-1 text-sm text-muted-foreground tabular-nums">
-              <span className="font-semibold text-foreground">
-                {formatMoney(listing.priceMinorUnits, listing.currency)}
-              </span>
-              ,{' '}
-              <ShippingCost
-                minorUnits={listing.shippingMinorUnits}
-                currency={listing.currency}
-              />
-              , {listing.conditionLabel}, {listing.quantity} in
-              stock
-            </p>
-          </div>
+      >
+        <div
+          className={cn(
+            LISTING_TABLE_START_PADDING_CLASS,
+            'row-span-2 @2xl:row-span-1',
+          )}
+        >
+          <Thumbnail
+            src={listing.images.at(0)?.url}
+            alt={hasPhotos ? photoAlt(listing.title, 0) : ''}
+            className="rounded-md"
+          />
+        </div>
+        <div className="col-start-2 min-w-0">
+          <h3 className="line-clamp-2 type-ui font-medium">
+            {listing.status === ListingStatus.Active ? (
+              <Link
+                to={ROUTES.listing}
+                params={{ id: listing.id }}
+                className="rounded-sm underline-offset-4 hover:underline"
+              >
+                {listing.title}
+              </Link>
+            ) : (
+              listing.title
+            )}
+          </h3>
+          <p className="truncate type-small text-muted-foreground tabular-nums">
+            {listing.conditionLabel}
+            {' · '}
+            <ShippingCost
+              minorUnits={listing.shippingMinorUnits}
+              currency={listing.currency}
+            />
+          </p>
+        </div>
+        <div
+          className={cn(
+            LISTING_TABLE_END_PADDING_CLASS,
+            'col-start-3 row-start-1 justify-self-end @2xl:col-start-5 @2xl:justify-self-start @2xl:pr-0',
+          )}
+        >
           <StatusBadge
             label={LISTING_STATUS_LABEL[listing.status]}
-            needsAction={isDraft}
+            tone={TONE_BY_STATUS[listing.status]}
           />
         </div>
+        <div
+          className={cn(
+            LISTING_TABLE_END_PADDING_CLASS,
+            'col-span-2 col-start-2 row-start-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 @2xl:contents',
+          )}
+        >
+          <p className="flex gap-x-1.5 type-ui tabular-nums @2xl:contents">
+            <span className="font-semibold @2xl:col-start-3 @2xl:row-start-1 @2xl:text-right">
+              <span className="sr-only">Price </span>
+              {formatMoney(listing.priceMinorUnits, listing.currency)}
+            </span>
+            <span aria-hidden="true" className="text-subtle @2xl:hidden">
+              ·
+            </span>
+            <span className="text-muted-foreground @2xl:col-start-4 @2xl:row-start-1 @2xl:text-right @2xl:text-foreground">
+              {listing.quantity}
+              <span className="@2xl:sr-only"> in stock</span>
+            </span>
+          </p>
+          <div className="flex flex-wrap gap-2 empty:hidden @2xl:col-start-6 @2xl:row-start-1 @2xl:justify-end @2xl:pr-4">
+            {isDraft ? (
+              <Button
+                size="sm"
+                onClick={publish.run}
+                disabled={publish.isRunning}
+                aria-busy={publish.isRunning}
+              >
+                {publish.isRunning ? 'Publishing…' : 'Publish'}
+                <span className="sr-only">: {listing.title}</span>
+              </Button>
+            ) : null}
+            {hasDetail ? (
+              <Button
+                variant="outline"
+                size="sm"
+                aria-expanded={isOpen}
+                aria-controls={detailId}
+                onClick={() => setIsOpen((current) => !current)}
+              >
+                {isOpen ? 'Close' : openLabel}
+                <span className="sr-only">: {listing.title}</span>
+              </Button>
+            ) : null}
+          </div>
+        </div>
+        {publish.error === null ? null : (
+          <div className={FULL_ROW_CLASS}>
+            <FormAlert message={publish.error} />
+          </div>
+        )}
       </div>
       {listing.removalReason === null ? null : (
-        <RemovalNotice listingId={listing.id} reason={listing.removalReason} />
-      )}
-      {canEditPhotos(listing.status) ? (
-        <details open={isDraft} className="-my-1.5">
-          <summary className={DISCLOSURE_CLASS}>
-            {photoCountLabel(listing.images.length)}
-          </summary>
-          <div className="mt-3">
-            <PhotoManager listing={listing} />
-          </div>
-        </details>
-      ) : (
-        <ListingPhotos listing={listing} />
-      )}
-      {isDraft ? (
-        <div className="flex flex-col gap-3 border-t pt-4">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <Button
-              size="lg"
-              onClick={publish.run}
-              disabled={publish.isRunning}
-              aria-busy={publish.isRunning}
-              className="h-11 px-6"
-            >
-              {publish.isRunning ? 'Publishing…' : 'Publish'}
-            </Button>
-            <p className="text-sm text-muted-foreground">
-              Only you can see a draft. Publishing puts it on sale.
-            </p>
-          </div>
-          <FormAlert message={publish.error} />
+        <div className={DETAIL_CLASS}>
+          <RemovalNotice
+            listingId={listing.id}
+            reason={listing.removalReason}
+          />
         </div>
-      ) : null}
-      {isDraft || listing.status === ListingStatus.Active ? (
-        <>
-          <details className="-my-1.5">
-            <summary className={DISCLOSURE_CLASS}>Edit details</summary>
-            <div className="mt-3">
-              <EditListing
-                key={`${listing.title}:${listing.priceMinorUnits}:${listing.quantity}`}
-                listing={listing}
-              />
-            </div>
-          </details>
-          <WithdrawListing listingId={listing.id} isDraft={isDraft} />
-        </>
+      )}
+      {hasDetail ? (
+        <div id={detailId} hidden={!isOpen} className={DETAIL_CLASS}>
+          {isEditable ? (
+            <SellerListingEditor listing={listing} />
+          ) : (
+            <ListingPhotos listing={listing} />
+          )}
+        </div>
       ) : null}
     </li>
   )

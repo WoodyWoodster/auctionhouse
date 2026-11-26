@@ -15,8 +15,7 @@ import { cn } from '#/lib/utils'
 export const CHOICE_LAYOUT = { list: 'list', cards: 'cards' } as const
 type ChoiceLayout = (typeof CHOICE_LAYOUT)[keyof typeof CHOICE_LAYOUT]
 
-const CARD_LABEL_CLASS =
-  'cursor-pointer rounded-xl border-border-strong bg-card font-normal has-[[data-state=checked]]:border-primary has-[[data-state=checked]]:bg-primary-soft'
+const CARD_LABEL_CLASS = 'cursor-pointer bg-card font-normal'
 
 export interface Choice {
   value: string
@@ -71,7 +70,7 @@ export function ChoiceField({
               id={itemId}
               value={choice.value}
               aria-describedby={descriptionId}
-              className="size-5 bg-card"
+              className={layout === CHOICE_LAYOUT.cards ? 'mt-px' : 'mt-0!'}
             />
           )
           const description =
@@ -86,10 +85,10 @@ export function ChoiceField({
               htmlFor={itemId}
               className={CARD_LABEL_CLASS}
             >
-              <Field orientation="horizontal" className="min-h-12 gap-3 p-3.5!">
+              <Field orientation="horizontal" className="min-h-12 gap-3">
                 {radio}
                 <FieldContent>
-                  <span className="font-semibold">{choice.label}</span>
+                  <span className="font-medium">{choice.label}</span>
                   {description}
                 </FieldContent>
               </Field>
@@ -98,10 +97,10 @@ export function ChoiceField({
             <Field
               key={choice.value}
               orientation="horizontal"
-              className="min-h-9 gap-3"
+              className="min-h-9 gap-3 py-2"
             >
               {radio}
-              <FieldContent className="py-2">
+              <FieldContent>
                 <FieldLabel htmlFor={itemId} className="font-normal">
                   {choice.label}
                 </FieldLabel>

@@ -1,7 +1,11 @@
 import { useRouter } from '@tanstack/react-router'
 import { useEffect } from 'react'
-import { API_PATH } from '@auctionhouse/api-client'
-import { readMessageType } from '@auctionhouse/api-client'
+import {
+  API_ERROR,
+  API_PATH,
+  readErrorCode,
+  readMessageType,
+} from '@auctionhouse/api-client'
 
 const LIVE_CART_MESSAGE = { changed: 'changed' } as const
 const PAGE_PROTOCOL = { secure: 'https:' } as const
@@ -9,6 +13,7 @@ const SOCKET_PROTOCOL = { secure: 'wss:', plain: 'ws:' } as const
 const CLOSE_CODE = { normal: 1000, tryAgainLater: 1013 } as const
 const VISIBILITY_EVENT = 'visibilitychange'
 const HIDDEN = 'hidden'
+const GUEST_WATCHER = 'guest'
 const RECONNECT = {
   initialDelayMs: 1000,
   maxDelayMs: 60_000,
@@ -49,6 +54,16 @@ function reconnectDelay(failures: number, closeCode: number): number {
   return base * (1 + Math.random() * RECONNECT.jitter)
 }
 
+async function hasNoCartToWatch(): Promise<boolean> {
+  try {
+    const response = await fetch(API_PATH.cartLive)
+    const body: unknown = await response.json()
+    return readErrorCode(body) === API_ERROR.cartNotStarted
+  } catch {
+    return false
+  }
+}
+
 function closeQuietly(socket: WebSocket) {
   if (socket.readyState === WebSocket.CONNECTING) {
     socket.addEventListener('open', () => socket.close(CLOSE_CODE.normal))
@@ -57,11 +72,21 @@ function closeQuietly(socket: WebSocket) {
   socket.close(CLOSE_CODE.normal)
 }
 
-export function useLiveCart(isSignedIn: boolean) {
+export function liveCartWatcher(
+  userId: string | null,
+  itemCount: number,
+): string | null {
+  if (userId !== null) {
+    return userId
+  }
+  return itemCount > 0 ? GUEST_WATCHER : null
+}
+
+export function useLiveCart(watcher: string | null) {
   const router = useRouter()
 
   useEffect(() => {
-    if (!isSignedIn) {
+    if (watcher === null) {
       return
     }
     let socket: WebSocket | null = null
@@ -86,6 +111,18 @@ export function useLiveCart(isSignedIn: boolean) {
           isRefreshQueued = false
           void refresh()
         }
+      }
+    }
+
+    async function retryAfter(delayMs: number, hasEverOpened: boolean) {
+      if (!hasEverOpened && (await hasNoCartToWatch())) {
+        if (!isStopped) {
+          void refresh()
+        }
+        return
+      }
+      if (!isStopped) {
+        retryTimer = setTimeout(connect, delayMs)
       }
     }
 
@@ -120,7 +157,10 @@ export function useLiveCart(isSignedIn: boolean) {
           openedAt !== null &&
           Date.now() - openedAt >= RECONNECT.stableAfterMs
         failures = wasStable ? 1 : failures + 1
-        retryTimer = setTimeout(connect, reconnectDelay(failures, event.code))
+        void retryAfter(
+          reconnectDelay(failures, event.code),
+          openedAt !== null,
+        )
       })
     }
 
@@ -143,5 +183,5 @@ export function useLiveCart(isSignedIn: boolean) {
         closeQuietly(socket)
       }
     }
-  }, [isSignedIn, router])
+  }, [watcher, router])
 }

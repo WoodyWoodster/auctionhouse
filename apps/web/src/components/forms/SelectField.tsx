@@ -50,7 +50,7 @@ export function SelectField({
         required={required}
         aria-invalid={hasError}
         aria-describedby={describedBy}
-        className="w-full [&>select]:h-11 [&>select]:bg-card [&>select]:px-3 [&>select]:text-base md:[&>select]:text-sm"
+        className="w-full"
       >
         {children}
       </NativeSelect>

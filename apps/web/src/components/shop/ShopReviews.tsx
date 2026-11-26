@@ -2,11 +2,14 @@ import { MAX_RATING } from '@auctionhouse/domain'
 import { StarIcon } from 'lucide-react'
 import { RatingSummary } from '#/components/marketplace/RatingSummary'
 import { formatDate } from '@auctionhouse/api-client'
-import { QUIET_CARD_CLASS, SECTION_TITLE_CLASS } from '#/lib/layout'
-import { ratingLabel } from '#/lib/marketplace/reviews'
+import { SECTION_TITLE_CLASS } from '#/lib/layout'
+import { showsRating } from '#/lib/marketplace/ratings'
+import { ratingLabel, reviewCountLabel } from '#/lib/marketplace/reviews'
 import type { ReviewSummary, ShopReview } from '@auctionhouse/api-client'
 import { cn } from '#/lib/utils'
+import { SHOP_REVIEWS_ID } from './shop-facts'
 
+const HEADING_ID = 'shop-reviews-heading'
 const STAR_POSITIONS = Array.from({ length: MAX_RATING }, (_, index) => index + 1)
 
 interface ShopReviewsProps {
@@ -24,13 +27,13 @@ function Stars({ rating }: { rating: number }) {
             className={cn(
               'size-4',
               position <= rating
-                ? 'fill-tag text-tag'
-                : 'fill-muted text-border-strong',
+                ? 'fill-star text-star'
+                : 'fill-secondary text-border-strong',
             )}
           />
         ))}
       </span>
-      <span className="text-sm font-semibold tabular-nums">
+      <span className="type-ui font-medium tabular-nums">
         {ratingLabel(rating)}
       </span>
     </span>
@@ -38,40 +41,49 @@ function Stars({ rating }: { rating: number }) {
 }
 
 export function ShopReviews({ summary, reviews }: ShopReviewsProps) {
+  if (reviews.length === 0) {
+    return null
+  }
+
   return (
-    <section aria-labelledby="shop-reviews-heading">
-      <h2 id="shop-reviews-heading" className={SECTION_TITLE_CLASS}>
+    <section
+      id={SHOP_REVIEWS_ID}
+      aria-labelledby={HEADING_ID}
+      className="scroll-mt-24 border-t pt-8"
+    >
+      <h2 id={HEADING_ID} className={SECTION_TITLE_CLASS}>
         Reviews from buyers
       </h2>
-      <p className="mt-1 text-muted-foreground">
-        <RatingSummary summary={summary} />
-        {reviews.length === 0
-          ? '. Reviews come from buyers after their order is delivered.'
-          : null}
+      <p className="mt-1 type-ui text-muted-foreground">
+        {showsRating(summary) ? (
+          <RatingSummary summary={summary} />
+        ) : (
+          reviewCountLabel(summary.count)
+        )}
+        . Only buyers whose order was delivered can leave a review.
       </p>
-      {reviews.length === 0 ? null : (
-        <ul className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {reviews.map((review) => (
-            <li
-              key={review.id}
-              className={cn(QUIET_CARD_CLASS, 'flex flex-col gap-2 p-5')}
-            >
-              <Stars rating={review.rating} />
-              {review.body === '' ? null : (
-                <p className="max-w-prose break-words whitespace-pre-wrap">
-                  {review.body}
-                </p>
-              )}
-              <p className="mt-auto pt-1 text-sm text-muted-foreground">
-                {review.buyerName},{' '}
-                <time dateTime={review.createdAt}>
-                  {formatDate(review.createdAt)}
-                </time>
+      <ul className="mt-2 grid gap-x-12 md:grid-cols-2">
+        {reviews.map((review) => (
+          <li
+            key={review.id}
+            className="flex flex-col gap-2 border-b py-5"
+          >
+            <Stars rating={review.rating} />
+            {review.body === '' ? null : (
+              <p className="max-w-prose type-body break-words whitespace-pre-wrap">
+                {review.body}
               </p>
-            </li>
-          ))}
-        </ul>
-      )}
+            )}
+            <p className="type-small text-muted-foreground">
+              {review.buyerName}
+              <span aria-hidden="true"> · </span>
+              <time dateTime={review.createdAt}>
+                {formatDate(review.createdAt)}
+              </time>
+            </p>
+          </li>
+        ))}
+      </ul>
     </section>
   )
 }

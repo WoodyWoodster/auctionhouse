@@ -1,3 +1,4 @@
+import { CircleAlertIcon } from 'lucide-react'
 import { Alert, AlertDescription, AlertTitle } from '#/components/ui/alert'
 import type { PhotoFailure } from '#/lib/marketplace/use-photo-uploads'
 
@@ -11,6 +12,7 @@ export function PhotoFailureAlert({
   }
   return (
     <Alert variant="destructive">
+      <CircleAlertIcon aria-hidden="true" />
       <AlertTitle>
         {failures.length === 1
           ? 'Your draft is saved, but 1 photo was not added.'
@@ -26,7 +28,7 @@ export function PhotoFailureAlert({
           ))}
         </ul>
         <p className="mt-2">
-          The draft is in your listings. Use Add photos there to try
+          The draft is in your listings. Open Photos on that listing to try
           again.
         </p>
       </AlertDescription>

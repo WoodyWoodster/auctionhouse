@@ -6,10 +6,7 @@ import { Button } from '#/components/ui/button'
 import { FieldGroup } from '#/components/ui/field'
 import { focusNamedField } from '#/lib/forms/focus-field'
 import { useForm } from '#/lib/forms/use-form'
-import {
-  describeReportFailure,
-  reportProblem,
-} from '#/lib/marketplace/buying'
+import { describeReportFailure, reportProblem } from '#/lib/marketplace/buying'
 import { PROBLEM_REPORT_LIMITS } from '@auctionhouse/api-client'
 import { validateProblemDescription } from '#/lib/marketplace/validation'
 
@@ -57,7 +54,7 @@ export function ReportProblemForm({
       noValidate
       onSubmit={form.handleSubmit}
       aria-busy={form.isSubmitting}
-      className="w-full max-w-prose rounded-xl border bg-muted/50 p-4 sm:p-5"
+      className="w-full max-w-prose rounded-lg border bg-surface p-4 sm:p-5"
     >
       <FieldGroup className="gap-4">
         <FormAlert message={form.formError} />
@@ -69,24 +66,17 @@ export function ReportProblemForm({
           disabled={form.isSubmitting}
           error={form.errors.description}
           maxLength={PROBLEM_REPORT_LIMITS.descriptionMaxLength}
-          hint={`Use at least ${PROBLEM_REPORT_LIMITS.descriptionMinLength} characters. The seller and Krimsy staff can read this. Sending it pauses payment to the seller until staff review it.`}
+          hint={`Use at least ${PROBLEM_REPORT_LIMITS.descriptionMinLength} characters. The seller and Krimsy staff can read this. Sending it pauses the seller's payout until staff review it.`}
         />
         <div className="flex flex-wrap gap-3">
-          <Button
-            type="submit"
-            size="lg"
-            disabled={form.isSubmitting}
-            className="h-11 px-4"
-          >
+          <Button type="submit" disabled={form.isSubmitting}>
             {form.isSubmitting ? 'Sending…' : 'Send report'}
           </Button>
           <Button
             type="button"
             variant="outline"
-            size="lg"
             onClick={onCancel}
             disabled={form.isSubmitting}
-            className="h-11 px-4"
           >
             Cancel
           </Button>

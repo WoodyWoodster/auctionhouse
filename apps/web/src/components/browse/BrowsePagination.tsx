@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router'
+import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react'
 import { Button } from '#/components/ui/button'
 import {
   type BrowseFilters,
@@ -21,37 +22,41 @@ export function BrowsePagination({ filters, page }: BrowsePaginationProps) {
   return (
     <nav
       aria-label="Pages of listings"
-      className="mt-10 flex flex-wrap items-center justify-between gap-4"
+      className="mt-8 grid grid-cols-[1fr_auto_1fr] items-center gap-4 border-t pt-6 sm:mt-12"
     >
-      {page.page > 1 ? (
-        <Button asChild variant="outline" size="lg" className="h-11 px-4">
-          <Link
-            to="."
-            search={toBrowseSearch({ ...filters, page: page.page - 1 })}
-            rel="prev"
-          >
-            Previous page
-          </Link>
-        </Button>
-      ) : (
-        <span />
-      )}
-      <p className="text-sm text-muted-foreground tabular-nums">
+      <div>
+        {page.page > 1 ? (
+          <Button asChild variant="outline">
+            <Link
+              to="."
+              search={toBrowseSearch({ ...filters, page: page.page - 1 })}
+              rel="prev"
+            >
+              <ChevronLeftIcon aria-hidden="true" strokeWidth={1.5} />
+              Previous
+              <span className="sr-only"> page</span>
+            </Link>
+          </Button>
+        ) : null}
+      </div>
+      <p className="type-ui text-muted-foreground tabular-nums">
         Page {page.page} of {pages}
       </p>
-      {page.page < pages ? (
-        <Button asChild variant="outline" size="lg" className="h-11 px-4">
-          <Link
-            to="."
-            search={toBrowseSearch({ ...filters, page: page.page + 1 })}
-            rel="next"
-          >
-            Next page
-          </Link>
-        </Button>
-      ) : (
-        <span />
-      )}
+      <div className="flex justify-end">
+        {page.page < pages ? (
+          <Button asChild variant="outline">
+            <Link
+              to="."
+              search={toBrowseSearch({ ...filters, page: page.page + 1 })}
+              rel="next"
+            >
+              Next
+              <span className="sr-only"> page</span>
+              <ChevronRightIcon aria-hidden="true" strokeWidth={1.5} />
+            </Link>
+          </Button>
+        ) : null}
+      </div>
     </nav>
   )
 }

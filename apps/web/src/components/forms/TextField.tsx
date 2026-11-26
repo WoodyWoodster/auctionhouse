@@ -70,7 +70,6 @@ export function TextField({
         aria-invalid={hasError}
         aria-describedby={describedBy}
         className={cn(
-          'h-11 bg-card px-3',
           NUMERIC_INPUT_MODES.includes(inputMode) && 'tabular-nums',
         )}
       />

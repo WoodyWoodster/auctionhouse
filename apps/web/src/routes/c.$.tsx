@@ -1,5 +1,7 @@
 import { createFileRoute, notFound } from '@tanstack/react-router'
 import { BrowseView } from '#/components/browse/BrowseView'
+import { usefulGrades, usefulGroups } from '#/components/browse/facets'
+import { loadSuggestions } from '#/components/browse/suggestions'
 import { CatalogueBreadcrumb } from '#/components/catalogue/CatalogueBreadcrumb'
 import { SubcategoryLinks } from '#/components/catalogue/SubcategoryLinks'
 import { CONTAINER_CLASS } from '#/lib/layout'
@@ -11,21 +13,23 @@ import {
 } from '@auctionhouse/api-client'
 import { getCategoryPage } from '#/lib/marketplace/browse.functions'
 import { pageTitle } from '#/lib/site'
+import { useShell } from '#/lib/use-shell'
 import { cn } from '#/lib/utils'
 
 const FALLBACK_TITLE = 'Browse'
+const NO_DEPARTMENT_FACET = [] as const
 
 export const Route = createFileRoute('/c/$')({
   validateSearch: normalizeBrowseSearch,
   loaderDeps: ({ search }) => ({ search }),
   loader: async ({ params, deps }) => {
-    const page = await getCategoryPage({
+    const found = await getCategoryPage({
       data: { path: params._splat ?? '', search: deps.search },
     })
-    if (page === null) {
+    if (found === null) {
       throw notFound()
     }
-    return page
+    return { ...found, suggestions: await loadSuggestions(found.page.total) }
   },
   head: ({ loaderData }) => ({
     meta:
@@ -46,10 +50,19 @@ export const Route = createFileRoute('/c/$')({
 })
 
 function CategoryPage() {
-  const { vertical, category, trail, subcategories, grades, filterGroups, page } =
-    Route.useLoaderData()
+  const {
+    vertical,
+    category,
+    trail,
+    subcategories,
+    grades,
+    filterGroups,
+    page,
+    suggestions,
+  } = Route.useLoaderData()
   const filters = readBrowseFilters(Route.useSearch())
   const navigate = Route.useNavigate()
+  const { verticals } = useShell()
   const name = category?.name ?? vertical.name
 
   function apply(next: BrowseFilters) {
@@ -57,29 +70,33 @@ function CategoryPage() {
   }
 
   return (
-    <main className={cn(CONTAINER_CLASS, 'flex-1 py-5 sm:py-10')}>
-      <CatalogueBreadcrumb vertical={vertical} trail={trail} endsOnCurrentPage />
-      <header className="mt-4 mb-6 flex flex-col gap-5 sm:mb-10">
-        <div>
-          <h1 className="font-display text-3xl leading-[1.05] font-bold tracking-tight text-balance sm:text-5xl">
-            {name}
-          </h1>
-          {category === null ? (
-            <p className="mt-3 max-w-prose text-muted-foreground sm:text-lg">
-              {vertical.description}
-            </p>
-          ) : null}
-        </div>
-        <SubcategoryLinks parentName={name} categories={subcategories} />
-      </header>
+    <main className={cn(CONTAINER_CLASS, 'flex-1 pt-4 pb-12 sm:pt-6 sm:pb-16')}>
       <BrowseView
+        title={name}
+        breadcrumb={
+          <CatalogueBreadcrumb
+            vertical={vertical}
+            trail={trail}
+            endsOnCurrentPage
+          />
+        }
+        subnav={
+          <SubcategoryLinks parentName={name} categories={subcategories} />
+        }
         filters={filters}
         onApply={apply}
         page={page}
+        facets={{
+          departments: NO_DEPARTMENT_FACET,
+          grades: usefulGrades(grades, filters.grades),
+          groups: usefulGroups(filterGroups, filters.attributes),
+        }}
         searchLabel={`Search in ${name}`}
         scopeName={name}
-        grades={grades}
-        groups={filterGroups}
+        departments={verticals.filter(
+          (department) => department.id !== vertical.id,
+        )}
+        suggestions={suggestions}
       />
     </main>
   )

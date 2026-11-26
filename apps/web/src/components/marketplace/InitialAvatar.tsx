@@ -1,8 +1,9 @@
 import { cn } from '#/lib/utils'
 
 const SIZE_CLASS = {
-  default: 'size-11 text-lg',
-  large: 'size-16 text-3xl sm:size-20 sm:text-4xl',
+  small: 'size-8 text-sm',
+  default: 'size-10 text-base',
+  large: 'size-14 text-xl sm:size-16 sm:text-2xl',
 } as const
 
 interface InitialAvatarProps {
@@ -15,7 +16,7 @@ export function InitialAvatar({ name, size = 'default' }: InitialAvatarProps) {
     <span
       aria-hidden="true"
       className={cn(
-        'flex shrink-0 items-center justify-center rounded-full bg-primary-soft font-display font-bold text-primary',
+        'flex shrink-0 items-center justify-center rounded-full bg-secondary font-semibold text-secondary-foreground',
         SIZE_CLASS[size],
       )}
     >

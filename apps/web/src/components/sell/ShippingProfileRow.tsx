@@ -1,20 +1,28 @@
+import {
+  API_MESSAGE,
+  type ShippingProfile,
+  formatMoney,
+  parseDollars,
+  toDecimalAmount,
+} from '@auctionhouse/api-client'
 import { Currency } from '@auctionhouse/domain'
 import { useRouter } from '@tanstack/react-router'
+import { useState } from 'react'
 import { FormAlert } from '#/components/forms/FormAlert'
 import { TextField } from '#/components/forms/TextField'
 import { Button } from '#/components/ui/button'
 import { useForm } from '#/lib/forms/use-form'
-import { API_MESSAGE } from '@auctionhouse/api-client'
 import {
   changeShippingProfilePrice,
   describeShippingProfileFailure,
 } from '#/lib/marketplace/selling'
-import type { ShippingProfile } from '@auctionhouse/api-client'
 import { shippingValidator } from '#/lib/marketplace/validation'
-import { formatMoney, parseDollars, toDecimalAmount } from '@auctionhouse/api-client'
+import { cn } from '#/lib/utils'
+import { SHIPPING_PROFILE_COLUMNS_CLASS } from './shipping-profile-columns'
 
 const PROFILE_CURRENCY = Currency.USD
 const VALIDATORS = { price: shippingValidator(PROFILE_CURRENCY) }
+const ROW_CLASS = 'min-h-11 px-4 py-2 sm:px-5'
 
 interface ShippingProfileRowProps {
   profile: ShippingProfile
@@ -26,6 +34,7 @@ export function ShippingProfileRow({
   onNotice,
 }: ShippingProfileRowProps) {
   const router = useRouter()
+  const [isEditing, setIsEditing] = useState(false)
   const form = useForm({
     initialValues: {
       price: toDecimalAmount(profile.priceMinorUnits, PROFILE_CURRENCY),
@@ -52,16 +61,38 @@ export function ShippingProfileRow({
     onSuccess: () => router.invalidate(),
   })
 
+  if (!isEditing) {
+    return (
+      <li
+        className={cn(ROW_CLASS, SHIPPING_PROFILE_COLUMNS_CLASS, 'type-ui')}
+      >
+        <span className="min-w-0 font-medium break-words">{profile.name}</span>
+        <span className="text-right tabular-nums">
+          {formatMoney(profile.priceMinorUnits, PROFILE_CURRENCY)}
+        </span>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => setIsEditing(true)}
+          aria-label={`Change the price of ${profile.name}`}
+          className="justify-self-end"
+        >
+          Change price
+        </Button>
+      </li>
+    )
+  }
+
   return (
-    <li className="py-4">
+    <li className={ROW_CLASS}>
       <form
         noValidate
         onSubmit={form.handleSubmit}
         aria-busy={form.isSubmitting}
-        className="flex flex-col gap-3"
+        className="flex flex-col gap-3 py-1.5"
       >
         <div className="flex flex-wrap items-end gap-3">
-          <div className="min-w-40 flex-1">
+          <div className="min-w-40 flex-1 sm:max-w-xs">
             <TextField
               label={`${profile.name} price`}
               name="price"
@@ -74,15 +105,19 @@ export function ShippingProfileRow({
               error={form.errors.price}
             />
           </div>
-          <Button
-            type="submit"
-            variant="outline"
-            size="lg"
-            disabled={form.isSubmitting}
-            className="h-11 px-4"
-          >
-            {form.isSubmitting ? 'Saving…' : 'Change price'}
-          </Button>
+          <div className="flex h-11 items-center gap-2">
+            <Button type="submit" disabled={form.isSubmitting}>
+              {form.isSubmitting ? 'Saving…' : 'Save price'}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={form.isSubmitting}
+              onClick={() => setIsEditing(false)}
+            >
+              Cancel
+            </Button>
+          </div>
         </div>
         <FormAlert message={form.formError} />
       </form>

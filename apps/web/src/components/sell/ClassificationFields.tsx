@@ -1,4 +1,3 @@
-import { CHOICE_LAYOUT, ChoiceField } from '#/components/forms/ChoiceField'
 import { SelectField } from '#/components/forms/SelectField'
 import {
   NativeSelectOptGroup,
@@ -9,6 +8,13 @@ import {
   type ListingClassification,
 } from '#/lib/marketplace/use-listing-classification'
 import type { Vertical } from '@auctionhouse/api-client'
+import { FORM_COLUMNS_CLASS } from './listing-form-layout'
+
+const DEPARTMENT_HINT =
+  'Decides where buyers find it and which details they can filter by.'
+const CATEGORY_HINT = 'Pick the closest match.'
+const CONDITION_HINT = 'Buyers see this grade on the listing.'
+const NEEDS_DEPARTMENT = 'Choose a department first'
 
 interface ClassificationFieldsProps {
   verticals: readonly Vertical[]
@@ -21,41 +27,48 @@ export function ClassificationFields({
   classification,
   disabled,
 }: ClassificationFieldsProps) {
-  const { selection, errors, categoryChoices, grades } = classification
+  const { selection, errors, categoryChoices, grades, vertical } =
+    classification
+  const hasDepartment = categoryChoices !== null
+  const grade = grades.find((row) => row.id === selection.conditionGrade)
 
   return (
     <>
-      <ChoiceField
-        legend="Department"
-        name={CLASSIFICATION_FIELD.vertical}
-        layout={CHOICE_LAYOUT.cards}
-        choices={verticals.map((vertical) => ({
-          value: vertical.id,
-          label: vertical.name,
-          description: vertical.description,
-        }))}
-        value={selection.verticalId}
-        onChange={classification.setVertical}
-        disabled={disabled}
-        error={errors[CLASSIFICATION_FIELD.vertical]}
-      />
-      {categoryChoices === null ? null : (
+      <div className={FORM_COLUMNS_CLASS}>
+        <SelectField
+          label="Department"
+          name={CLASSIFICATION_FIELD.vertical}
+          value={selection.verticalId}
+          onChange={classification.setVertical}
+          disabled={disabled}
+          error={errors[CLASSIFICATION_FIELD.vertical]}
+          hint={vertical?.description ?? DEPARTMENT_HINT}
+        >
+          <NativeSelectOption value="">Choose a department</NativeSelectOption>
+          {verticals.map((row) => (
+            <NativeSelectOption key={row.id} value={row.id}>
+              {row.name}
+            </NativeSelectOption>
+          ))}
+        </SelectField>
         <SelectField
           label="Category"
           name={CLASSIFICATION_FIELD.category}
           value={selection.categoryId}
           onChange={classification.setCategory}
-          disabled={disabled}
-          error={errors[CLASSIFICATION_FIELD.category]}
-          hint="Pick the closest match. Buyers browse and filter by category."
+          disabled={disabled || !hasDepartment}
+          error={hasDepartment ? errors[CLASSIFICATION_FIELD.category] : undefined}
+          hint={hasDepartment ? CATEGORY_HINT : undefined}
         >
-          <NativeSelectOption value="">Choose a category</NativeSelectOption>
-          {categoryChoices.ungrouped.map((choice) => (
+          <NativeSelectOption value="">
+            {hasDepartment ? 'Choose a category' : NEEDS_DEPARTMENT}
+          </NativeSelectOption>
+          {categoryChoices?.ungrouped.map((choice) => (
             <NativeSelectOption key={choice.id} value={choice.id}>
               {choice.label}
             </NativeSelectOption>
           ))}
-          {categoryChoices.groups.map((group) => (
+          {categoryChoices?.groups.map((group) => (
             <NativeSelectOptGroup key={group.id} label={group.label}>
               {group.choices.map((choice) => (
                 <NativeSelectOption key={choice.id} value={choice.id}>
@@ -65,22 +78,27 @@ export function ClassificationFields({
             </NativeSelectOptGroup>
           ))}
         </SelectField>
-      )}
-      {grades.length === 0 ? null : (
-        <ChoiceField
-          legend="Condition"
-          name={CLASSIFICATION_FIELD.conditionGrade}
-          choices={grades.map((grade) => ({
-            value: grade.id,
-            label: grade.label,
-            description: grade.description,
-          }))}
-          value={selection.conditionGrade}
-          onChange={classification.setConditionGrade}
-          disabled={disabled}
-          error={errors[CLASSIFICATION_FIELD.conditionGrade]}
-        />
-      )}
+      </div>
+      <SelectField
+        label="Condition"
+        name={CLASSIFICATION_FIELD.conditionGrade}
+        value={selection.conditionGrade}
+        onChange={classification.setConditionGrade}
+        disabled={disabled || !hasDepartment}
+        error={
+          hasDepartment ? errors[CLASSIFICATION_FIELD.conditionGrade] : undefined
+        }
+        hint={hasDepartment ? (grade?.description ?? CONDITION_HINT) : undefined}
+      >
+        <NativeSelectOption value="">
+          {hasDepartment ? 'Choose a condition' : NEEDS_DEPARTMENT}
+        </NativeSelectOption>
+        {grades.map((row) => (
+          <NativeSelectOption key={row.id} value={row.id}>
+            {row.label}
+          </NativeSelectOption>
+        ))}
+      </SelectField>
     </>
   )
 }

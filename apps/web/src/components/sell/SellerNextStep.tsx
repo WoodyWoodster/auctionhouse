@@ -1,7 +1,6 @@
-import { ArrowDownIcon } from 'lucide-react'
 import { ProgressSteps } from '#/components/marketplace/ProgressSteps'
 import { Button } from '#/components/ui/button'
-import { CARD_CLASS, TEXT_LINK_CLASS } from '#/lib/layout'
+import { PANEL_CLASS, TEXT_LINK_CLASS } from '#/lib/layout'
 import {
   PAYOUT_TIMING_SHORT,
   SELL_ANCHOR,
@@ -19,15 +18,15 @@ const HEADING_ID = 'seller-next-step-heading'
 
 const COPY: Record<PendingStep, { title: string; body: string }> = {
   [SELLER_NEXT_STEP.payouts]: {
-    title: 'Next: tell Stripe where to pay you',
-    body: 'Stripe handles payouts for Krimsy and asks for your bank and identity details. You can save drafts before you finish, but a listing cannot go on sale until Stripe has them.',
+    title: 'Set up payouts',
+    body: 'Stripe handles payouts for Krimsy and asks for your bank and identity details. You can save drafts now. A listing cannot go on sale until Stripe has them.',
   },
   [SELLER_NEXT_STEP.firstListing]: {
-    title: 'Next: list your first item',
+    title: 'List your first item',
     body: 'Payouts are ready. Fill in the listing form, save it as a draft, then publish it so buyers can find it.',
   },
   [SELLER_NEXT_STEP.publish]: {
-    title: 'Next: publish your draft',
+    title: 'Publish your draft',
     body: 'Your draft is saved, but buyers cannot see it yet. Check its photos, then press Publish.',
   },
 }
@@ -44,22 +43,18 @@ export function SellerNextStep({ seller, setup, next }: SellerNextStepProps) {
   return (
     <section
       aria-labelledby={HEADING_ID}
-      className={cn(CARD_CLASS, 'flex flex-col gap-6 p-5 sm:p-7')}
+      className={cn(
+        PANEL_CLASS,
+        'grid gap-x-10 gap-y-6 p-4 sm:p-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:items-start',
+      )}
     >
-      <ProgressSteps
-        label="Steps to your first sale"
-        steps={setup.steps}
-        className="max-w-2xl"
-      />
-      <div className="flex flex-col items-start gap-4 border-t pt-6">
+      <div className="flex flex-col items-start gap-4">
         <div className="max-w-prose">
-          <h2
-            id={HEADING_ID}
-            className="font-display text-2xl font-bold tracking-tight"
-          >
+          <p className="type-caption text-muted-foreground">Next step</p>
+          <h2 id={HEADING_ID} className="mt-1 type-title-md">
             {copy.title}
           </h2>
-          <p className="mt-2 text-muted-foreground">{copy.body}</p>
+          <p className="mt-2 type-ui text-muted-foreground">{copy.body}</p>
         </div>
         {next === SELLER_NEXT_STEP.payouts ? (
           <div className="flex flex-wrap items-start gap-x-5 gap-y-3">
@@ -72,13 +67,16 @@ export function SellerNextStep({ seller, setup, next }: SellerNextStepProps) {
             />
             <a
               href={`#${SELL_ANCHOR.newListing}`}
-              className={cn(TEXT_LINK_CLASS, 'inline-flex min-h-12 items-center')}
+              className={cn(
+                TEXT_LINK_CLASS,
+                'inline-flex min-h-10 items-center text-sm',
+              )}
             >
               Draft a listing first
             </a>
           </div>
         ) : (
-          <Button asChild size="lg" className="h-12 px-6 text-base">
+          <Button asChild>
             <a
               href={`#${
                 next === SELLER_NEXT_STEP.publish
@@ -89,12 +87,20 @@ export function SellerNextStep({ seller, setup, next }: SellerNextStepProps) {
               {next === SELLER_NEXT_STEP.publish
                 ? 'Go to your draft'
                 : 'Start your first listing'}
-              <ArrowDownIcon aria-hidden="true" />
             </a>
           </Button>
         )}
-        <p className="text-sm text-muted-foreground">{PAYOUT_TIMING_SHORT}</p>
+        {next === SELLER_NEXT_STEP.payouts ? (
+          <p className="type-small text-muted-foreground">
+            {PAYOUT_TIMING_SHORT}
+          </p>
+        ) : null}
       </div>
+      <ProgressSteps
+        label="Steps to your first sale"
+        steps={setup.steps}
+        className="order-first lg:order-none"
+      />
     </section>
   )
 }

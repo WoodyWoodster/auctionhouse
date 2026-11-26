@@ -18,6 +18,8 @@ import {
   toDecimalAmount,
 } from '@auctionhouse/api-client'
 import type { GradedSellerListing } from '@auctionhouse/api-client'
+import { PayoutBreakdown } from './PayoutBreakdown'
+import { FORM_COLUMNS_CLASS } from './listing-form-layout'
 
 const INVALID_PRICE_MESSAGE = 'Enter the price in dollars, like 24 or 24.50.'
 
@@ -85,7 +87,7 @@ export function EditListing({ listing }: { listing: GradedSellerListing }) {
           error={form.errors.description}
           maxLength={LISTING_LIMITS.descriptionMaxLength}
         />
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className={FORM_COLUMNS_CLASS}>
           <TextField
             label="Price"
             name="price"
@@ -109,10 +111,16 @@ export function EditListing({ listing }: { listing: GradedSellerListing }) {
             error={form.errors.quantity}
           />
         </div>
+        <PayoutBreakdown
+          itemMinorUnits={parseDollars(form.values.price)}
+          shippingMinorUnits={listing.shippingMinorUnits}
+          currency={listing.currency}
+          className="bg-card"
+        />
         <Button
           type="submit"
           disabled={form.isSubmitting}
-          className="h-11 w-fit px-6"
+          className="w-fit"
         >
           {form.isSubmitting ? 'Saving…' : 'Save changes'}
         </Button>

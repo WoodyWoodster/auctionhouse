@@ -1,7 +1,5 @@
 import { useRouter } from '@tanstack/react-router'
-import { MessageCircleIcon } from 'lucide-react'
 import { FormAlert } from '#/components/forms/FormAlert'
-import { Button } from '#/components/ui/button'
 import { signInSearch } from '#/lib/auth/redirect'
 import {
   describeStartConversationFailure,
@@ -9,6 +7,7 @@ import {
 } from '#/lib/marketplace/messaging'
 import { useApiAction } from '#/lib/marketplace/use-api-action'
 import { ROUTES } from '#/lib/site'
+import { QUIET_ACTION_CLASS } from './quiet-action'
 
 interface MessageSellerButtonProps {
   listingId: string
@@ -40,19 +39,21 @@ export function MessageSellerButton({
   }
 
   return (
-    <div className="flex flex-col gap-3">
-      <Button
-        variant="outline"
-        size="lg"
+    <>
+      <button
+        type="button"
         onClick={open}
         disabled={starting.isRunning}
         aria-busy={starting.isRunning}
-        className="h-11 w-full"
+        className={QUIET_ACTION_CLASS}
       >
-        <MessageCircleIcon aria-hidden="true" />
-        {starting.isRunning ? 'Opening…' : 'Message the seller'}
-      </Button>
-      <FormAlert message={starting.error} />
-    </div>
+        {starting.isRunning ? 'Opening…' : 'Message seller'}
+      </button>
+      {starting.error === null ? null : (
+        <div className="order-last basis-full">
+          <FormAlert message={starting.error} />
+        </div>
+      )}
+    </>
   )
 }

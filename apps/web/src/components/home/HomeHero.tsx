@@ -1,6 +1,8 @@
+import { Link } from '@tanstack/react-router'
 import type { GradedListing } from '@auctionhouse/api-client'
-import { SearchForm } from '#/components/site/SearchForm'
+import { Button } from '#/components/ui/button'
 import { CONTAINER_CLASS } from '#/lib/layout'
+import { ROUTES, SITE } from '#/lib/site'
 import { cn } from '#/lib/utils'
 import { OneCartPreview } from './OneCartPreview'
 
@@ -10,24 +12,27 @@ export function HomeHero({ listings }: { listings: readonly GradedListing[] }) {
       <div
         className={cn(
           CONTAINER_CLASS,
-          'grid items-center gap-x-16 gap-y-10 py-10 sm:py-16 lg:grid-cols-[minmax(0,1fr)_24rem] lg:py-20',
+          'grid items-center gap-x-16 py-6 sm:py-8 lg:grid-cols-12 lg:py-5',
         )}
       >
-        <div>
-          <h1 className="max-w-2xl font-display text-[2.5rem] leading-[1.04] font-bold tracking-tight text-balance sm:text-6xl">
-            Almost anything, from independent sellers.
+        <div className="lg:col-span-7">
+          <h1 className="type-display text-balance">
+            One-of-a-kind finds. One checkout.
           </h1>
-          <p className="mt-5 max-w-xl text-lg text-muted-foreground sm:text-xl">
-            Fill one cart from as many sellers as you like, then pay once.
+          <p className="mt-3 max-w-2xl type-body text-pretty text-muted-foreground sm:type-body-lg">
+            Vintage, handmade and secondhand from independent sellers. Mix and
+            match across shops, pay once, and you are covered until it arrives.
           </p>
-          <SearchForm
-            variant="hero"
-            label="Search all listings"
-            placeholder="Search bikes, jackets, lamps"
-            className="mt-8 max-w-2xl"
-          />
+          <div className="mt-5 flex flex-wrap gap-3 sm:mt-6">
+            <Button asChild variant="brand" size="lg">
+              <Link to={ROUTES.search}>Start shopping</Link>
+            </Button>
+            <Button asChild variant="outline" size="lg">
+              <Link to={ROUTES.sell}>Sell on {SITE.name}</Link>
+            </Button>
+          </div>
         </div>
-        <OneCartPreview listings={listings} />
+        <OneCartPreview listings={listings} className="lg:col-span-5" />
       </div>
     </section>
   )

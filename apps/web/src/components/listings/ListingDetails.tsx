@@ -1,38 +1,28 @@
 import type { ListingDetail } from '@auctionhouse/api-client'
+import { SECTION_TITLE_CLASS } from '#/lib/layout'
 
 interface ListingDetailsProps {
   conditionLabel: string
-  conditionDescription: string | null
   details: readonly ListingDetail[]
 }
 
+const HEADING_ID = 'details-heading'
 const ROW_CLASS =
-  'grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-4 py-3 text-[0.9375rem]'
+  'grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-4 py-3 type-ui'
 
 export function ListingDetails({
   conditionLabel,
-  conditionDescription,
   details,
 }: ListingDetailsProps) {
   return (
-    <section aria-labelledby="details-heading" className="max-w-prose">
-      <h2
-        id="details-heading"
-        className="font-display text-xl font-bold tracking-tight"
-      >
-        Details
+    <section aria-labelledby={HEADING_ID}>
+      <h2 id={HEADING_ID} className={SECTION_TITLE_CLASS}>
+        Item details
       </h2>
       <dl className="mt-3 divide-y border-y">
         <div className={ROW_CLASS}>
           <dt className="text-muted-foreground">Condition</dt>
-          <dd>
-            {conditionLabel}
-            {conditionDescription === null ? null : (
-              <span className="block text-sm text-muted-foreground">
-                {conditionDescription}
-              </span>
-            )}
-          </dd>
+          <dd>{conditionLabel}</dd>
         </div>
         {details.map((detail) => (
           <div key={detail.key} className={ROW_CLASS}>

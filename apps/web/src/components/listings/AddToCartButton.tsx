@@ -1,48 +1,45 @@
 import { Link } from '@tanstack/react-router'
-import { CheckIcon } from 'lucide-react'
+import { CircleCheckIcon } from 'lucide-react'
 import { FormAlert } from '#/components/forms/FormAlert'
 import { Button } from '#/components/ui/button'
 import { useAddToCart } from '#/lib/marketplace/use-add-to-cart'
 import { ROUTES } from '#/lib/site'
-
-const CART_LINK_CLASS =
-  'inline-flex min-h-11 items-center rounded-sm font-semibold text-primary underline underline-offset-4'
+import { AddToCartAction } from './AddToCartAction'
 
 interface AddToCartButtonProps {
   listingId: string
-  isSignedIn: boolean
   isInCart: boolean
 }
 
 export function AddToCartButton({
   listingId,
-  isSignedIn,
   isInCart,
 }: AddToCartButtonProps) {
-  const cart = useAddToCart({ listingId, isSignedIn, isInCart })
+  const cart = useAddToCart({ listingId, isInCart })
 
   return (
     <div className="flex flex-col gap-3">
       {isInCart ? (
-        <p className="flex min-h-13 flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg border border-primary/30 bg-primary-soft px-4 py-1">
-          <span className="inline-flex items-center gap-2 font-semibold">
-            <CheckIcon aria-hidden="true" className="size-5 text-primary" />
+        <>
+          <p className="flex items-center gap-2 type-ui font-medium">
+            <CircleCheckIcon
+              aria-hidden="true"
+              className="size-4 shrink-0 text-success"
+            />
             In your cart
-          </span>
-          <Link ref={cart.cartLinkRef} to={ROUTES.cart} className={CART_LINK_CLASS}>
-            View cart
-          </Link>
-        </p>
+          </p>
+          <Button asChild variant="brand" size="lg" className="w-full">
+            <Link ref={cart.cartLinkRef} to={ROUTES.cart}>
+              View cart
+            </Link>
+          </Button>
+        </>
       ) : (
-        <Button
-          size="lg"
-          onClick={cart.add}
-          disabled={cart.isAdding}
-          aria-busy={cart.isAdding}
-          className="h-13 w-full text-base"
-        >
-          {cart.isAdding ? 'Adding…' : 'Add to cart'}
-        </Button>
+        <AddToCartAction
+          isAdding={cart.isAdding}
+          onAdd={cart.add}
+          className="w-full"
+        />
       )}
       <p role="status" className="sr-only">
         {cart.announcement}

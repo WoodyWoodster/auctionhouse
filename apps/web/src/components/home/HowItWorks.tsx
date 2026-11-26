@@ -1,15 +1,20 @@
+import { PROBLEM_WINDOW_DAYS } from '@auctionhouse/domain'
+import { SECTION_TITLE_CLASS, SUBSECTION_TITLE_CLASS } from '#/lib/layout'
+import { SITE } from '#/lib/site'
+import { cn } from '#/lib/utils'
+
 const STEPS = [
   {
-    title: 'Add items from any seller',
-    detail: 'A guitar from one shop and a mug from another go in the same cart.',
+    title: 'Add finds from any shop',
+    detail: 'Everything goes in one cart, whoever is selling it.',
   },
   {
     title: 'Pay once',
-    detail: 'One total, one secure payment on a page hosted by Stripe.',
+    detail: 'You see one total, shipping included, before you pay.',
   },
   {
     title: 'Each seller ships to you',
-    detail: 'Sellers are paid after delivery, and you can report a problem.',
+    detail: `You are covered until it arrives: your payment is held, and you have ${PROBLEM_WINDOW_DAYS} days to tell us if something is wrong.`,
   },
 ] as const
 
@@ -17,28 +22,28 @@ const HEADING_ID = 'how-it-works-heading'
 
 export function HowItWorks() {
   return (
-    <section aria-labelledby={HEADING_ID} className="rounded-2xl bg-muted p-6 sm:p-10">
-      <h2
-        id={HEADING_ID}
-        className="font-display text-2xl font-bold tracking-tight sm:text-3xl"
-      >
-        One cart, many sellers
+    <section aria-labelledby={HEADING_ID}>
+      <h2 id={HEADING_ID} className={SECTION_TITLE_CLASS}>
+        How {SITE.name} works
       </h2>
-      <ol className="mt-6 grid gap-6 sm:grid-cols-3 sm:gap-10">
+      <ol className="mt-4 grid sm:mt-5 sm:grid-cols-3 sm:gap-8">
         {STEPS.map((step, index) => (
-          <li key={step.title} className="flex gap-4">
+          <li
+            key={step.title}
+            className="flex gap-4 border-t py-4 sm:flex-col sm:gap-2 sm:pb-0"
+          >
             <span
               aria-hidden="true"
-              className="flex size-9 shrink-0 items-center justify-center rounded-full bg-tag font-display text-lg font-bold text-tag-foreground"
+              className={cn(SUBSECTION_TITLE_CLASS, 'w-4 shrink-0 tabular-nums')}
             >
               {index + 1}
             </span>
-            <p className="leading-snug">
-              <span className="block font-semibold">{step.title}</span>
-              <span className="mt-1 block text-[0.9375rem] text-muted-foreground">
+            <div>
+              <h3 className={SUBSECTION_TITLE_CLASS}>{step.title}</h3>
+              <p className="mt-1 type-ui text-muted-foreground">
                 {step.detail}
-              </span>
-            </p>
+              </p>
+            </div>
           </li>
         ))}
       </ol>

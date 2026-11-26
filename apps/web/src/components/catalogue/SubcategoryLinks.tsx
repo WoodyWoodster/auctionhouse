@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router'
+import { ScrollRow } from '#/components/browse/ScrollRow'
 import { Button } from '#/components/ui/button'
 import type { Category } from '@auctionhouse/api-client'
 import { ROUTES } from '#/lib/site'
@@ -18,17 +19,17 @@ export function SubcategoryLinks({
 
   return (
     <nav aria-label={`Categories in ${parentName}`}>
-      <ul className="flex flex-wrap gap-2">
+      <ScrollRow>
         {categories.map((category) => (
-          <li key={category.id}>
-            <Button asChild variant="outline" size="lg" className="h-11 rounded-full px-5">
+          <li key={category.id} className="shrink-0">
+            <Button asChild variant="outline" size="sm">
               <Link to={ROUTES.category} params={{ _splat: category.id }}>
                 {category.name}
               </Link>
             </Button>
           </li>
         ))}
-      </ul>
+      </ScrollRow>
     </nav>
   )
 }

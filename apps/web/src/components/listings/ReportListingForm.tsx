@@ -109,19 +109,15 @@ export function ReportListingForm({
         <div className="flex flex-wrap gap-3">
           <Button
             type="submit"
-            size="lg"
             disabled={form.isSubmitting}
-            className="h-11 px-4"
           >
             {form.isSubmitting ? 'Sending…' : 'Send report'}
           </Button>
           <Button
             type="button"
             variant="outline"
-            size="lg"
             onClick={onCancel}
             disabled={form.isSubmitting}
-            className="h-11 px-4"
           >
             Cancel
           </Button>

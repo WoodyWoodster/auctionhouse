@@ -1,28 +1,41 @@
 import type { ReconciliationRun } from '@auctionhouse/api-client'
 import { AdminSection } from './AdminSection'
-import { ReconciliationRunCard } from './ReconciliationRunCard'
+import { AdminTable } from './AdminTable'
+import { ADMIN_SECTION } from './admin-sections'
+import {
+  RECONCILIATION_COLUMNS,
+  ReconciliationRunRow,
+} from './ReconciliationRunRow'
 
-function summary(runs: readonly ReconciliationRun[]): string {
-  if (runs.length === 0) {
-    return 'No reconciliation has run yet.'
-  }
-  const drifting = runs.filter((run) => run.driftCount > 0).length
-  return `Latest ${runs.length} comparisons of Stripe against the ledger, newest first. ${drifting} with drift.`
+const COUNT_NOTE = 'with drift'
+
+interface ReconciliationRunsProps {
+  runs: readonly ReconciliationRun[]
+  count: number
 }
 
-export function ReconciliationRuns({
-  runs,
-}: {
-  runs: readonly ReconciliationRun[]
-}) {
+export function ReconciliationRuns({ runs, count }: ReconciliationRunsProps) {
   return (
-    <AdminSection title="Reconciliation" summary={summary(runs)}>
+    <AdminSection
+      id={ADMIN_SECTION.reconciliation}
+      count={count}
+      countNote={COUNT_NOTE}
+      summary={
+        runs.length === 0
+          ? 'No reconciliation has run yet.'
+          : `Latest ${runs.length} comparisons of Stripe against the ledger, newest first.`
+      }
+    >
       {runs.length === 0 ? null : (
-        <ul className="rounded-md border">
+        <AdminTable
+          caption="Reconciliation runs"
+          columns={RECONCILIATION_COLUMNS}
+          className="min-w-3xl"
+        >
           {runs.map((run) => (
-            <ReconciliationRunCard key={run.id} run={run} />
+            <ReconciliationRunRow key={run.id} run={run} />
           ))}
-        </ul>
+        </AdminTable>
       )}
     </AdminSection>
   )

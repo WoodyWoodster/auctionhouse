@@ -1,7 +1,6 @@
 import { useRouter } from '@tanstack/react-router'
-import { FlagIcon } from 'lucide-react'
 import { useState } from 'react'
-import { Button } from '#/components/ui/button'
+import { Panel } from '#/components/common/Panel'
 import { signInSearch } from '#/lib/auth/redirect'
 import { useFocusRequest } from '#/lib/forms/use-focus-request'
 import {
@@ -10,6 +9,9 @@ import {
 } from '#/lib/marketplace/reports'
 import { ROUTES } from '#/lib/site'
 import { ReportListingForm } from './ReportListingForm'
+
+const TRIGGER_CLASS =
+  'inline-flex min-h-11 items-center rounded-sm type-small text-muted-foreground underline decoration-border-strong underline-offset-4 transition-colors hover:text-foreground hover:decoration-foreground sm:min-h-8'
 
 interface ReportListingProps {
   listingId: string
@@ -50,7 +52,7 @@ export function ReportListing({ listingId, isSignedIn }: ReportListingProps) {
         ref={result.targetRef}
         tabIndex={-1}
         role="status"
-        className="rounded-sm text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="rounded-sm type-ui text-muted-foreground"
       >
         {REPORT_OUTCOME_MESSAGE[outcome]}
       </p>
@@ -58,26 +60,22 @@ export function ReportListing({ listingId, isSignedIn }: ReportListingProps) {
   }
 
   return isOpen ? (
-    <section
-      aria-label="Report this listing"
-      className="rounded-2xl border bg-card p-5"
-    >
+    <Panel as="section" aria-label="Report this listing">
       <ReportListingForm
         listingId={listingId}
         onCancel={close}
         onFinished={finish}
       />
-    </section>
+    </Panel>
   ) : (
-    <Button
+    <button
       ref={trigger.targetRef}
-      variant="link"
+      type="button"
       onClick={open}
       aria-expanded={false}
-      className="h-11 self-center px-2 font-medium text-muted-foreground"
+      className={TRIGGER_CLASS}
     >
-      <FlagIcon aria-hidden="true" />
       Report this listing
-    </Button>
+    </button>
   )
 }

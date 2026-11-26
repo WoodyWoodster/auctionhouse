@@ -7,38 +7,40 @@ import {
 import {
   type BrowseFilters,
   type ListingSort,
-  onFirstPage,
   SORT_LABEL,
-  sortChoices,
 } from '@auctionhouse/api-client'
+import { cn } from '#/lib/utils'
+import { useSort } from './use-sort'
 
 interface SortSelectProps {
   filters: BrowseFilters
   current: ListingSort
   onApply: (filters: BrowseFilters) => void
+  className?: string
 }
 
-export function SortSelect({ filters, current, onApply }: SortSelectProps) {
+export function SortSelect({
+  filters,
+  current,
+  onApply,
+  className,
+}: SortSelectProps) {
   const id = useId()
-  const choices = sortChoices(filters)
-
-  function change(value: string) {
-    const sort = choices.find((choice) => choice === value)
-    if (sort !== undefined) {
-      onApply(onFirstPage({ ...filters, sort }))
-    }
-  }
+  const { choices, change } = useSort(filters, onApply)
 
   return (
-    <div className="flex items-center gap-2">
-      <Label htmlFor={id} className="font-normal whitespace-nowrap">
+    <div className={cn('flex shrink-0 items-center gap-2', className)}>
+      <Label
+        htmlFor={id}
+        className="font-normal whitespace-nowrap text-muted-foreground"
+      >
         Sort by
       </Label>
       <NativeSelect
         id={id}
         value={current}
         onChange={(event) => change(event.target.value)}
-        className="[&>select]:h-11 [&>select]:bg-card [&>select]:pl-3 [&>select]:text-base md:[&>select]:text-sm"
+        size="sm"
       >
         {choices.map((choice) => (
           <NativeSelectOption key={choice} value={choice}>

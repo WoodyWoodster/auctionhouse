@@ -1,126 +1,159 @@
 @import "tailwindcss";
-@import "@fontsource-variable/bricolage-grotesque/wght.css";
-@import "@fontsource-variable/figtree/wght.css";
+@import "@fontsource-variable/inter/opsz.css";
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 @custom-variant data-checked (&:where([data-state="checked"]));
 
 @font-face {
-  font-family: "Figtree Fallback";
+  font-family: "Inter Fallback";
   src: local("Arial"), local("Helvetica Neue"), local("Liberation Sans");
-  size-adjust: 101%;
-  ascent-override: 94%;
-  descent-override: 25%;
-  line-gap-override: 0%;
-}
-
-@font-face {
-  font-family: "Bricolage Fallback";
-  src: local("Arial"), local("Helvetica Neue"), local("Liberation Sans");
-  size-adjust: 106%;
-  ascent-override: 88%;
-  descent-override: 26%;
+  size-adjust: 107.48%;
+  ascent-override: 90.14%;
+  descent-override: 22.44%;
   line-gap-override: 0%;
 }
 
 :root {
   color-scheme: light;
-  --radius: 0.625rem;
   --background: #ffffff;
-  --foreground: #16233a;
+  --surface: #f7f8fa;
+  --raised: #ffffff;
+  --foreground: #191e27;
   --card: #ffffff;
-  --card-foreground: #16233a;
-  --primary: #0a6c57;
-  --primary-hover: #075745;
+  --card-foreground: #191e27;
+  --primary: #191e27;
+  --primary-hover: #2a303a;
   --primary-foreground: #ffffff;
-  --primary-soft: #e6f3ef;
-  --secondary: #eef1f4;
-  --secondary-foreground: #16233a;
-  --muted: #f4f6f8;
-  --muted-foreground: #54617a;
-  --accent: #f4f6f8;
-  --accent-foreground: #16233a;
-  --destructive: #b42318;
-  --border: #e2e6eb;
-  --border-strong: #cdd3db;
-  --input: #7c8798;
-  --ring: #0a6c57;
-  --tag: #f5b83d;
-  --tag-foreground: #3a2a05;
-  --tag-soft: #fdf3dc;
-  --shadow-color: 22 35 58;
+  --secondary: #eef0f3;
+  --secondary-foreground: #191e27;
+  --muted: #f7f8fa;
+  --muted-foreground: #58606d;
+  --subtle: #687180;
+  --accent: #f7f8fa;
+  --accent-foreground: #191e27;
+  --mat: #eef0f3;
+  --mat-foreground: #a0a7b4;
+  --border: #e1e4e9;
+  --border-strong: #cbd0d8;
+  --input: #858e9c;
+  --ring: #1b5fc1;
+  --brand: #a8123e;
+  --brand-hover: #8a0e32;
+  --brand-foreground: #ffffff;
+  --brand-soft: #fbedf1;
+  --brand-text: #a8123e;
+  --success: #0b7a4b;
+  --warning: #a85b00;
+  --destructive: #c4320a;
+  --info: #1b5fc1;
+  --star: #e8a317;
+  --shadow-color: 14 18 24;
+  --shadow-key-alpha: 0.06;
+  --shadow-overlay-alpha: 0.12;
+  --shadow-dialog-alpha: 0.16;
 }
 
 [data-theme="dark"] {
   color-scheme: dark;
-  --background: #0f1620;
-  --foreground: #e9eef4;
-  --card: #17202c;
-  --card-foreground: #e9eef4;
-  --primary: #4fd1ae;
-  --primary-hover: #6fdcbf;
-  --primary-foreground: #05241c;
-  --primary-soft: #14332d;
-  --secondary: #1f2a38;
-  --secondary-foreground: #e9eef4;
-  --muted: #1b2532;
-  --muted-foreground: #a6b2c3;
-  --accent: #1f2a38;
-  --accent-foreground: #e9eef4;
-  --destructive: #ff9585;
-  --border: #2a3645;
-  --border-strong: #3a4859;
-  --input: #74839a;
-  --ring: #4fd1ae;
-  --tag: #f5b83d;
-  --tag-foreground: #3a2a05;
-  --tag-soft: #3a2f14;
+  --background: #0e1218;
+  --surface: #151a22;
+  --raised: #1d232d;
+  --foreground: #f3f5f8;
+  --card: #151a22;
+  --card-foreground: #f3f5f8;
+  --primary: #f3f5f8;
+  --primary-hover: #e1e4e9;
+  --primary-foreground: #0e1218;
+  --secondary: #1d232d;
+  --secondary-foreground: #f3f5f8;
+  --muted: #151a22;
+  --muted-foreground: #b3bac5;
+  --subtle: #8f97a4;
+  --accent: #1d232d;
+  --accent-foreground: #f3f5f8;
+  --mat: #1d232d;
+  --mat-foreground: #687180;
+  --border: #2a303a;
+  --border-strong: #414854;
+  --input: #687180;
+  --ring: #7fb2ff;
+  --brand: #c92458;
+  --brand-hover: #b01c4b;
+  --brand-foreground: #ffffff;
+  --brand-soft: #3a0f1c;
+  --brand-text: #ff8fab;
+  --success: #3fcf8e;
+  --warning: #f5b14c;
+  --destructive: #ff8a65;
+  --info: #7fb2ff;
+  --star: #f2b84b;
   --shadow-color: 0 0 0;
+  --shadow-key-alpha: 0.4;
+  --shadow-overlay-alpha: 0.4;
+  --shadow-dialog-alpha: 0.4;
 }
 
 @theme inline {
   --font-sans:
-    "Figtree Variable", "Figtree Fallback", ui-sans-serif, system-ui,
-    sans-serif;
-  --font-display:
-    "Bricolage Grotesque Variable", "Bricolage Fallback", ui-sans-serif,
-    system-ui, sans-serif;
+    "Inter Variable", "Inter Fallback", ui-sans-serif, system-ui, sans-serif;
+
   --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
   --color-primary: var(--primary);
   --color-primary-hover: var(--primary-hover);
   --color-primary-foreground: var(--primary-foreground);
-  --color-primary-soft: var(--primary-soft);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
+  --color-subtle: var(--subtle);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
+  --color-mat: var(--mat);
+  --color-mat-foreground: var(--mat-foreground);
   --color-border: var(--border);
   --color-border-strong: var(--border-strong);
   --color-input: var(--input);
+  --color-control: var(--input);
   --color-ring: var(--ring);
-  --color-tag: var(--tag);
-  --color-tag-foreground: var(--tag-foreground);
-  --color-tag-soft: var(--tag-soft);
-  --radius-sm: calc(var(--radius) * 0.5);
-  --radius-md: calc(var(--radius) * 0.75);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.5);
-  --radius-2xl: calc(var(--radius) * 2);
-  --shadow-control:
-    0 1px 1px rgb(var(--shadow-color) / 0.04),
-    0 1px 2px rgb(var(--shadow-color) / 0.06);
-  --shadow-card:
-    0 1px 2px rgb(var(--shadow-color) / 0.05),
-    0 4px 12px -2px rgb(var(--shadow-color) / 0.07);
-  --shadow-raised:
-    0 2px 4px rgb(var(--shadow-color) / 0.05),
-    0 18px 40px -12px rgb(var(--shadow-color) / 0.22);
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-text: var(--brand-text);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-destructive: var(--destructive);
+  --color-info: var(--info);
+  --color-star: var(--star);
+
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-2xl: 12px;
+  --radius-3xl: 12px;
+  --radius-4xl: 12px;
+
+  --shadow-overlay:
+    0 2px 4px rgb(var(--shadow-color) / var(--shadow-key-alpha)),
+    0 8px 24px -4px rgb(var(--shadow-color) / var(--shadow-overlay-alpha));
+  --shadow-dialog:
+    0 4px 8px rgb(var(--shadow-color) / var(--shadow-key-alpha)),
+    0 24px 48px -12px rgb(var(--shadow-color) / var(--shadow-dialog-alpha));
+  --shadow-sticky-bottom:
+    0 -1px 0 var(--border),
+    0 -4px 12px rgb(var(--shadow-color) / var(--shadow-key-alpha));
+
+  --ease-out: cubic-bezier(0.25, 1, 0.5, 1);
+  --default-transition-duration: 100ms;
+  --default-transition-timing-function: cubic-bezier(0.25, 1, 0.5, 1);
+
   --animate-progress: progress 1.1s ease-in-out infinite;
 
   @keyframes progress {
@@ -147,19 +180,36 @@
     background-color: var(--background);
     color: var(--foreground);
     font-family: var(--font-sans);
-    font-variant-numeric: tabular-nums;
-    line-height: 1.55;
+    font-variant-numeric: lining-nums;
+    line-height: 1.5;
+  }
+
+  b,
+  strong {
+    font-weight: 600;
+  }
+
+  th {
+    font-weight: 500;
   }
 
   ::selection {
-    background-color: var(--tag);
-    color: var(--tag-foreground);
+    background-color: color-mix(in srgb, var(--ring) 22%, transparent);
   }
 }
 
 :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
+}
+
+:where(
+    [data-slot="input"],
+    [data-slot="textarea"],
+    [data-slot="native-select"]
+  ):focus-visible {
+  outline-offset: -1px;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--ring) 25%, transparent);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -171,6 +221,111 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+@utility type-display {
+  font-size: 2rem;
+  line-height: 2.25rem;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+
+  @media (width >= 40rem) {
+    font-size: 3rem;
+    line-height: 3.25rem;
+  }
+}
+
+@utility type-title-xl {
+  font-size: 1.5rem;
+  line-height: 1.875rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+
+  @media (width >= 40rem) {
+    font-size: 2rem;
+    line-height: 2.375rem;
+  }
+}
+
+@utility type-title-lg {
+  font-size: 1.25rem;
+  line-height: 1.625rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+
+  @media (width >= 40rem) {
+    font-size: 1.5rem;
+    line-height: 1.875rem;
+  }
+}
+
+@utility type-title-md {
+  font-size: 1.125rem;
+  line-height: 1.625rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+@utility type-title-sm {
+  font-size: 1rem;
+  line-height: 1.5rem;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+@utility type-body-lg {
+  font-size: 1.125rem;
+  line-height: 1.75rem;
+  letter-spacing: 0;
+}
+
+@utility type-body {
+  font-size: 1rem;
+  line-height: 1.5rem;
+  letter-spacing: 0;
+}
+
+@utility type-ui {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  letter-spacing: 0;
+}
+
+@utility type-small {
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+  letter-spacing: 0;
+}
+
+@utility type-caption {
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+
+@utility type-price-lg {
+  font-size: 1.75rem;
+  line-height: 2rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+@utility type-price-md {
+  font-size: 1.125rem;
+  line-height: 1.625rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+@utility type-price {
+  font-size: 1rem;
+  line-height: 1.25rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums lining-nums;
 }
 
 @utility scrollbar-none {
