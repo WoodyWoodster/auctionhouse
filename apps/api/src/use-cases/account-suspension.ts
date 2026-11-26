@@ -7,8 +7,8 @@ import {
 	findAccountStrikes,
 	listAccountsToReview,
 	listPendingCheckouts,
+	listSuspensionRefundsDue,
 	listSuspensionsForUsers,
-	listUnshippedSubOrdersOfSuspendedSellers,
 	openSuspension,
 	type SuspensionRecord,
 } from "@auctionhouse/db";
@@ -105,7 +105,7 @@ export async function refundUnshippedOrdersOfSuspendedSellers(
 ): Promise<UnshippedRefunds> {
 	const refundedSubOrderIds: string[] = [];
 	let failed = 0;
-	for (const subOrderId of await listUnshippedSubOrdersOfSuspendedSellers(db, onlyUserId)) {
+	for (const subOrderId of await listSuspensionRefundsDue(db, onlyUserId)) {
 		try {
 			await refundSubOrder(db, payments, subOrderId);
 			refundedSubOrderIds.push(subOrderId);

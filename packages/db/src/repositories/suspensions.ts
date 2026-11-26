@@ -21,6 +21,10 @@ export function hasActiveSuspension(userId: PgColumn | SQL): SQL {
 	)`;
 }
 
+function hasEverBeenSuspended(userId: PgColumn | SQL): SQL {
+	return sql`exists (select 1 from ${accountSuspension} where ${accountSuspension.userId} = ${userId})`;
+}
+
 function listingsOf(userId: string): SQL {
 	return sql`${listing.sellerId} in (select ${seller.id} from ${seller} where ${seller.userId} = ${userId})`;
 }
@@ -150,24 +154,19 @@ export async function listSuspensionsForUsers(db: Database, userIds: readonly st
 		.orderBy(desc(accountSuspension.createdAt));
 }
 
-export async function listUnshippedSubOrdersOfSuspendedSellers(
-	db: Database,
-	onlyUserId?: string,
-): Promise<string[]> {
-	const unshipped = or(
-		eq(subOrder.status, SubOrderStatus.Paid),
-		and(eq(subOrder.status, SubOrderStatus.Refunding), isNull(subOrder.shippedAt)),
+export async function listSuspensionRefundsDue(db: Database, onlyUserId?: string): Promise<string[]> {
+	const notYetRefunded = and(eq(subOrder.status, SubOrderStatus.Paid), hasActiveSuspension(seller.userId));
+	const refundStarted = and(
+		eq(subOrder.status, SubOrderStatus.Refunding),
+		isNull(subOrder.shippedAt),
+		hasEverBeenSuspended(seller.userId),
 	);
 	const rows = await db
 		.select({ id: subOrder.id })
 		.from(subOrder)
 		.innerJoin(seller, eq(seller.id, subOrder.sellerId))
 		.where(
-			and(
-				unshipped,
-				hasActiveSuspension(seller.userId),
-				onlyUserId === undefined ? undefined : eq(seller.userId, onlyUserId),
-			),
+			and(or(notYetRefunded, refundStarted), onlyUserId === undefined ? undefined : eq(seller.userId, onlyUserId)),
 		);
 	return rows.map((row) => row.id);
 }

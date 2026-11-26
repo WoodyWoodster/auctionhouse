@@ -443,6 +443,39 @@ describe("a suspended seller's orders", () => {
 		});
 	});
 
+	it("finishes a refund that failed at suspension even when the suspension is lifted before the retry", async () => {
+		await sale(async (s) => {
+			await s.pay();
+			s.payments.failNextRefund = true;
+			await s.suspendSeller();
+			expect(await s.status()).toBe(SubOrderStatus.Refunding);
+			await s.liftSeller();
+
+			const { sent, mailer } = outbox();
+			await refundSuspendedSellerOrders(s.db, s.payments, mailer, BASE_URL);
+
+			expect(await s.status()).toBe(SubOrderStatus.Refunded);
+			expect(s.payments.refunds.filter((refund) => refund.chargeId === `ch_fake_${s.orderId}`)).toEqual([
+				expect.objectContaining({ amountMinorUnits: PRICE + SHIPPING }),
+			]);
+			expect(sent.filter((message) => message.to === `${s.buyerId}@example.com`)).toHaveLength(1);
+		});
+	});
+
+	it("leaves a paid order with the seller once the suspension is lifted, so they can ship it", async () => {
+		await sale(async (s) => {
+			await s.suspendSeller();
+			await s.pay();
+			await s.liftSeller();
+
+			await refundSuspendedSellerOrders(s.db, s.payments, null, BASE_URL);
+
+			expect(await s.status()).toBe(SubOrderStatus.Paid);
+			await s.ship();
+			expect(await s.status()).toBe(SubOrderStatus.Shipped);
+		});
+	});
+
 	it("refunds a payment that completes after the seller was suspended", async () => {
 		await sale(async (s) => {
 			await s.suspendSeller();
