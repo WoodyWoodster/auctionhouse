@@ -1,4 +1,4 @@
-import { listReconciliationRuns } from "@auctionhouse/db";
+import { listReconciliationRuns, listSellersInDebt } from "@auctionhouse/db";
 import { PROBLEM_REPORT_LIMITS } from "@auctionhouse/domain";
 import { zValidator } from "@hono/zod-validator";
 import { Hono } from "hono";
@@ -84,6 +84,9 @@ export const fulfilmentRoutes = new Hono<AppEnv>()
 	)
 	.get("/admin/reconciliation", primaryDatabase, requireUser, requireAdmin, async (c) =>
 		c.json({ runs: await listReconciliationRuns(c.var.db, RECONCILIATION_HISTORY) }),
+	)
+	.get("/admin/seller-debts", primaryDatabase, requireUser, requireAdmin, async (c) =>
+		c.json({ debts: await listSellersInDebt(c.var.db) }),
 	)
 	.get("/admin/funnel", primaryDatabase, requireUser, requireAdmin, async (c) =>
 		c.json({ funnel: await reviewFunnel(c.var.db, new Date()) }),

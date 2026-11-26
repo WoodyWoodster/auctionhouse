@@ -1,5 +1,7 @@
 import {
+	claimPayout,
 	type Database,
+	findDebtRecovery,
 	findSellerById,
 	findSellerByUserId,
 	findSubOrderContext,
@@ -12,14 +14,15 @@ import {
 } from "@auctionhouse/db";
 import {
 	canTransition,
+	debtRecoveryLedgerId,
 	DeliverySource,
 	DisputeStatus,
 	LedgerEntryType,
 	SubOrderStatus,
-	transferReversalLedgerId,
 } from "@auctionhouse/domain";
 import { UseCaseError, UseCaseErrorCode } from "./errors";
 import type { CarrierDelivery, CarrierTracking, PaymentsGateway, PayoutScheduler } from "./ports";
+import { takeBackPayout } from "./take-back-payout";
 
 async function requireSubOrder(db: Database, subOrderId: string): Promise<SubOrderContext> {
 	const context = await findSubOrderContext(db, subOrderId);
@@ -223,6 +226,26 @@ export async function releaseHeldPayout(db: Database, payments: PaymentsGateway,
 	await payOutSubOrder(db, payments, subOrderId);
 }
 
+async function claimOrResumePayout(db: Database, { subOrder, order }: SubOrderContext, payoutKey: string): Promise<number> {
+	const ledgerId = debtRecoveryLedgerId(payoutKey);
+	if (subOrder.status === SubOrderStatus.PayingOut) {
+		return (await findDebtRecovery(db, ledgerId)) ?? 0;
+	}
+	const keptMinorUnits = await claimPayout(db, {
+		sellerId: subOrder.sellerId,
+		orderId: order.id,
+		subOrderId: subOrder.id,
+		currency: order.currency,
+		payoutMinorUnits: subOrder.sellerTransferMinorUnits,
+		ledgerId,
+		recordNothingKept: false,
+	});
+	if (keptMinorUnits === undefined) {
+		throw new UseCaseError(UseCaseErrorCode.SubOrderWrongState);
+	}
+	return keptMinorUnits;
+}
+
 export async function payOutSubOrder(db: Database, payments: PaymentsGateway, subOrderId: string): Promise<void> {
 	const context = await requireSubOrder(db, subOrderId);
 	const { subOrder, order } = context;
@@ -239,26 +262,25 @@ export async function payOutSubOrder(db: Database, payments: PaymentsGateway, su
 	}
 	const chargeId = requireChargeId(context);
 
-	if (!resuming) {
-		const claimed = await transitionSubOrder(db, subOrder.id, SubOrderStatus.Delivered, SubOrderStatus.PayingOut);
-		if (!claimed) {
-			throw new UseCaseError(UseCaseErrorCode.SubOrderWrongState);
-		}
-	}
+	const payoutKey = `payout:${subOrder.id}`;
+	const keptMinorUnits = await claimOrResumePayout(db, context, payoutKey);
+	const amountMinorUnits = subOrder.sellerTransferMinorUnits - keptMinorUnits;
 
 	const existing = resuming
 		? await payments.findTransfer({ orderId: order.id, stripeAccountId: seller.stripeAccountId })
 		: null;
 	const transferId =
 		existing ??
-		(await payments.transfer({
-			stripeAccountId: seller.stripeAccountId,
-			amountMinorUnits: subOrder.sellerTransferMinorUnits,
-			currency: order.currency,
-			orderId: order.id,
-			chargeId,
-			idempotencyKey: `payout:${subOrder.id}`,
-		}));
+		(amountMinorUnits > 0
+			? await payments.transfer({
+					stripeAccountId: seller.stripeAccountId,
+					amountMinorUnits,
+					currency: order.currency,
+					orderId: order.id,
+					chargeId,
+					idempotencyKey: payoutKey,
+				})
+			: null);
 
 	const moved = await transitionSubOrder(db, subOrder.id, SubOrderStatus.PayingOut, SubOrderStatus.PaidOut, {
 		stripeTransferId: transferId,
@@ -270,16 +292,18 @@ export async function payOutSubOrder(db: Database, payments: PaymentsGateway, su
 			throw new Error(`sub-order ${subOrder.id} has transfer ${transferId} but is ${current.subOrder.status}`);
 		}
 	}
-	await insertLedgerEntries(db, [
-		{
-			orderId: order.id,
-			subOrderId: subOrder.id,
-			type: LedgerEntryType.Transfer,
-			currency: order.currency,
-			amountMinorUnits: -subOrder.sellerTransferMinorUnits,
-			stripeObjectId: transferId,
-		},
-	]);
+	if (transferId) {
+		await insertLedgerEntries(db, [
+			{
+				orderId: order.id,
+				subOrderId: subOrder.id,
+				type: LedgerEntryType.Transfer,
+				currency: order.currency,
+				amountMinorUnits: -amountMinorUnits,
+				stripeObjectId: transferId,
+			},
+		]);
+	}
 	await enforcePayoutBlock(db, payments, subOrderId);
 }
 
@@ -300,42 +324,16 @@ export function payoutBlockOf(order: SubOrderContext["order"]): PayoutBlock | nu
 	return order.disputeStatus === DisputeStatus.Inquiry ? PayoutBlock.Hold : null;
 }
 
-async function reversePayout(
-	db: Database,
-	payments: PaymentsGateway,
-	order: SubOrderContext["order"],
-	subOrder: SubOrderContext["subOrder"],
-): Promise<void> {
-	if (!subOrder.stripeTransferId || subOrder.payoutReversedAt) {
-		return;
-	}
-	const reversalId = await payments.reverseTransfer({
-		transferId: subOrder.stripeTransferId,
-		amountMinorUnits: subOrder.sellerTransferMinorUnits,
-		idempotencyKey: `payout-reversal:${subOrder.stripeTransferId}`,
-	});
-	await updateSubOrder(db, subOrder.id, { payoutReversedAt: new Date() });
-	await insertLedgerEntries(db, [
-		{
-			orderId: order.id,
-			subOrderId: subOrder.id,
-			type: LedgerEntryType.TransferReversal,
-			currency: order.currency,
-			amountMinorUnits: subOrder.sellerTransferMinorUnits,
-			stripeObjectId: transferReversalLedgerId(subOrder.stripeTransferId, reversalId),
-		},
-	]);
-}
-
 export async function enforcePayoutBlock(db: Database, payments: PaymentsGateway, subOrderId: string): Promise<void> {
-	const { order, subOrder } = await requireSubOrder(db, subOrderId);
+	const context = await requireSubOrder(db, subOrderId);
+	const { order, subOrder } = context;
 	const block = payoutBlockOf(order);
 	if (block === null || block === PayoutBlock.Hold) {
 		return;
 	}
 	const entries: NewLedgerEntry[] = [];
 
-	await reversePayout(db, payments, order, subOrder);
+	await takeBackPayout(db, payments, context);
 
 	if (block !== PayoutBlock.Void) {
 		return;
@@ -378,11 +376,12 @@ export async function refundSubOrder(db: Database, payments: PaymentsGateway, su
 		}
 	}
 
-	const { subOrder, order } = await requireSubOrder(db, subOrderId);
+	const refunding = await requireSubOrder(db, subOrderId);
+	const { subOrder, order } = refunding;
 	const gross = subOrder.itemsMinorUnits + subOrder.shippingMinorUnits;
 	const entries: NewLedgerEntry[] = [];
 
-	await reversePayout(db, payments, order, subOrder);
+	await takeBackPayout(db, payments, refunding);
 
 	const latest = await requireSubOrder(db, subOrderId);
 	if (latest.order.disputeStatus === DisputeStatus.Lost || latest.subOrder.status !== SubOrderStatus.Refunding) {

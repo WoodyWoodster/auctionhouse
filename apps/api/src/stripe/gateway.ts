@@ -1,6 +1,6 @@
 import { type ProviderTransaction, type ShippingAddress, transferReversalSource } from "@auctionhouse/domain";
-import type Stripe from "stripe";
-import type { PaymentsGateway, ProviderRefund } from "../use-cases/ports";
+import Stripe from "stripe";
+import type { PaymentsGateway, ProviderRefund, ProviderReversal } from "../use-cases/ports";
 
 const CAPABILITY_ACTIVE = "active";
 const RECIPIENT_CONFIGURATION = "configuration.recipient";
@@ -11,6 +11,8 @@ const MILLISECONDS_PER_SECOND = 1000;
 const BALANCE_PAGE_SIZE = 100;
 const REFUND_PAGE_SIZE = 100;
 const REFUND_SUCCEEDED = "succeeded";
+const REVERSAL_PAGE_SIZE = 100;
+const BALANCE_INSUFFICIENT = "balance_insufficient";
 const TRANSFER_REVERSAL_TRANSACTION = "transfer_refund";
 
 type SellerCountry = NonNullable<NonNullable<Stripe.V2.Core.AccountCreateParams["identity"]>["country"]>;
@@ -31,6 +33,18 @@ function readShippingAddress(details: CollectedShipping | null): ShippingAddress
 		postalCode: address.postal_code,
 		country: address.country,
 	};
+}
+
+function refusedForBalance(error: unknown): boolean {
+	return error instanceof Stripe.errors.StripeError && error.code === BALANCE_INSUFFICIENT;
+}
+
+async function listReversals(stripe: Stripe, transferId: string): Promise<ProviderReversal[]> {
+	const reversals: ProviderReversal[] = [];
+	for await (const reversal of stripe.transfers.listReversals(transferId, { limit: REVERSAL_PAGE_SIZE })) {
+		reversals.push({ id: reversal.id, amountMinorUnits: reversal.amount });
+	}
+	return reversals;
 }
 
 export function createStripeGateway(stripe: Stripe): PaymentsGateway {
@@ -167,17 +181,16 @@ export function createStripeGateway(stripe: Stripe): PaymentsGateway {
 					{ amount: amountMinorUnits },
 					{ idempotencyKey },
 				);
-				return reversal.id;
+				return [{ id: reversal.id, amountMinorUnits: reversal.amount }];
 			} catch (error) {
-				const transfer = await stripe.transfers.retrieve(transferId);
-				const existing = transfer.reversals.data[0];
-				if (transfer.reversed && existing) {
-					return existing.id;
+				const reversals = await listReversals(stripe, transferId);
+				const reversedMinorUnits = reversals.reduce((sum, reversal) => sum + reversal.amountMinorUnits, 0);
+				if (reversedMinorUnits >= amountMinorUnits || refusedForBalance(error)) {
+					return reversals;
 				}
 				throw error;
 			}
 		},
-
 
 		async findOrderIdForCharge(chargeId) {
 			const charge = await stripe.charges.retrieve(chargeId);

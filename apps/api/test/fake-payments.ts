@@ -1,9 +1,10 @@
-import type { ProviderTransaction, ShippingAddress } from "@auctionhouse/domain";
+import { type ProviderTransaction, type ShippingAddress, transferReversalSource } from "@auctionhouse/domain";
 import type {
 	CheckoutRequest,
 	CheckoutResult,
 	PaymentsGateway,
 	ProviderRefund,
+	ProviderReversal,
 	RefundRequest,
 	TransferRequest,
 	TransferReversalRequest,
@@ -31,9 +32,15 @@ export interface FakePayments extends PaymentsGateway {
 	failNextRefund: boolean;
 	failNextTransfer: boolean;
 	loseNextTransferResponse: boolean;
+	reversibleMinorUnits: number | null;
 	balanceTransactions: ProviderTransaction[];
 	dashboardRefunds: ProviderRefund[];
 	pay(sessionId: string, override?: Partial<CheckoutResult>): void;
+	settledTransactions(): ProviderTransaction[];
+}
+
+function movement(sourceId: string, amountMinorUnits: number, id = `txn_${sourceId}`): ProviderTransaction {
+	return { id, sourceId, amountMinorUnits, feeMinorUnits: 0 };
 }
 
 export function fakePayments(): FakePayments {
@@ -43,6 +50,7 @@ export function fakePayments(): FakePayments {
 	const expired: string[] = [];
 	const transfers: TransferRequest[] = [];
 	const reversals: TransferReversalRequest[] = [];
+	const reversed = new Map<string, ProviderReversal[]>();
 	const results = new Map<string, CheckoutResult>();
 
 	return {
@@ -57,6 +65,7 @@ export function fakePayments(): FakePayments {
 		failNextRefund: false,
 		failNextTransfer: false,
 		loseNextTransferResponse: false,
+		reversibleMinorUnits: null,
 		balanceTransactions: [],
 		dashboardRefunds: [],
 
@@ -125,11 +134,18 @@ export function fakePayments(): FakePayments {
 			return made ? `tr_fake_${made.idempotencyKey}` : null;
 		},
 		async transfer(request) {
+			if (request.amountMinorUnits <= 0) {
+				throw new Error("a transfer must move a positive amount");
+			}
 			if (this.failNextTransfer) {
 				this.failNextTransfer = false;
 				throw new Error("payment provider unavailable");
 			}
-			if (!transfers.some((made) => made.idempotencyKey === request.idempotencyKey)) {
+			const made = transfers.find((transfer) => transfer.idempotencyKey === request.idempotencyKey);
+			if (made && made.amountMinorUnits !== request.amountMinorUnits) {
+				throw new Error("idempotency key reused with a different amount");
+			}
+			if (!made) {
 				transfers.push(request);
 			}
 			if (this.loseNextTransferResponse) {
@@ -139,10 +155,15 @@ export function fakePayments(): FakePayments {
 			return `tr_fake_${request.idempotencyKey}`;
 		},
 		async reverseTransfer(request) {
-			if (!reversals.some((made) => made.idempotencyKey === request.idempotencyKey)) {
-				reversals.push(request);
+			const settled = reversed.get(request.transferId);
+			if (settled) {
+				return settled;
 			}
-			return `trr_fake_${request.idempotencyKey}`;
+			reversals.push(request);
+			const amountMinorUnits = Math.min(request.amountMinorUnits, this.reversibleMinorUnits ?? request.amountMinorUnits);
+			const outcome = amountMinorUnits > 0 ? [{ id: `trr_fake_${request.idempotencyKey}`, amountMinorUnits }] : [];
+			reversed.set(request.transferId, outcome);
+			return outcome;
 		},
 		async findOrderIdForCharge(chargeId) {
 			return [...results.values()].find((result) => result.chargeId === chargeId)?.orderId ?? null;
@@ -163,6 +184,19 @@ export function fakePayments(): FakePayments {
 				shippingAddress: FAKE_SHIPPING_ADDRESS,
 				...override,
 			});
+		},
+		settledTransactions() {
+			const charged = [...results.values()].flatMap((result) =>
+				result.chargeId ? [movement(result.chargeId, result.amountTotalMinorUnits)] : [],
+			);
+			const sent = transfers.map((made) => movement(`tr_fake_${made.idempotencyKey}`, -made.amountMinorUnits));
+			const takenBack = [...reversed].flatMap(([transferId, outcome]) =>
+				outcome.map((reversal) =>
+					movement(transferReversalSource(transferId), reversal.amountMinorUnits, `txn_${reversal.id}`),
+				),
+			);
+			const refunded = refunds.map((made) => movement(`re_fake_${made.idempotencyKey}`, -made.amountMinorUnits));
+			return [...charged, ...sent, ...takenBack, ...refunded];
 		},
 	};
 }
