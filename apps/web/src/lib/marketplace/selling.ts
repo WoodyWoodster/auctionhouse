@@ -96,6 +96,8 @@ const PUBLISH_MESSAGES: ApiMessages = {
 }
 
 const EDIT_MESSAGES: ApiMessages = {
+  [API_ERROR.stockReserved]:
+    'A buyer is paying for this item right now, so the stock cannot go that low. Nothing was changed. Try again in a few minutes.',
   [API_ERROR.listingNotOnSale]:
     'This listing has sold or been removed, so it can no longer be changed.',
   [API_ERROR.listingNotFound]: 'This listing no longer exists.',
@@ -139,7 +141,7 @@ export interface ListingChanges {
   title: string
   description: string
   priceMinorUnits: number
-  quantity: number
+  quantity?: number
 }
 
 export function editListing(listingId: string, changes: ListingChanges) {

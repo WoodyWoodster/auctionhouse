@@ -6,6 +6,7 @@ export const API_ERROR = {
   listingNotFound: 'listing_not_found',
   listingNotDraft: 'listing_not_draft',
   listingNotOnSale: 'listing_not_on_sale',
+  stockReserved: 'stock_reserved',
   listingUnavailable: 'listing_unavailable',
   categoryNotFound: 'category_not_found',
   conditionGradeInvalid: 'condition_grade_invalid',

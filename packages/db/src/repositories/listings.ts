@@ -204,7 +204,7 @@ export interface ListingDetails {
 	readonly title: string;
 	readonly description: string;
 	readonly priceMinorUnits: number;
-	readonly quantity: number;
+	readonly quantity?: number | undefined;
 }
 
 export async function updateListingDetails(
@@ -218,7 +218,7 @@ export async function updateListingDetails(
 			title: details.title,
 			description: details.description,
 			priceMinorUnits: details.priceMinorUnits,
-			quantity: details.quantity,
+			...(details.quantity === undefined ? {} : { quantity: details.quantity }),
 		})
 		.where(and(eq(listing.id, listingId), inArray(listing.status, [ListingStatus.Draft, ListingStatus.Active])))
 		.returning();

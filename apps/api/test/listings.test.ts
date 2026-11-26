@@ -182,6 +182,15 @@ describe("listings", () => {
 		const stock = await env.LISTING.get(env.LISTING.idFromName(draft.id)).status();
 		expect(stock.available).toBe(4);
 
+		const stub = env.LISTING.get(env.LISTING.idFromName(draft.id));
+		await stub.hold({ holdId: "edit-hold", cartId: "edit-cart", quantity: 3, ttlMs: 60_000 });
+		const tooLow = await client.request(`/api/listings/${draft.id}`, { method: "PATCH", body: { ...changes, title: "Renamed anyway", quantity: 2 } });
+		expect(tooLow.status).toBe(409);
+		expect(await tooLow.json()).toEqual({ error: "stock_reserved" });
+		const { quantity: _unchanged, ...textOnly } = changes;
+		expect((await client.request(`/api/listings/${draft.id}`, { method: "PATCH", body: textOnly })).status).toBe(200);
+		expect(await stub.status()).toEqual({ quantity: 4, held: 3, available: 1 });
+
 		await client.request(`/api/listings/${draft.id}/withdraw`, { method: "POST" });
 		const afterRemoval = await client.request(`/api/listings/${draft.id}`, { method: "PATCH", body: changes });
 		expect(afterRemoval.status).toBe(409);

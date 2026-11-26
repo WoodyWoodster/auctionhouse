@@ -65,6 +65,24 @@ export class ListingDO extends DurableObject<Env> {
 		return this.readStatus(Date.now());
 	}
 
+	async restock(quantity: number): Promise<ListingStatus | null> {
+		if (!Number.isSafeInteger(quantity) || quantity < 0) {
+			throw new RangeError("quantity must be a non-negative integer");
+		}
+		const now = Date.now();
+		const status = this.ctx.storage.transactionSync((): ListingStatus | null => {
+			if (quantity < this.readStatus(now).held) {
+				return null;
+			}
+			this.ctx.storage.sql.exec("UPDATE stock SET quantity = ? WHERE id = 1", quantity);
+			return this.readStatus(now);
+		});
+		if (status !== null) {
+			this.tellWatchers();
+		}
+		return status;
+	}
+
 	async hold(request: HoldRequest): Promise<HoldResult> {
 		assertPositiveInteger(request.quantity, "quantity");
 		assertPositiveInteger(request.ttlMs, "ttlMs");

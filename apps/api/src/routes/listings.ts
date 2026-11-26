@@ -46,7 +46,7 @@ const editBody = z.object({
 	title: z.string().trim().min(3).max(120),
 	description: z.string().trim().min(1).max(5000),
 	priceMinorUnits: z.number().int().positive().max(MAX_PRICE_MINOR_UNITS),
-	quantity: z.number().int().positive().max(999),
+	quantity: z.number().int().positive().max(999).optional(),
 });
 
 const browseQuery = z.object({

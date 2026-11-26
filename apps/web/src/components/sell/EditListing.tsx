@@ -41,11 +41,12 @@ export function EditListing({ listing }: { listing: GradedSellerListing }) {
       if (priceMinorUnits === null) {
         return INVALID_PRICE_MESSAGE
       }
+      const quantity = Number(values.quantity)
       const result = await editListing(listing.id, {
         title: values.title.trim(),
         description: values.description.trim(),
         priceMinorUnits,
-        quantity: Number(values.quantity),
+        ...(quantity === listing.quantity ? {} : { quantity }),
       })
       if (!result.ok) {
         await router.invalidate()
