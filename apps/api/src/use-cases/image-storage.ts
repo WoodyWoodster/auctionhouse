@@ -1,7 +1,7 @@
 import { IMAGE_VARIANT_WIDTHS, type ImageVariantWidth } from "@auctionhouse/domain";
 
 const IMAGE_KEY_PREFIX = "listings";
-const VARIANT_KEY_PREFIX = "variants";
+const VARIANT_KEY_PREFIX = "variants/q75";
 
 export const VariantFormat = {
 	Avif: { extension: "avif", contentType: "image/avif" },

@@ -6,7 +6,7 @@ import {
 	MAX_IMAGE_BYTES,
 	MAX_IMAGES_PER_LISTING,
 	MIN_IMAGE_LONG_EDGE,
-	readImageDimensions,
+	detectImageFormat, readImageDimensions,
 	TraderStatus,
 } from "@auctionhouse/domain";
 import { env } from "cloudflare:test";
@@ -296,7 +296,22 @@ describe("resized photos", () => {
 
 		const served = await anonymous(imageVariantPath(image.url, 1280), { headers: ACCEPTS_WEBP });
 
-		expect(readImageDimensions(await bytesOf(served), ImageFormat.Webp)).toEqual({ width: 900, height: 1200 });
+		const bytes = await bytesOf(served);
+		const format = detectImageFormat(bytes);
+		expect(format && readImageDimensions(bytes, format)).toEqual({ width: 900, height: 1200 });
+	});
+
+	it("serves the original when re-encoding would make the file bigger, labelled with its real type", async () => {
+		const { client, listingId } = await sellerWithDraft("Cam");
+		const original = await pngOfSize(900, 1200);
+		const image = await uploadPhoto(client, listingId, original);
+
+		const served = await anonymous(imageVariantPath(image.url, 1280), { headers: ACCEPTS_WEBP });
+		const bytes = await bytesOf(served);
+
+		expect(bytes.byteLength).toBeLessThanOrEqual(original.byteLength);
+		expect(served.headers.get("content-type")).toBe(detectImageFormat(bytes)?.contentType);
+		expect(served.headers.get("cache-control")).toBe(IMMUTABLE);
 	});
 
 	it("keeps a resized photo, so it is served again without resizing", async () => {

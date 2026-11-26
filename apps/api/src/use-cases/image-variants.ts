@@ -4,6 +4,7 @@ import { imageStorageKey, VariantFormat, variantStorageKey } from "./image-stora
 
 const FALLBACK_CONTENT_TYPE = "application/octet-stream";
 const RESIZE_FIT = "scale-down";
+const VARIANT_QUALITY = 75;
 const NEGOTIATION_ORDER = [VariantFormat.Avif, VariantFormat.Webp] as const;
 
 export interface ImageVariantRequest {
@@ -25,17 +26,22 @@ export function negotiateVariantFormat(acceptHeader: string | undefined): Varian
 	return NEGOTIATION_ORDER.find((format) => accepted.includes(format.contentType)) ?? VariantFormat.Jpeg;
 }
 
+interface ResizedImage {
+	readonly bytes: ArrayBuffer;
+	readonly contentType: string;
+}
+
 async function resize(
 	resizer: ImagesBinding,
 	source: ArrayBuffer,
 	request: ImageVariantRequest,
-): Promise<ArrayBuffer | undefined> {
+): Promise<ResizedImage | undefined> {
 	try {
 		const result = await resizer
 			.input(new Blob([source]).stream())
 			.transform({ width: request.width, fit: RESIZE_FIT })
-			.output({ format: request.format.contentType });
-		return await new Response(result.image()).arrayBuffer();
+			.output({ format: request.format.contentType, quality: VARIANT_QUALITY });
+		return { bytes: await new Response(result.image()).arrayBuffer(), contentType: result.contentType() };
 	} catch (error) {
 		console.warn(
 			JSON.stringify({
@@ -58,7 +64,12 @@ export async function loadImageVariant(
 	const variantKey = variantStorageKey(request.listingId, request.fileName, request.width, request.format);
 	const [exists, stored] = await Promise.all([bucket.head(originalKey), bucket.get(variantKey)]);
 	if (exists && stored) {
-		return { body: stored.body, contentType: request.format.contentType, etag: stored.httpEtag, resized: true };
+		return {
+			body: stored.body,
+			contentType: stored.httpMetadata?.contentType ?? request.format.contentType,
+			etag: stored.httpEtag,
+			resized: true,
+		};
 	}
 	await stored?.body.cancel();
 	const original = exists && (await bucket.get(originalKey));
@@ -67,17 +78,15 @@ export async function loadImageVariant(
 	}
 
 	const source = await original.arrayBuffer();
+	const originalType = original.httpMetadata?.contentType ?? FALLBACK_CONTENT_TYPE;
 	const resized = await resize(resizer, source, request);
 	if (!resized) {
-		return {
-			body: source,
-			contentType: original.httpMetadata?.contentType ?? FALLBACK_CONTENT_TYPE,
-			etag: original.httpEtag,
-			resized: false,
-		};
+		return { body: source, contentType: originalType, etag: original.httpEtag, resized: false };
 	}
-	const saved = await bucket.put(variantKey, resized, {
-		httpMetadata: { contentType: request.format.contentType },
+	const smallest =
+		resized.bytes.byteLength < source.byteLength ? resized : { bytes: source, contentType: originalType };
+	const saved = await bucket.put(variantKey, smallest.bytes, {
+		httpMetadata: { contentType: smallest.contentType },
 	});
-	return { body: resized, contentType: request.format.contentType, etag: saved.httpEtag, resized: true };
+	return { body: smallest.bytes, contentType: smallest.contentType, etag: saved.httpEtag, resized: true };
 }
