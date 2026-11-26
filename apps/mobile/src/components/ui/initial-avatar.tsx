@@ -1,21 +1,23 @@
-import { Text, View } from 'react-native'
-import { useTypeface } from '@/theme/fonts'
-import { AVATAR_SIZE, FONT_SIZE, RADIUS } from '@/theme/tokens'
+import { View } from 'react-native'
+import { AVATAR_SIZE, RADIUS } from '@/theme/tokens'
 import { useTheme } from '@/theme/use-theme'
+import { AppText, type TextVariant } from './app-text'
 
-const INITIAL_SIZE = {
-  md: FONT_SIZE.lead,
-  lg: FONT_SIZE.display,
-} as const
+type AvatarSize = keyof typeof AVATAR_SIZE
+
+const INITIAL_VARIANT: Record<AvatarSize, TextVariant> = {
+  sm: 'caption',
+  md: 'body',
+  lg: 'titleLg',
+}
 
 interface InitialAvatarProps {
   name: string
-  size?: keyof typeof AVATAR_SIZE
+  size?: AvatarSize
 }
 
 export function InitialAvatar({ name, size = 'md' }: InitialAvatarProps) {
   const theme = useTheme()
-  const typeface = useTypeface()
   return (
     <View
       accessibilityElementsHidden
@@ -23,21 +25,20 @@ export function InitialAvatar({ name, size = 'md' }: InitialAvatarProps) {
       style={{
         width: AVATAR_SIZE[size],
         height: AVATAR_SIZE[size],
-        borderRadius: RADIUS.pill,
+        borderRadius: RADIUS.full,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: theme.primarySoft,
+        backgroundColor: theme.secondary,
       }}
     >
-      <Text
+      <AppText
+        variant={INITIAL_VARIANT[size]}
+        weight="semibold"
+        accessibilityRole="text"
         allowFontScaling={false}
-        style={[
-          typeface('display'),
-          { fontSize: INITIAL_SIZE[size], color: theme.primary },
-        ]}
       >
         {name.trim().charAt(0).toUpperCase()}
-      </Text>
+      </AppText>
     </View>
   )
 }

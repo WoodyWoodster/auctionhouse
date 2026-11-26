@@ -1,66 +1,38 @@
 import { Text, type TextProps, type TextStyle } from 'react-native'
-import { type FontWeightName, useTypeface } from '@/theme/fonts'
-import { FONT_SIZE } from '@/theme/tokens'
+import { useTypeface } from '@/theme/fonts'
+import {
+  type FontWeightName,
+  type Theme,
+  TYPE,
+  type TypeName,
+} from '@/theme/tokens'
 import { useTheme } from '@/theme/use-theme'
 
-interface VariantSpec {
-  style: TextStyle
-  weight: FontWeightName
-  isHeading?: boolean
-}
+export type TextVariant = TypeName
 
-const DISPLAY_TRACKING = -0.4
-
-const VARIANT = {
-  body: { style: { fontSize: FONT_SIZE.body, lineHeight: 24 }, weight: 'regular' },
-  detail: { style: { fontSize: FONT_SIZE.detail, lineHeight: 21 }, weight: 'regular' },
-  small: { style: { fontSize: FONT_SIZE.small, lineHeight: 20 }, weight: 'regular' },
-  caption: { style: { fontSize: FONT_SIZE.caption, lineHeight: 18 }, weight: 'regular' },
-  label: { style: { fontSize: FONT_SIZE.body, lineHeight: 22 }, weight: 'semibold' },
-  lead: { style: { fontSize: FONT_SIZE.lead, lineHeight: 26 }, weight: 'regular' },
-  heading: {
-    style: {
-      fontSize: FONT_SIZE.heading,
-      lineHeight: 25,
-      letterSpacing: DISPLAY_TRACKING,
-    },
-    weight: 'display',
-    isHeading: true,
-  },
-  title: {
-    style: {
-      fontSize: FONT_SIZE.title,
-      lineHeight: 29,
-      letterSpacing: DISPLAY_TRACKING,
-    },
-    weight: 'display',
-    isHeading: true,
-  },
-  display: {
-    style: {
-      fontSize: FONT_SIZE.display,
-      lineHeight: 33,
-      letterSpacing: DISPLAY_TRACKING * 2,
-    },
-    weight: 'display',
-    isHeading: true,
-  },
-} as const satisfies Record<string, VariantSpec>
-
-export type TextVariant = keyof typeof VARIANT
+const HEADING_VARIANTS: ReadonlySet<TextVariant> = new Set<TextVariant>([
+  'display',
+  'titleXl',
+  'titleLg',
+  'titleMd',
+  'titleSm',
+])
 
 const TONE = {
   default: 'foreground',
   muted: 'mutedForeground',
-  primary: 'primary',
+  subtle: 'subtle',
+  brand: 'brandText',
+  success: 'success',
+  warning: 'warning',
   destructive: 'destructive',
+  info: 'info',
   onPrimary: 'primaryForeground',
-  onTag: 'tagForeground',
-  onTagSoft: 'tagSoftForeground',
-} as const
+  onBrand: 'brandForeground',
+} as const satisfies Record<string, keyof Theme>
 export type TextTone = keyof typeof TONE
 
-const TABULAR: TextStyle = { fontVariant: ['tabular-nums'] }
+const TABULAR: TextStyle = { fontVariant: ['tabular-nums', 'lining-nums'] }
 const CENTERED: TextStyle = { textAlign: 'center' }
 
 interface AppTextProps extends TextProps {
@@ -82,14 +54,16 @@ export function AppText({
 }: AppTextProps) {
   const theme = useTheme()
   const typeface = useTypeface()
-  const spec: VariantSpec = VARIANT[variant]
+  const { weight: defaultWeight, ...metrics } = TYPE[variant]
   return (
     <Text
-      {...(spec.isHeading === true ? { accessibilityRole: 'header' as const } : {})}
+      {...(HEADING_VARIANTS.has(variant)
+        ? { accessibilityRole: 'header' as const }
+        : {})}
       {...rest}
       style={[
-        spec.style,
-        typeface(weight ?? spec.weight),
+        metrics,
+        typeface(weight ?? defaultWeight),
         { color: theme[TONE[tone]] },
         tabular ? TABULAR : null,
         centered ? CENTERED : null,

@@ -39,26 +39,20 @@ export function AmountList({ currency, rows }: AmountListProps) {
                 ? {
                     borderTopWidth: HAIRLINE,
                     borderTopColor: theme.border,
-                    paddingTop: SPACE.sm,
-                    marginTop: SPACE.xxs,
+                    paddingTop: SPACE.md,
+                    marginTop: SPACE.xs + SPACE.xxs,
                   }
                 : null,
             ]}
           >
             <AppText
-              variant={isTotal ? 'body' : 'detail'}
+              variant={isTotal ? 'priceMd' : 'ui'}
               tone={isTotal ? 'default' : 'muted'}
-              weight={isTotal ? 'bold' : 'regular'}
               style={{ flexShrink: 1 }}
             >
               {row.label}
             </AppText>
-            <AppText
-              variant={isTotal ? 'lead' : 'detail'}
-              weight={isTotal ? 'bold' : 'medium'}
-              tabular
-              selectable
-            >
+            <AppText variant={isTotal ? 'priceMd' : 'ui'} tabular selectable>
               {amount}
             </AppText>
           </View>

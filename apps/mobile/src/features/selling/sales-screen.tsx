@@ -1,15 +1,18 @@
 import { FlatList, RefreshControl } from 'react-native'
+import { AppText } from '@/components/ui/app-text'
 import {
   EmptyState,
   ErrorState,
   LoadingState,
 } from '@/components/ui/screen-state'
+import { AUTH_INTENT } from '@/features/auth/auth-intent'
 import { SignInPrompt } from '@/features/auth/sign-in-prompt'
 import { AUTH_STATUS, useAuth } from '@/features/auth/use-auth'
 import { failureOf } from '@/lib/api/http'
-import { SPACE } from '@/theme/tokens'
+import { LAYOUT, SPACE } from '@/theme/tokens'
 import { useTheme } from '@/theme/use-theme'
 import { SaleCard } from './sale-card'
+import { salesSummary } from './seller-summary'
 import { useSellerSales } from './selling'
 
 export function SalesScreen() {
@@ -23,6 +26,7 @@ export function SalesScreen() {
         icon="truck"
         title="Sign in to see your sales"
         message="Sales, delivery addresses and payouts appear here."
+        intent={AUTH_INTENT.sell}
       />
     )
   }
@@ -45,18 +49,31 @@ export function SalesScreen() {
       contentInsetAdjustmentBehavior="automatic"
       keyboardShouldPersistTaps="handled"
       style={{ backgroundColor: theme.background }}
-      contentContainerStyle={{ padding: SPACE.lg, gap: SPACE.md, flexGrow: 1 }}
+      contentContainerStyle={{
+        padding: LAYOUT.gutter,
+        gap: SPACE.md,
+        flexGrow: 1,
+      }}
       refreshControl={
         <RefreshControl
           refreshing={sales.isRefetching}
           onRefresh={() => void sales.refetch()}
-          tintColor={theme.primary}
+          tintColor={theme.mutedForeground}
         />
       }
+      {...(sales.data.length === 0
+        ? {}
+        : {
+            ListHeaderComponent: (
+              <AppText variant="ui" tone="muted" tabular>
+                {salesSummary(sales.data)}
+              </AppText>
+            ),
+          })}
       ListEmptyComponent={
         <EmptyState
           icon="truck"
-          title="No sales yet."
+          title="No sales yet"
           message="When a buyer pays for one of your listings, it appears here with the address to ship to."
         />
       }

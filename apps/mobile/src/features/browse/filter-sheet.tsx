@@ -1,60 +1,75 @@
 import {
   type BrowseFilters,
+  type CatalogueAttribute,
   type ConditionGrade,
   countNarrowingFilters,
-  type FilterGroup,
+  describeTotal,
   formatAttributeValue,
-  NO_FILTERS,
-  SORT_LABEL,
-  sortChoices,
   toggleValue,
+  type Vertical,
 } from '@auctionhouse/api-client'
-import { useState } from 'react'
-import { Modal, ScrollView, View } from 'react-native'
-import { AppText } from '@/components/ui/app-text'
+import { useMemo, useState } from 'react'
 import { Button, BUTTON_SIZE, BUTTON_VARIANT } from '@/components/ui/button'
 import { CHOICE_MODE, ChoiceList } from '@/components/ui/choice-list'
-import { Notice } from '@/components/ui/notice'
-import { TextField } from '@/components/ui/text-field'
-import { HAIRLINE, SPACE } from '@/theme/tokens'
-import { useTheme } from '@/theme/use-theme'
-import { validatePriceRange } from './browse-query'
+import {
+  departmentOptions,
+  usefulGrades,
+  withoutNarrowingFilters,
+} from './browse-facets'
+import {
+  type BrowseScope,
+  toFilterGroups,
+  validatePriceRange,
+} from './browse-query'
+import { DepartmentFacet } from './department-facet'
+import { PriceFields } from './price-fields'
+import { useBrowse } from './queries'
+import { Sheet, SheetLayout } from './sheet'
+import { useSettled } from './use-settled'
 
-const DEFAULT_SORT = 'default'
-const DEFAULT_SORT_LABEL = 'Default order'
+const PREVIEW_DELAY_MS = 300
+const SHOW_RESULTS = 'Show results'
 
 interface FilterSheetProps {
   visible: boolean
+  scope: BrowseScope
   filters: BrowseFilters
   grades: readonly ConditionGrade[]
-  filterGroups: readonly FilterGroup[]
+  definitions: readonly CatalogueAttribute[]
+  departments: readonly Vertical[]
+  onDepartment: (verticalId: string, filters: BrowseFilters) => void
   onApply: (filters: BrowseFilters) => void
   onClose: () => void
 }
 
 export function FilterSheet(props: FilterSheetProps) {
   return (
-    <Modal
-      visible={props.visible}
-      animationType="slide"
-      presentationStyle="pageSheet"
-      onRequestClose={props.onClose}
-    >
-      {props.visible ? <FilterForm {...props} /> : null}
-    </Modal>
+    <Sheet visible={props.visible} onClose={props.onClose}>
+      <FilterForm {...props} />
+    </Sheet>
   )
 }
 
 function FilterForm({
+  scope,
   filters,
   grades,
-  filterGroups,
+  definitions,
+  departments,
+  onDepartment,
   onApply,
   onClose,
 }: FilterSheetProps) {
-  const theme = useTheme()
   const [draft, setDraft] = useState(filters)
   const [error, setError] = useState<string | null>(null)
+  const settled = useSettled(draft, PREVIEW_DELAY_MS)
+  const canPreview = validatePriceRange(settled) === null
+  const preview = useBrowse(scope, settled, canPreview)
+  const result = preview.data?.pages[0]
+  const groups = useMemo(
+    () => toFilterGroups(result?.facets ?? [], definitions, draft.attributes),
+    [result, definitions, draft.attributes],
+  )
 
   function apply() {
     const problem = validatePriceRange(draft)
@@ -66,133 +81,82 @@ function FilterForm({
 
   function clear() {
     setError(null)
-    setDraft({ ...NO_FILTERS, query: draft.query })
+    setDraft(withoutNarrowingFilters(draft))
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.background }}>
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          paddingHorizontal: SPACE.lg,
-          paddingTop: SPACE.lg,
-          paddingBottom: SPACE.sm,
-          borderBottomWidth: HAIRLINE,
-          borderBottomColor: theme.border,
-        }}
-      >
-        <AppText variant="title">Filter and sort</AppText>
-        <Button label="Close" variant={BUTTON_VARIANT.plain} onPress={onClose} />
-      </View>
-      <ScrollView
-        contentContainerStyle={{ padding: SPACE.lg, gap: SPACE.xl }}
-        keyboardShouldPersistTaps="handled"
-      >
+    <SheetLayout
+      title="Filter"
+      onClose={onClose}
+      footer={
+        <>
+          {countNarrowingFilters(draft) === 0 ? null : (
+            <Button
+              label="Clear all"
+              size={BUTTON_SIZE.lg}
+              variant={BUTTON_VARIANT.quiet}
+              onPress={clear}
+            />
+          )}
+          <Button
+            label={
+              result === undefined || !canPreview
+                ? SHOW_RESULTS
+                : `Show ${describeTotal(result.total)}`
+            }
+            size={BUTTON_SIZE.lg}
+            onPress={apply}
+            style={{ flex: 1 }}
+          />
+        </>
+      }
+    >
+      <DepartmentFacet
+        options={departmentOptions(departments, result)}
+        onSelect={(verticalId) => onDepartment(verticalId, draft)}
+      />
+      {usefulGrades(grades, draft.grades).length === 0 ? null : (
         <ChoiceList
-          label="Sort by"
-          mode={CHOICE_MODE.single}
-          choices={[
-            { value: DEFAULT_SORT, label: DEFAULT_SORT_LABEL },
-            ...sortChoices(draft).map((sort) => ({
-              value: sort,
-              label: SORT_LABEL[sort],
-            })),
-          ]}
-          selected={[draft.sort ?? DEFAULT_SORT]}
+          label="Condition"
+          mode={CHOICE_MODE.multiple}
+          choices={grades.map((grade) => ({
+            value: grade.id,
+            label: grade.label,
+          }))}
+          selected={draft.grades}
+          onToggle={(value) =>
+            setDraft({ ...draft, grades: toggleValue(draft.grades, value) })
+          }
+        />
+      )}
+      <PriceFields
+        minPrice={draft.minPrice}
+        maxPrice={draft.maxPrice}
+        error={error}
+        onChange={(range) => setDraft({ ...draft, ...range })}
+      />
+      {groups.map((group) => (
+        <ChoiceList
+          key={group.key}
+          label={group.label}
+          mode={CHOICE_MODE.multiple}
+          choices={group.options.map((option) => ({
+            value: option.value,
+            label: formatAttributeValue(group, option.value),
+            detail: String(option.count),
+          }))}
+          selected={draft.attributes[group.key] ?? []}
           onToggle={(value) =>
             setDraft({
               ...draft,
-              sort: sortChoices(draft).find((sort) => sort === value) ?? null,
+              attributes: {
+                ...draft.attributes,
+                [group.key]: toggleValue(draft.attributes[group.key] ?? [], value),
+              },
             })
           }
         />
-        <View style={{ gap: SPACE.md }}>
-          <AppText variant="heading">Price</AppText>
-          <TextField
-            label="Lowest price, in dollars"
-            value={draft.minPrice}
-            onChangeText={(minPrice) => setDraft({ ...draft, minPrice })}
-            keyboardType="decimal-pad"
-            placeholder="Any"
-          />
-          <TextField
-            label="Highest price, in dollars"
-            value={draft.maxPrice}
-            onChangeText={(maxPrice) => setDraft({ ...draft, maxPrice })}
-            keyboardType="decimal-pad"
-            placeholder="Any"
-          />
-          <Notice message={error} />
-        </View>
-        {grades.length === 0 ? null : (
-          <ChoiceList
-            label="Condition"
-            mode={CHOICE_MODE.multiple}
-            choices={grades.map((grade) => ({
-              value: grade.id,
-              label: grade.label,
-            }))}
-            selected={draft.grades}
-            onToggle={(value) =>
-              setDraft({ ...draft, grades: toggleValue(draft.grades, value) })
-            }
-          />
-        )}
-        {filterGroups.map((group) => (
-          <ChoiceList
-            key={group.key}
-            label={group.label}
-            mode={CHOICE_MODE.multiple}
-            choices={group.options.map((option) => ({
-              value: option.value,
-              label: formatAttributeValue(group, option.value),
-              detail: String(option.count),
-            }))}
-            selected={draft.attributes[group.key] ?? []}
-            onToggle={(value) =>
-              setDraft({
-                ...draft,
-                attributes: {
-                  ...draft.attributes,
-                  [group.key]: toggleValue(
-                    draft.attributes[group.key] ?? [],
-                    value,
-                  ),
-                },
-              })
-            }
-          />
-        ))}
-      </ScrollView>
-      <View
-        style={{
-          flexDirection: 'row',
-          gap: SPACE.md,
-          padding: SPACE.lg,
-          paddingBottom: SPACE.xl,
-          borderTopWidth: HAIRLINE,
-          borderTopColor: theme.border,
-          backgroundColor: theme.card,
-          boxShadow: theme.shadowRaised,
-        }}
-      >
-        <Button
-          label="Clear all"
-          size={BUTTON_SIZE.lg}
-          variant={BUTTON_VARIANT.outline}
-          onPress={clear}
-          disabled={countNarrowingFilters(draft) === 0 && draft.sort === null}
-          style={{ flex: 1 }}
-        />
-        <Button
-          label="Show results"
-          size={BUTTON_SIZE.lg}
-          onPress={apply}
-          style={{ flex: 1 }}
-        />
-      </View>
-    </View>
+      ))}
+    </SheetLayout>
   )
 }

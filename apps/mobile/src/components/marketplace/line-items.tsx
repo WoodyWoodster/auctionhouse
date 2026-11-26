@@ -7,7 +7,7 @@ export function LineItems({ lines }: { lines: readonly OrderLine[] }) {
   return (
     <View style={{ gap: SPACE.xxs }}>
       {lines.map((line) => (
-        <AppText key={line.id} variant="label">
+        <AppText key={line.id} weight="medium">
           {line.quantity === 1 ? line.title : `${line.title} (${line.quantity})`}
         </AppText>
       ))}

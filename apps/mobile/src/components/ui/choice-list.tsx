@@ -1,5 +1,5 @@
 import { Pressable, View } from 'react-native'
-import { ICON_SIZE, MIN_TOUCH_TARGET, RADIUS, SPACE } from '@/theme/tokens'
+import { HAIRLINE, ICON_SIZE, MIN_TOUCH_TARGET, RADIUS, SPACE } from '@/theme/tokens'
 import { useTheme } from '@/theme/use-theme'
 import { AppText } from './app-text'
 import { Icon } from './icon'
@@ -21,9 +21,8 @@ interface ChoiceListProps {
   onToggle: (value: string) => void
 }
 
-const MARK_SIZE = 24
-const MARK_BORDER = 2
-const RADIO_DOT_SIZE = 10
+const MARK_SIZE = 20
+const RADIO_DOT_SIZE = 8
 
 export function ChoiceList({
   label,
@@ -40,7 +39,7 @@ export function ChoiceList({
       accessibilityLabel={label}
       style={{ gap: SPACE.xs }}
     >
-      <AppText variant="heading">{label}</AppText>
+      <AppText variant="titleSm">{label}</AppText>
       {choices.map((choice) => {
         const isSelected = selected.includes(choice.value)
         return (
@@ -65,10 +64,10 @@ export function ChoiceList({
               style={{
                 width: MARK_SIZE,
                 height: MARK_SIZE,
-                borderRadius: isSingle ? RADIUS.pill : RADIUS.sm,
-                borderWidth: MARK_BORDER,
-                borderColor: isSelected ? theme.primary : theme.input,
-                backgroundColor: isSelected ? theme.primary : theme.card,
+                borderRadius: isSingle ? RADIUS.full : RADIUS.sm,
+                borderWidth: HAIRLINE,
+                borderColor: isSelected ? theme.primary : theme.controlBorder,
+                backgroundColor: isSelected ? theme.primary : theme.background,
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
@@ -78,7 +77,7 @@ export function ChoiceList({
                   style={{
                     width: RADIO_DOT_SIZE,
                     height: RADIO_DOT_SIZE,
-                    borderRadius: RADIUS.pill,
+                    borderRadius: RADIUS.full,
                     backgroundColor: theme.primaryForeground,
                   }}
                 />
@@ -91,7 +90,7 @@ export function ChoiceList({
                 />
               ) : null}
             </View>
-            <AppText weight={isSelected ? 'semibold' : 'regular'} style={{ flex: 1 }}>
+            <AppText weight={isSelected ? 'medium' : 'regular'} style={{ flex: 1 }}>
               {choice.label}
             </AppText>
             {choice.detail === undefined ? null : (

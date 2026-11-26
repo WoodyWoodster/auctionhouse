@@ -2,6 +2,8 @@ import { unreadLabel } from '@auctionhouse/api-client'
 import { NativeTabs } from 'expo-router/native-tabs'
 import { useAccount } from '@/features/account/queries'
 import { useCart } from '@/features/cart/queries'
+import { useTypeface } from '@/theme/fonts'
+import { FONT_WEIGHT } from '@/theme/tokens'
 import { useTheme } from '@/theme/use-theme'
 
 const MAX_BADGE = 99
@@ -19,17 +21,26 @@ function cartLabel(count: number): string {
 
 export default function TabsLayout() {
   const theme = useTheme()
+  const typeface = useTypeface()
   const cartCount = useCart().data?.itemCount ?? 0
   const unreadCount = useAccount().data?.unreadConversations ?? 0
 
   return (
     <NativeTabs
-      tintColor={theme.primary}
-      iconColor={{ default: theme.mutedForeground, selected: theme.primary }}
-      backgroundColor={theme.card}
-      indicatorColor={theme.primarySoft}
-      badgeBackgroundColor={theme.tag}
-      badgeTextColor={theme.tagForeground}
+      tintColor={theme.foreground}
+      iconColor={{ default: theme.subtle, selected: theme.foreground }}
+      labelStyle={{
+        default: { ...typeface(FONT_WEIGHT.medium), color: theme.subtle },
+        selected: { ...typeface(FONT_WEIGHT.semibold), color: theme.foreground },
+      }}
+      backgroundColor={theme.background}
+      shadowColor={theme.border}
+      disableTransparentOnScrollEdge
+      disableIndicator
+      indicatorColor={theme.background}
+      rippleColor={theme.secondary}
+      badgeBackgroundColor={theme.primary}
+      badgeTextColor={theme.primaryForeground}
     >
       <NativeTabs.Trigger name="(home)" accessibilityLabel="Home">
         <NativeTabs.Trigger.Icon

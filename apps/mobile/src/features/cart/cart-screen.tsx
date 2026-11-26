@@ -1,22 +1,28 @@
 import { useRouter } from 'expo-router'
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { RefreshControl, ScrollView, View } from 'react-native'
+import { AppText } from '@/components/ui/app-text'
 import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
 import { Notice } from '@/components/ui/notice'
 import {
   EmptyState,
   ErrorState,
   LoadingState,
 } from '@/components/ui/screen-state'
+import { Separator } from '@/components/ui/separator'
 import { SignInPrompt } from '@/features/auth/sign-in-prompt'
 import { AUTH_STATUS, useAuth } from '@/features/auth/use-auth'
 import { failureOf } from '@/lib/api/http'
-import { SPACE } from '@/theme/tokens'
+import { LAYOUT, SPACE } from '@/theme/tokens'
 import { useTheme } from '@/theme/use-theme'
 import { CartSellerGroup } from './cart-seller-group'
 import { CartSummary } from './cart-summary'
+import { itemCountLabel, sellerCountLabel } from './count-label'
 import { useCart, useRemoveFromCart } from './queries'
-import { StickyPayBar } from './sticky-pay-bar'
+import { StickyCheckoutBar } from './sticky-checkout-bar'
+
+const CART_PURPOSE = 'Items from any seller go here, and you pay for them together.'
 
 export function CartScreen() {
   const theme = useTheme()
@@ -31,7 +37,7 @@ export function CartScreen() {
       <SignInPrompt
         icon="cart"
         title="Sign in to use your cart"
-        message="Add items from any seller and pay for them all at once."
+        message={CART_PURPOSE}
       />
     )
   }
@@ -51,9 +57,9 @@ export function CartScreen() {
       <EmptyState
         icon="cart"
         title="Your cart is empty."
-        message="Add items from any seller and pay for them all at once."
+        message={CART_PURPOSE}
         action={
-          <Button label="Browse listings" onPress={() => router.navigate('/')} />
+          <Button label="Start shopping" onPress={() => router.navigate('/')} />
         }
       />
     )
@@ -69,7 +75,7 @@ export function CartScreen() {
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{
-          padding: SPACE.lg,
+          padding: LAYOUT.gutter,
           paddingBottom: SPACE.xxl,
           gap: SPACE.lg,
         }}
@@ -81,18 +87,26 @@ export function CartScreen() {
           />
         }
       >
+        <AppText variant="ui" tone="muted" tabular>
+          {itemCountLabel(cart.data.itemCount)} from{' '}
+          {sellerCountLabel(cart.data.groups.length)}
+        </AppText>
         <Notice message={remove.error} />
-        {cart.data.groups.map((group) => (
-          <CartSellerGroup
-            key={group.sellerId}
-            group={group}
-            removingListingId={removingListingId}
-            onRemove={onRemove}
-          />
-        ))}
+        <Card style={{ padding: 0, gap: 0, overflow: 'hidden' }}>
+          {cart.data.groups.map((group, index) => (
+            <Fragment key={group.sellerId}>
+              {index === 0 ? null : <Separator />}
+              <CartSellerGroup
+                group={group}
+                removingListingId={removingListingId}
+                onRemove={onRemove}
+              />
+            </Fragment>
+          ))}
+        </Card>
         <CartSummary cart={cart.data} />
       </ScrollView>
-      <StickyPayBar cart={cart.data} />
+      <StickyCheckoutBar cart={cart.data} />
     </View>
   )
 }

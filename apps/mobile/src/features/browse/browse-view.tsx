@@ -6,28 +6,27 @@ import {
   countNarrowingFilters,
   describeTotal,
   gradeListings,
-  hasCriteria,
-  NO_FILTERS,
-  SORT_LABEL,
+  type Vertical,
 } from '@auctionhouse/api-client'
 import { type ReactElement, useMemo, useState } from 'react'
-import { View } from 'react-native'
-import { AppText } from '@/components/ui/app-text'
-import { Button, BUTTON_VARIANT } from '@/components/ui/button'
-import {
-  EmptyState,
-  ErrorState,
-  LoadingState,
-} from '@/components/ui/screen-state'
+import { ErrorState, LoadingState } from '@/components/ui/screen-state'
 import { failureOf } from '@/lib/api/http'
-import { SPACE } from '@/theme/tokens'
-import { type BrowseScope, toFilterGroups } from './browse-query'
+import { BrowseEmpty } from './browse-empty'
+import { showsTools, withoutNarrowingFilters } from './browse-facets'
+import type { BrowseScope } from './browse-query'
+import { BrowseToolbar } from './browse-toolbar'
 import { FilterSheet } from './filter-sheet'
 import { ListingList } from './listing-list'
 import { useBrowse } from './queries'
+import { SortSheet } from './sort-sheet'
 
 const NO_GRADES: readonly ConditionGrade[] = []
 const NO_DEFINITIONS: readonly CatalogueAttribute[] = []
+const NO_DEPARTMENTS: readonly Vertical[] = []
+const UPDATING = 'Updating listings'
+
+const PANEL = { none: 'none', filter: 'filter', sort: 'sort' } as const
+type Panel = (typeof PANEL)[keyof typeof PANEL]
 
 interface BrowseViewProps {
   catalogue: Catalogue
@@ -38,11 +37,7 @@ interface BrowseViewProps {
   grades?: readonly ConditionGrade[]
   definitions?: readonly CatalogueAttribute[]
   emptyTitle?: string
-}
-
-function filterButtonLabel(filters: BrowseFilters): string {
-  const count = countNarrowingFilters(filters)
-  return count === 0 ? 'Filter and sort' : `Filter and sort (${count})`
+  onDepartment?: (verticalId: string, filters: BrowseFilters) => void
 }
 
 export function BrowseView({
@@ -53,9 +48,10 @@ export function BrowseView({
   header = null,
   grades = NO_GRADES,
   definitions = NO_DEFINITIONS,
-  emptyTitle = 'Nothing is listed here yet.',
+  emptyTitle = 'No listings here yet',
+  onDepartment,
 }: BrowseViewProps) {
-  const [isFiltering, setIsFiltering] = useState(false)
+  const [panel, setPanel] = useState<Panel>(PANEL.none)
   const browse = useBrowse(scope, filters)
   const first = browse.data?.pages[0]
   const listings = useMemo(
@@ -66,10 +62,24 @@ export function BrowseView({
       ),
     [catalogue, browse.data],
   )
-  const filterGroups = useMemo(
-    () => toFilterGroups(first?.facets ?? [], definitions, filters.attributes),
-    [first, definitions, filters.attributes],
-  )
+
+  const hasTools = first !== undefined && showsTools(filters, first.total)
+
+  function close() {
+    setPanel(PANEL.none)
+  }
+
+  function apply(next: BrowseFilters) {
+    close()
+    onFiltersChange(next)
+  }
+
+  function summary(): string {
+    if (first === undefined || first.total === 0) {
+      return ''
+    }
+    return browse.isPlaceholderData ? UPDATING : describeTotal(first.total)
+  }
 
   function emptyState(): ReactElement {
     if (browse.isPending) {
@@ -83,21 +93,12 @@ export function BrowseView({
         />
       )
     }
-    return hasCriteria(filters) ? (
-      <EmptyState
-        icon="filter"
-        title="No listings match."
-        message="Try fewer filters or a different search."
-        action={
-          <Button
-            label="Clear filters"
-            variant={BUTTON_VARIANT.outline}
-            onPress={() => onFiltersChange({ ...NO_FILTERS, query: filters.query })}
-          />
-        }
+    return (
+      <BrowseEmpty
+        filters={filters}
+        fallbackTitle={emptyTitle}
+        onClearFilters={() => onFiltersChange(withoutNarrowingFilters(filters))}
       />
-    ) : (
-      <EmptyState icon="tag" title={emptyTitle} />
     )
   }
 
@@ -109,61 +110,49 @@ export function BrowseView({
         onRefresh={() => void browse.refetch()}
         isLoadingMore={browse.isFetchingNextPage}
         onEndReached={() => {
-          if (browse.hasNextPage && !browse.isFetchingNextPage) {
+          if (
+            browse.hasNextPage &&
+            !browse.isFetchingNextPage &&
+            !browse.isPlaceholderData
+          ) {
             void browse.fetchNextPage()
           }
         }}
         empty={emptyState()}
-        header={
-          <View style={{ gap: SPACE.lg }}>
-            {header}
-            <View
-              style={{
-                flexDirection: 'row',
-                flexWrap: 'wrap',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: SPACE.sm,
-              }}
-            >
-              <View style={{ flexShrink: 1, gap: SPACE.xxs }}>
-                <AppText
-                  variant="label"
-                  tabular
-                  accessibilityLiveRegion="polite"
-                >
-                  {first === undefined ? ' ' : describeTotal(first.total)}
-                </AppText>
-                {first === undefined ? null : (
-                  <AppText variant="small" tone="muted">
-                    {SORT_LABEL[first.sort]}
-                  </AppText>
-                )}
-              </View>
-              <Button
-                label={filterButtonLabel(filters)}
-                icon="filter"
-                variant={
-                  countNarrowingFilters(filters) === 0
-                    ? BUTTON_VARIANT.outline
-                    : BUTTON_VARIANT.secondary
-                }
-                onPress={() => setIsFiltering(true)}
-              />
-            </View>
-          </View>
+        header={header}
+        stickyBar={
+          hasTools || first?.total !== 0 ? (
+            <BrowseToolbar
+              summary={summary()}
+              showsTools={hasTools}
+              filterCount={countNarrowingFilters(filters)}
+              sort={first?.sort ?? filters.sort}
+              onFilter={() => setPanel(PANEL.filter)}
+              onSort={() => setPanel(PANEL.sort)}
+            />
+          ) : null
         }
       />
       <FilterSheet
-        visible={isFiltering}
+        visible={panel === PANEL.filter}
+        scope={scope}
         filters={filters}
         grades={grades}
-        filterGroups={filterGroups}
-        onClose={() => setIsFiltering(false)}
-        onApply={(next) => {
-          setIsFiltering(false)
-          onFiltersChange(next)
+        definitions={definitions}
+        departments={onDepartment === undefined ? NO_DEPARTMENTS : catalogue.verticals}
+        onDepartment={(verticalId, draft) => {
+          close()
+          onDepartment?.(verticalId, draft)
         }}
+        onApply={apply}
+        onClose={close}
+      />
+      <SortSheet
+        visible={panel === PANEL.sort}
+        filters={filters}
+        current={first?.sort ?? filters.sort}
+        onApply={apply}
+        onClose={close}
       />
     </>
   )

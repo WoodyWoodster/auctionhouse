@@ -1,14 +1,11 @@
 import { View, type ViewStyle } from 'react-native'
-import { AppText } from '@/components/ui/app-text'
+import { AppText, type TextTone } from '@/components/ui/app-text'
 import { Icon } from '@/components/ui/icon'
-import { ICON_SIZE, RADIUS, SPACE, type Theme } from '@/theme/tokens'
+import { HAIRLINE, ICON_SIZE, RADIUS, SPACE, type Theme } from '@/theme/tokens'
 import { useTheme } from '@/theme/use-theme'
 import { type ProgressStep, STEP_STATE, type StepState } from './purchase-progress'
 
-const MARKER_SIZE = 32
-const MARKER_BORDER = 2
-const CONNECTOR_HEIGHT = 2
-const HALO_WIDTH = 4
+const MARKER_SIZE = 28
 
 const STATE_PREFIX: Record<StepState, string> = {
   [STEP_STATE.done]: 'Done',
@@ -16,18 +13,20 @@ const STATE_PREFIX: Record<StepState, string> = {
   [STEP_STATE.upcoming]: 'Later',
 }
 
+const NUMBER_TONE: Record<StepState, TextTone> = {
+  [STEP_STATE.done]: 'onPrimary',
+  [STEP_STATE.current]: 'default',
+  [STEP_STATE.upcoming]: 'subtle',
+}
+
 function markerStyle(state: StepState, theme: Theme): ViewStyle {
   if (state === STEP_STATE.done) {
     return { borderColor: theme.primary, backgroundColor: theme.primary }
   }
-  if (state === STEP_STATE.current) {
-    return {
-      borderColor: theme.primary,
-      backgroundColor: theme.card,
-      boxShadow: `0 0 0 ${HALO_WIDTH}px ${theme.primarySoft}`,
-    }
+  return {
+    borderColor: state === STEP_STATE.current ? theme.primary : theme.borderStrong,
+    backgroundColor: theme.background,
   }
-  return { borderColor: theme.borderStrong, backgroundColor: theme.card }
 }
 
 interface ProgressStepsProps {
@@ -44,7 +43,7 @@ export function ProgressSteps({ label, steps }: ProgressStepsProps) {
     <View
       accessible
       accessibilityLabel={`${label}. ${summary}`}
-      style={{ flexDirection: 'row', paddingTop: HALO_WIDTH }}
+      style={{ flexDirection: 'row' }}
     >
       {steps.map((step, index) => (
         <View key={step.label} style={{ flex: 1, gap: SPACE.sm, paddingRight: SPACE.sm }}>
@@ -54,8 +53,8 @@ export function ProgressSteps({ label, steps }: ProgressStepsProps) {
                 {
                   width: MARKER_SIZE,
                   height: MARKER_SIZE,
-                  borderRadius: RADIUS.pill,
-                  borderWidth: MARKER_BORDER,
+                  borderRadius: RADIUS.full,
+                  borderWidth: HAIRLINE,
                   alignItems: 'center',
                   justifyContent: 'center',
                 },
@@ -70,11 +69,11 @@ export function ProgressSteps({ label, steps }: ProgressStepsProps) {
                 />
               ) : (
                 <AppText
-                  variant="small"
-                  weight="bold"
+                  variant="caption"
+                  weight="semibold"
                   tabular
                   allowFontScaling={false}
-                  tone={step.state === STEP_STATE.current ? 'primary' : 'muted'}
+                  tone={NUMBER_TONE[step.state]}
                 >
                   {index + 1}
                 </AppText>
@@ -84,8 +83,7 @@ export function ProgressSteps({ label, steps }: ProgressStepsProps) {
               <View
                 style={{
                   flex: 1,
-                  height: CONNECTOR_HEIGHT,
-                  borderRadius: RADIUS.pill,
+                  height: HAIRLINE,
                   backgroundColor:
                     step.state === STEP_STATE.done
                       ? theme.primary
@@ -97,7 +95,7 @@ export function ProgressSteps({ label, steps }: ProgressStepsProps) {
           <AppText
             variant="small"
             tone={step.state === STEP_STATE.upcoming ? 'muted' : 'default'}
-            weight={step.state === STEP_STATE.current ? 'bold' : 'regular'}
+            weight={step.state === STEP_STATE.current ? 'semibold' : 'regular'}
           >
             {step.label}
           </AppText>

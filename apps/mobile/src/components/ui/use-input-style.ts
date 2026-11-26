@@ -1,9 +1,14 @@
 import type { TextStyle } from 'react-native'
 import { useTypeface } from '@/theme/fonts'
-import { CONTROL_HEIGHT, FONT_SIZE, HAIRLINE, RADIUS, SPACE } from '@/theme/tokens'
+import {
+  CONTROL_HEIGHT,
+  FOCUS_BORDER,
+  HAIRLINE,
+  RADIUS,
+  SPACE,
+  TYPE,
+} from '@/theme/tokens'
 import { useTheme } from '@/theme/use-theme'
-
-const FOCUS_BORDER = 2
 
 interface InputState {
   isFocused: boolean
@@ -13,23 +18,23 @@ interface InputState {
 export function useInputStyle({ isFocused, hasError = false }: InputState): TextStyle {
   const theme = useTheme()
   const typeface = useTypeface()
-  const borderColor = hasError
-    ? theme.destructive
-    : isFocused
-      ? theme.primary
-      : theme.input
+  const borderColor = isFocused
+    ? theme.ring
+    : hasError
+      ? theme.destructive
+      : theme.controlBorder
   const borderWidth = isFocused ? FOCUS_BORDER : HAIRLINE
   return {
-    ...typeface('regular'),
+    ...typeface(TYPE.body.weight),
     minHeight: CONTROL_HEIGHT.lg,
-    paddingHorizontal: SPACE.lg - borderWidth,
+    paddingHorizontal: SPACE.md - borderWidth,
     paddingVertical: SPACE.md - borderWidth,
-    fontSize: FONT_SIZE.body,
+    fontSize: TYPE.body.fontSize,
     color: theme.foreground,
-    backgroundColor: theme.card,
+    backgroundColor: theme.background,
     borderWidth,
     borderColor,
-    borderRadius: RADIUS.lg,
+    borderRadius: RADIUS.md,
     borderCurve: 'continuous',
   }
 }

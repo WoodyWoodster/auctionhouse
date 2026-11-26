@@ -2,30 +2,23 @@ import { formatDate, formatMoney } from '@auctionhouse/api-client'
 import { OrderStatus } from '@auctionhouse/domain'
 import { useCallback } from 'react'
 import { RefreshControl, ScrollView, View } from 'react-native'
-import { PostalAddress } from '@/components/marketplace/postal-address'
 import { AppText } from '@/components/ui/app-text'
-import { Card, CARD_TONE } from '@/components/ui/card'
-import { Notice, NOTICE_KIND } from '@/components/ui/notice'
 import { ErrorState, LoadingState } from '@/components/ui/screen-state'
 import { SignInPrompt } from '@/features/auth/sign-in-prompt'
 import { AUTH_STATUS, useAuth } from '@/features/auth/use-auth'
 import { failureOf } from '@/lib/api/http'
-import { SPACE } from '@/theme/tokens'
+import { LAYOUT, SPACE } from '@/theme/tokens'
 import { useTheme } from '@/theme/use-theme'
+import { orderContentsLabel } from './order-counts'
+import { OrderNotice } from './order-notice'
 import { reviewState } from './order-rules'
-import { PaymentPending } from './payment-pending'
+import { OrderSummary } from './order-summary'
 import { PurchaseCard } from './purchase-card'
 import { useOrder, useReviewedSubOrderIds } from './queries'
 
 const NOT_FOUND = 'This order could not be found.'
 const NO_REVIEWS: readonly string[] = []
-
-const STATUS_NOTE: Partial<Record<OrderStatus, string>> = {
-  [OrderStatus.Paid]:
-    'Payment received. The seller has been told to ship your order.',
-  [OrderStatus.Cancelled]:
-    'This order was cancelled before payment, so you were not charged.',
-}
+const SINGLE_PACKAGE_HEADING = 'Your package'
 
 export function OrderScreen({ orderId }: { orderId: string }) {
   const theme = useTheme()
@@ -58,14 +51,15 @@ export function OrderScreen({ orderId }: { orderId: string }) {
   }
 
   const { order, subOrders, lines } = found.data
-  const statusNote = STATUS_NOTE[order.status]
+  const hasSeveralPackages = subOrders.length > 1
 
   return (
     <ScrollView
       contentInsetAdjustmentBehavior="automatic"
+      keyboardShouldPersistTaps="handled"
       style={{ backgroundColor: theme.background }}
       contentContainerStyle={{
-        padding: SPACE.lg,
+        padding: LAYOUT.gutter,
         paddingBottom: SPACE.xxl,
         gap: SPACE.lg,
       }}
@@ -77,27 +71,16 @@ export function OrderScreen({ orderId }: { orderId: string }) {
         />
       }
     >
-      <View style={{ gap: SPACE.xs }}>
-        <AppText variant="title">Order from {formatDate(order.createdAt)}</AppText>
-        <AppText tone="muted" tabular selectable>
-          Total {formatMoney(order.totalMinorUnits, order.currency)}
+      <View style={{ gap: SPACE.xxs }}>
+        <AppText variant="titleLg" tabular>
+          Order from {formatDate(order.createdAt)}
+        </AppText>
+        <AppText variant="ui" tone="muted" tabular selectable>
+          {orderContentsLabel(lines, subOrders.length)} ·{' '}
+          {formatMoney(order.totalMinorUnits, order.currency)}
         </AppText>
       </View>
-      {order.status === OrderStatus.Pending ? (
-        <PaymentPending recheck={recheck} />
-      ) : null}
-      {statusNote === undefined ? null : (
-        <Notice kind={NOTICE_KIND.status} message={statusNote} />
-      )}
-      {order.status === OrderStatus.Paid ? (
-        <Card tone={CARD_TONE.muted}>
-          <PostalAddress
-            heading="Delivery address"
-            address={order.deliveryAddress}
-            missingNote="No delivery address was collected for this order."
-          />
-        </Card>
-      ) : null}
+      <OrderNotice order={order} subOrders={subOrders} recheck={recheck} />
       {subOrders.map((subOrder, index) => (
         <PurchaseCard
           key={subOrder.id}
@@ -106,13 +89,15 @@ export function OrderScreen({ orderId }: { orderId: string }) {
           lines={lines.filter((line) => line.subOrderId === subOrder.id)}
           currency={order.currency}
           review={reviewState(subOrder, reviewed.data ?? NO_REVIEWS)}
-          position={
-            subOrders.length > 1
-              ? `Shipment ${index + 1} of ${subOrders.length}, sent by its own seller`
-              : null
+          heading={
+            hasSeveralPackages
+              ? `Package ${index + 1} of ${subOrders.length}`
+              : SINGLE_PACKAGE_HEADING
           }
+          showsTotals={hasSeveralPackages}
         />
       ))}
+      <OrderSummary order={order} subOrders={subOrders} lines={lines} />
     </ScrollView>
   )
 }

@@ -21,7 +21,7 @@ export function StarRating({ rating }: { rating: number }) {
           key={position}
           name="star"
           size={ICON_SIZE.sm}
-          color={position <= rating ? theme.tag : theme.borderStrong}
+          color={position <= rating ? theme.star : theme.borderStrong}
         />
       ))}
     </View>

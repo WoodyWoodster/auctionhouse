@@ -1,33 +1,37 @@
 import { useRouter } from 'expo-router'
+import { Stack } from 'expo-router/stack'
 import { useState } from 'react'
 import { KeyboardAvoidingView, ScrollView, View } from 'react-native'
 import { Wordmark } from '@/components/brand/wordmark'
 import { AppText } from '@/components/ui/app-text'
 import { Button, BUTTON_SIZE, BUTTON_VARIANT } from '@/components/ui/button'
-import { Icon } from '@/components/ui/icon'
 import { Notice } from '@/components/ui/notice'
 import { TextField } from '@/components/ui/text-field'
 import { authClient } from '@/lib/auth/auth-client'
 import { APP_NAME } from '@/lib/brand'
-import { ICON_SIZE, SPACE } from '@/theme/tokens'
+import { HAIRLINE, LAYOUT, SPACE } from '@/theme/tokens'
 import { useTheme } from '@/theme/use-theme'
+import { type AuthIntent, SIGN_IN_COPY, SIGN_UP_COPY } from './auth-intent'
 import {
   describeAuthFailure,
+  NEW_PASSWORD_HINT,
   validateCurrentPassword,
   validateEmail,
   validateName,
   validateNewPassword,
 } from './auth-messages'
+import { LegalNote } from './legal-note'
+import { PasswordField } from './password-field'
 
 export const AUTH_MODE = { signIn: 'sign_in', signUp: 'sign_up' } as const
 export type AuthMode = (typeof AUTH_MODE)[keyof typeof AUTH_MODE]
 
 const IOS = 'ios'
-const PAYMENT_NOTE = 'When you buy, you pay once on a page hosted by Stripe.'
+const FORM_MAX_WIDTH = 400
 
-const COPY = {
+const MODE = {
   [AUTH_MODE.signIn]: {
-    intro: 'Sign in to buy, message sellers and follow your orders.',
+    copy: SIGN_IN_COPY,
     submit: 'Sign in',
     busy: 'Signing in',
     switchPrompt: `New to ${APP_NAME}?`,
@@ -35,7 +39,7 @@ const COPY = {
     switchTo: '/sign-up',
   },
   [AUTH_MODE.signUp]: {
-    intro: `One account for buying from every seller on ${APP_NAME}.`,
+    copy: SIGN_UP_COPY,
     submit: 'Create account',
     busy: 'Creating account',
     switchPrompt: 'Already have an account?',
@@ -52,10 +56,21 @@ interface FieldErrors {
 
 const NO_ERRORS: FieldErrors = { name: null, email: null, password: null }
 
-export function AuthScreen({ mode }: { mode: AuthMode }) {
+function HeaderWordmark() {
+  return <Wordmark />
+}
+
+interface AuthScreenProps {
+  mode: AuthMode
+  intent: AuthIntent
+}
+
+export function AuthScreen({ mode, intent }: AuthScreenProps) {
   const theme = useTheme()
   const router = useRouter()
-  const copy = COPY[mode]
+  const { copy, submit: submitLabel, busy, switchPrompt, switchLabel, switchTo } =
+    MODE[mode]
+  const { title, reason } = copy[intent]
   const isSignUp = mode === AUTH_MODE.signUp
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
@@ -103,88 +118,85 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
       style={{ flex: 1, backgroundColor: theme.background }}
       {...(process.env.EXPO_OS === IOS ? { behavior: 'padding' as const } : {})}
     >
+      <Stack.Screen options={{ headerTitle: HeaderWordmark }} />
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ padding: SPACE.lg, gap: SPACE.lg }}
+        contentContainerStyle={{
+          alignSelf: 'center',
+          width: '100%',
+          maxWidth: FORM_MAX_WIDTH,
+          paddingHorizontal: LAYOUT.gutter,
+          paddingVertical: SPACE.xl,
+          gap: SPACE.xl,
+        }}
       >
-        <View style={{ alignItems: 'center', gap: SPACE.sm, paddingTop: SPACE.sm }}>
-          <Wordmark size="large" />
-          <AppText tone="muted" centered>
-            {copy.intro}
-          </AppText>
+        <View style={{ gap: SPACE.sm }}>
+          <AppText variant="titleLg">{title}</AppText>
+          <AppText tone="muted">{reason}</AppText>
         </View>
-        <Notice message={failure} />
-        {isSignUp ? (
+        <View style={{ gap: SPACE.lg }}>
+          <Notice message={failure} />
+          {isSignUp ? (
+            <TextField
+              label="Name"
+              value={name}
+              onChangeText={setName}
+              error={errors.name}
+              autoComplete="name"
+              textContentType="name"
+              autoCapitalize="words"
+            />
+          ) : null}
           <TextField
-            label="Name"
-            value={name}
-            onChangeText={setName}
-            error={errors.name}
-            autoComplete="name"
-            textContentType="name"
-            autoCapitalize="words"
+            label="Email address"
+            value={email}
+            onChangeText={setEmail}
+            error={errors.email}
+            autoComplete="email"
+            textContentType="emailAddress"
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoCorrect={false}
           />
-        ) : null}
-        <TextField
-          label="Email address"
-          value={email}
-          onChangeText={setEmail}
-          error={errors.email}
-          autoComplete="email"
-          textContentType="emailAddress"
-          keyboardType="email-address"
-          autoCapitalize="none"
-          autoCorrect={false}
-        />
-        <TextField
-          label="Password"
-          value={password}
-          onChangeText={setPassword}
-          error={errors.password}
-          secureTextEntry
-          autoComplete={isSignUp ? 'new-password' : 'current-password'}
-          textContentType={isSignUp ? 'newPassword' : 'password'}
-          autoCapitalize="none"
-          autoCorrect={false}
-          onSubmitEditing={() => void submit()}
-          {...(isSignUp ? { hint: 'At least 8 characters.' } : {})}
-        />
-        <Button
-          label={copy.submit}
-          busyLabel={copy.busy}
-          size={BUTTON_SIZE.lg}
-          busy={isSubmitting}
-          onPress={() => void submit()}
-        />
+          <PasswordField
+            label="Password"
+            value={password}
+            onChangeText={setPassword}
+            error={errors.password}
+            autoComplete={isSignUp ? 'new-password' : 'current-password'}
+            textContentType={isSignUp ? 'newPassword' : 'password'}
+            onSubmitEditing={() => void submit()}
+            {...(isSignUp ? { hint: NEW_PASSWORD_HINT } : {})}
+          />
+          <Button
+            label={submitLabel}
+            busyLabel={busy}
+            size={BUTTON_SIZE.lg}
+            busy={isSubmitting}
+            onPress={() => void submit()}
+          />
+          {isSignUp ? <LegalNote /> : null}
+        </View>
         <View
           style={{
             flexDirection: 'row',
             flexWrap: 'wrap',
             alignItems: 'center',
-            justifyContent: 'center',
             columnGap: SPACE.xs,
+            paddingTop: SPACE.md,
+            borderTopWidth: HAIRLINE,
+            borderTopColor: theme.border,
           }}
         >
-          <AppText tone="muted">{copy.switchPrompt}</AppText>
-          <Button
-            label={copy.switchLabel}
-            variant={BUTTON_VARIANT.plain}
-            onPress={() => router.replace(copy.switchTo)}
-          />
-        </View>
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: SPACE.sm,
-          }}
-        >
-          <Icon name="lock" color={theme.mutedForeground} size={ICON_SIZE.sm} />
-          <AppText variant="small" tone="muted" style={{ flexShrink: 1 }}>
-            {PAYMENT_NOTE}
+          <AppText variant="ui" tone="muted">
+            {switchPrompt}
           </AppText>
+          <Button
+            label={switchLabel}
+            variant={BUTTON_VARIANT.quiet}
+            onPress={() => router.replace({ pathname: switchTo, params: { intent } })}
+          />
         </View>
       </ScrollView>
     </KeyboardAvoidingView>

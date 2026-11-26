@@ -1,37 +1,42 @@
 import {
   attributesForVertical,
   attributesInCategory,
+  type BrowseFilters,
   type Catalogue,
   categoryTrail,
   childCategories,
   findCategory,
   findVertical,
   gradesFor,
-  NO_FILTERS,
 } from '@auctionhouse/api-client'
-import { Link } from 'expo-router'
 import { Stack } from 'expo-router/stack'
 import { useMemo, useState } from 'react'
-import { Pressable, View } from 'react-native'
+import { View } from 'react-native'
 import { AppText } from '@/components/ui/app-text'
 import { EmptyState } from '@/components/ui/screen-state'
-import { HAIRLINE, MIN_TOUCH_TARGET, RADIUS, SPACE } from '@/theme/tokens'
-import { useTheme } from '@/theme/use-theme'
+import { SPACE } from '@/theme/tokens'
+import { carriedSearch } from './browse-facets'
 import { BrowseView } from './browse-view'
+import { LinkChip } from './link-chip'
+import { ResultsHeading } from './results-heading'
+import { ScrollRow } from './scroll-row'
+
+const TRAIL_SEPARATOR = ' / '
 
 interface CategoryScreenProps {
   catalogue: Catalogue
   verticalId: string
   categoryId: string | null
+  initialFilters: BrowseFilters
 }
 
 export function CategoryScreen({
   catalogue,
   verticalId,
   categoryId,
+  initialFilters,
 }: CategoryScreenProps) {
-  const theme = useTheme()
-  const [filters, setFilters] = useState(NO_FILTERS)
+  const [filters, setFilters] = useState(initialFilters)
   const vertical = findVertical(catalogue, verticalId)
   const found = categoryId === null ? null : findCategory(catalogue, categoryId)
   const category = found?.verticalId === verticalId ? found : null
@@ -56,7 +61,7 @@ export function CategoryScreen({
   if (vertical === null || (categoryId !== null && category === null)) {
     return (
       <EmptyState
-        title="This part of the marketplace could not be found."
+        title="This department could not be found"
         message="It may have been renamed or removed."
       />
     )
@@ -77,46 +82,32 @@ export function CategoryScreen({
         definitions={definitions}
         header={
           <View style={{ gap: SPACE.md }}>
-            <AppText variant={category === null ? 'body' : 'small'} tone="muted">
+            <ResultsHeading query={filters.query} />
+            <AppText variant="ui" tone="muted">
               {category === null
                 ? vertical.description
-                : [vertical.name, ...trail.map((item) => item.name)].join(' / ')}
+                : [vertical.name, ...trail.map((item) => item.name)].join(
+                    TRAIL_SEPARATOR,
+                  )}
             </AppText>
             {subcategories.length === 0 ? null : (
-              <View
-                accessibilityLabel="Narrow by category"
-                style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.sm }}
-              >
+              <ScrollRow accessibilityLabel="Narrow by category">
                 {subcategories.map((child) => (
-                  <Link
+                  <LinkChip
                     key={child.id}
+                    label={child.name}
                     href={{
                       pathname: '/browse/[verticalId]',
-                      params: { verticalId, category: child.id },
+                      params: {
+                        verticalId,
+                        category: child.id,
+                        ...carriedSearch(filters),
+                      },
                     }}
                     push
-                    asChild
-                  >
-                    <Pressable
-                      accessibilityRole="link"
-                      style={{
-                        minHeight: MIN_TOUCH_TARGET,
-                        justifyContent: 'center',
-                        paddingHorizontal: SPACE.lg,
-                        borderRadius: RADIUS.pill,
-                        borderWidth: HAIRLINE,
-                        borderColor: theme.borderStrong,
-                        backgroundColor: theme.card,
-                        boxShadow: theme.shadowControl,
-                      }}
-                    >
-                      <AppText variant="detail" weight="semibold">
-                        {child.name}
-                      </AppText>
-                    </Pressable>
-                  </Link>
+                  />
                 ))}
-              </View>
+              </ScrollRow>
             )}
           </View>
         }

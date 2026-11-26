@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { TextInput, type TextInputProps, View } from 'react-native'
-import { SPACE } from '@/theme/tokens'
+import { ICON_SIZE, SPACE } from '@/theme/tokens'
 import { useTheme } from '@/theme/use-theme'
 import { AppText } from './app-text'
+import { Icon } from './icon'
 import { useInputStyle } from './use-input-style'
 
-const MULTILINE_MIN_HEIGHT = 110
+const MULTILINE_MIN_HEIGHT = 96
 
 interface TextFieldProps extends TextInputProps {
   label: string
@@ -28,7 +29,7 @@ export function TextField({
   const inputStyle = useInputStyle({ isFocused, hasError: error !== null })
   return (
     <View style={{ gap: SPACE.xs + SPACE.xxs }}>
-      <AppText variant="detail" weight="semibold">
+      <AppText variant="ui" weight="medium">
         {label}
       </AppText>
       {hint === undefined ? null : (
@@ -39,7 +40,7 @@ export function TextField({
       <TextInput
         accessibilityLabel={label}
         {...(error === null ? {} : { accessibilityHint: error })}
-        placeholderTextColor={theme.mutedForeground}
+        placeholderTextColor={theme.subtle}
         multiline={multiline}
         textAlignVertical={multiline ? 'top' : 'center'}
         {...rest}
@@ -58,9 +59,17 @@ export function TextField({
         ]}
       />
       {error === null ? null : (
-        <AppText variant="small" tone="destructive" accessibilityRole="alert">
-          {error}
-        </AppText>
+        <View
+          accessibilityRole="alert"
+          style={{ flexDirection: 'row', alignItems: 'flex-start', gap: SPACE.xs }}
+        >
+          <View style={{ paddingTop: SPACE.xxs }}>
+            <Icon name="warning" size={ICON_SIZE.sm} color={theme.destructive} />
+          </View>
+          <AppText variant="small" tone="destructive" style={{ flex: 1 }}>
+            {error}
+          </AppText>
+        </View>
       )}
     </View>
   )

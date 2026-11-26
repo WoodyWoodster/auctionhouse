@@ -14,6 +14,8 @@ const SCOPE_PARAM = {
   seller: 'seller',
 } as const
 
+const MIN_FACET_OPTIONS = 2
+
 export interface BrowseScope {
   verticalId?: string
   categoryId?: string
@@ -76,7 +78,10 @@ export function toFilterGroups(
         .filter((value) => !counted.some((option) => option.value === value))
         .map((value) => ({ value, count: 0 }))
       const options = [...counted, ...uncounted]
-      return options.length === 0
+      const isUseful =
+        options.length >= MIN_FACET_OPTIONS ||
+        (selected[definition.key]?.length ?? 0) > 0
+      return !isUseful
         ? []
         : [
             {

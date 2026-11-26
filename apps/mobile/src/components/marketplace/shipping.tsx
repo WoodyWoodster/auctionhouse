@@ -20,15 +20,8 @@ interface ShippingTextProps extends ShippingCost {
 }
 
 export function ShippingText({ variant = 'small', ...cost }: ShippingTextProps) {
-  const isFree = cost.shippingMinorUnits === 0
   return (
-    <AppText
-      variant={variant}
-      tone={isFree ? 'primary' : 'muted'}
-      weight={isFree ? 'semibold' : 'regular'}
-      tabular
-      numberOfLines={1}
-    >
+    <AppText variant={variant} tone="muted" tabular numberOfLines={1}>
       {shippingLabel(cost)}
     </AppText>
   )

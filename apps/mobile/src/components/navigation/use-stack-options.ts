@@ -1,5 +1,5 @@
 import { useTypeface } from '@/theme/fonts'
-import { FONT_SIZE } from '@/theme/tokens'
+import { TYPE } from '@/theme/tokens'
 import { useTheme } from '@/theme/use-theme'
 
 export function useStackOptions() {
@@ -7,10 +7,10 @@ export function useStackOptions() {
   const typeface = useTypeface()
   return {
     headerStyle: { backgroundColor: theme.background },
-    headerTintColor: theme.primary,
+    headerTintColor: theme.foreground,
     headerTitleStyle: {
-      ...typeface('display'),
-      fontSize: FONT_SIZE.lead,
+      ...typeface(TYPE.titleSm.weight),
+      fontSize: TYPE.titleSm.fontSize,
       color: theme.foreground,
     },
     headerShadowVisible: false,

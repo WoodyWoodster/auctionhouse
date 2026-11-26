@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { AppText } from '@/components/ui/app-text'
 import { Button, BUTTON_VARIANT } from '@/components/ui/button'
 import { Card, CARD_TONE } from '@/components/ui/card'
+import { Notice, NOTICE_KIND } from '@/components/ui/notice'
 
 const POLLING = { intervalMs: 2000, maxChecks: 10 } as const
 
@@ -19,32 +20,28 @@ export function PaymentPending({ recheck }: { recheck: () => Promise<unknown> })
     return () => clearTimeout(timer)
   }, [checks, isChecking, recheck])
 
+  if (isChecking) {
+    return (
+      <Notice
+        kind={NOTICE_KIND.status}
+        title="Confirming your payment…"
+        message="If you paid, this usually takes a few seconds and this screen updates by itself. If you left the payment page without paying, you have not been charged."
+      />
+    )
+  }
   return (
-    <Card tone={CARD_TONE.muted} accessibilityLiveRegion="polite">
-      {isChecking ? (
-        <>
-          <AppText variant="heading">Confirming your payment…</AppText>
-          <AppText variant="detail" tone="muted">
-            If you paid, this usually takes a few seconds and this screen
-            updates by itself. If you left the payment page without paying, you
-            have not been charged.
-          </AppText>
-        </>
-      ) : (
-        <>
-          <AppText variant="heading">Payment is not confirmed yet</AppText>
-          <AppText variant="detail" tone="muted">
-            We have not heard from Stripe that this order was paid. If you paid,
-            check again in a minute. If you did not pay, you have not been
-            charged and the order will be cancelled.
-          </AppText>
-          <Button
-            label="Check again"
-            variant={BUTTON_VARIANT.outline}
-            onPress={() => setChecks(0)}
-          />
-        </>
-      )}
+    <Card tone={CARD_TONE.surface} accessibilityLiveRegion="polite">
+      <AppText variant="titleSm">Payment is not confirmed yet</AppText>
+      <AppText variant="ui" tone="muted">
+        We have not received confirmation that this order was paid. If you paid,
+        check again in a minute. If you did not pay, you have not been charged
+        and the order will be cancelled.
+      </AppText>
+      <Button
+        label="Check again"
+        variant={BUTTON_VARIANT.outline}
+        onPress={() => setChecks(0)}
+      />
     </Card>
   )
 }

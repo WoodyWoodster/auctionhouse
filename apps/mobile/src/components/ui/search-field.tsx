@@ -5,7 +5,7 @@ import { useTheme } from '@/theme/use-theme'
 import { Icon } from './icon'
 import { useInputStyle } from './use-input-style'
 
-const ICON_INSET = SPACE.lg
+const ICON_INSET = SPACE.md
 const TEXT_INSET = ICON_INSET + ICON_SIZE.md + SPACE.sm
 
 interface SearchFieldProps extends TextInputProps {
@@ -20,7 +20,7 @@ export function SearchField({ label, style, ...rest }: SearchFieldProps) {
     <View style={{ flex: 1, justifyContent: 'center' }}>
       <TextInput
         accessibilityLabel={label}
-        placeholderTextColor={theme.mutedForeground}
+        placeholderTextColor={theme.subtle}
         returnKeyType="search"
         autoCapitalize="none"
         autoCorrect={false}

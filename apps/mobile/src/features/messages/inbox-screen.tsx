@@ -1,87 +1,39 @@
-import {
-  CONVERSATION_ROLE,
-  type ConversationSummary,
-  formatDateTime,
-  OTHER_SIDE,
-} from '@auctionhouse/api-client'
-import { Link } from 'expo-router'
-import { FlatList, Pressable, RefreshControl, View } from 'react-native'
-import { AppText } from '@/components/ui/app-text'
-import { Card } from '@/components/ui/card'
-import { InitialAvatar } from '@/components/ui/initial-avatar'
+import { useRouter } from 'expo-router'
+import { FlatList, RefreshControl, View } from 'react-native'
+import { Button } from '@/components/ui/button'
 import {
   EmptyState,
   ErrorState,
   LoadingState,
 } from '@/components/ui/screen-state'
-import { StatusBadge } from '@/components/ui/status-badge'
+import { AUTH_INTENT, SIGN_IN_COPY } from '@/features/auth/auth-intent'
 import { SignInPrompt } from '@/features/auth/sign-in-prompt'
 import { AUTH_STATUS, useAuth } from '@/features/auth/use-auth'
 import { failureOf } from '@/lib/api/http'
-import { SPACE } from '@/theme/tokens'
+import { AVATAR_SIZE, HAIRLINE, LAYOUT, SPACE } from '@/theme/tokens'
 import { useTheme } from '@/theme/use-theme'
+import { ConversationRow } from './conversation-row'
 import { useConversations } from './messaging'
 
-const PREVIEW_LINES = 2
+const SEPARATOR_INSET = LAYOUT.gutter + AVATAR_SIZE.md + SPACE.md
+const SIGN_IN = SIGN_IN_COPY[AUTH_INTENT.messages]
 
-function ConversationRow({ conversation }: { conversation: ConversationSummary }) {
+function RowSeparator() {
   const theme = useTheme()
-  const role = CONVERSATION_ROLE[OTHER_SIDE[conversation.side]]
-  const when = formatDateTime(conversation.lastMessageAt)
   return (
-    <Link
-      href={{ pathname: '/messages/[id]', params: { id: conversation.id } }}
-      asChild
-    >
-      <Pressable
-        accessibilityRole="link"
-        accessibilityLabel={`${conversation.unread ? 'Unread. ' : ''}${conversation.otherPartyName}, ${role}, about ${conversation.listingTitle}. ${conversation.lastMessage ?? 'No messages yet'}. ${when}`}
-      >
-        <Card
-          style={[
-            { flexDirection: 'row', alignItems: 'flex-start', gap: SPACE.md },
-            conversation.unread ? { borderColor: theme.borderStrong } : null,
-          ]}
-        >
-          <InitialAvatar name={conversation.otherPartyName} />
-          <View style={{ flex: 1, gap: SPACE.xs }}>
-            <View
-              style={{
-                flexDirection: 'row',
-                flexWrap: 'wrap',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                columnGap: SPACE.sm,
-                rowGap: SPACE.xs,
-              }}
-            >
-              <AppText variant="heading" accessibilityRole="text" style={{ flexShrink: 1 }}>
-                {conversation.otherPartyName}
-              </AppText>
-              {conversation.unread ? <StatusBadge label="Unread" highlighted /> : null}
-            </View>
-            <AppText variant="small" tone="muted" numberOfLines={1}>
-              With {role}, about {conversation.listingTitle}
-            </AppText>
-            <AppText
-              variant="detail"
-              weight={conversation.unread ? 'bold' : 'regular'}
-              numberOfLines={PREVIEW_LINES}
-            >
-              {conversation.lastMessage ?? 'No messages yet.'}
-            </AppText>
-            <AppText variant="caption" tone="muted" tabular>
-              {when}
-            </AppText>
-          </View>
-        </Card>
-      </Pressable>
-    </Link>
+    <View
+      style={{
+        height: HAIRLINE,
+        marginLeft: SEPARATOR_INSET,
+        backgroundColor: theme.border,
+      }}
+    />
   )
 }
 
 export function InboxScreen() {
   const theme = useTheme()
+  const router = useRouter()
   const auth = useAuth()
   const conversations = useConversations()
 
@@ -89,8 +41,9 @@ export function InboxScreen() {
     return (
       <SignInPrompt
         icon="message"
-        title="Sign in to see your messages"
-        message="Ask sellers questions before you buy, and answer buyers if you sell."
+        title={SIGN_IN.title}
+        message={SIGN_IN.reason}
+        intent={AUTH_INTENT.messages}
       />
     )
   }
@@ -110,21 +63,25 @@ export function InboxScreen() {
       data={conversations.data}
       keyExtractor={(conversation) => conversation.id}
       renderItem={({ item }) => <ConversationRow conversation={item} />}
+      ItemSeparatorComponent={RowSeparator}
       contentInsetAdjustmentBehavior="automatic"
       style={{ backgroundColor: theme.background }}
-      contentContainerStyle={{ padding: SPACE.lg, gap: SPACE.md, flexGrow: 1 }}
+      contentContainerStyle={{ flexGrow: 1 }}
       refreshControl={
         <RefreshControl
           refreshing={conversations.isRefetching}
           onRefresh={() => void conversations.refetch()}
-          tintColor={theme.primary}
+          tintColor={theme.mutedForeground}
         />
       }
       ListEmptyComponent={
         <EmptyState
           icon="message"
-          title="No messages yet."
-          message="Open a listing and choose Message the seller to start a conversation."
+          title="No messages yet"
+          message="To ask a seller a question, open a listing and choose Message seller. Replies arrive here."
+          action={
+            <Button label="Browse listings" onPress={() => router.navigate('/')} />
+          }
         />
       }
     />

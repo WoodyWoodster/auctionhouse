@@ -33,14 +33,14 @@ export function ListRow({
     >
       {leading}
       <View style={{ flex: 1, gap: SPACE.xxs }}>
-        <AppText variant="label">{label}</AppText>
+        <AppText weight="medium">{label}</AppText>
         {detail === undefined ? null : (
           <AppText variant="small" tone="muted">
             {detail}
           </AppText>
         )}
       </View>
-      <Icon name={trailingIcon} color={theme.mutedForeground} />
+      <Icon name={trailingIcon} color={theme.subtle} />
     </View>
   )
 }

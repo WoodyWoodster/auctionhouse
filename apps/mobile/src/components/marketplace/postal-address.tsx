@@ -17,11 +17,11 @@ export function PostalAddress({ heading, address, missingNote }: PostalAddressPr
         {heading}
       </AppText>
       {address === null ? (
-        <AppText variant="detail" tone="muted">
+        <AppText variant="ui" tone="muted">
           {missingNote}
         </AppText>
       ) : (
-        <AppText variant="detail" selectable>
+        <AppText variant="ui" selectable>
           {addressLines(address).join('\n')}
         </AppText>
       )}

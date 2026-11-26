@@ -1,32 +1,44 @@
 import {
-  canConfirmDelivery,
-  canReportProblem,
   describePurchaseProgress,
   type OrderLine,
   PURCHASE_STATUS_LABEL,
   purchaseHold,
   type SubOrder,
 } from '@auctionhouse/api-client'
-import { type Currency, SubOrderStatus } from '@auctionhouse/domain'
+import type { Currency } from '@auctionhouse/domain'
 import { View } from 'react-native'
-import { AmountList } from '@/components/marketplace/amount-list'
 import { HoldNotice } from '@/components/marketplace/hold-notice'
-import { LineItems } from '@/components/marketplace/line-items'
-import { ProgressSteps } from '@/components/marketplace/progress-steps'
-import { purchaseSteps } from '@/components/marketplace/purchase-progress'
 import { AppText } from '@/components/ui/app-text'
 import { Card } from '@/components/ui/card'
 import { Icon } from '@/components/ui/icon'
-import { Notice } from '@/components/ui/notice'
 import { Separator } from '@/components/ui/separator'
 import { StatusBadge } from '@/components/ui/status-badge'
-import { SPACE } from '@/theme/tokens'
+import { HAIRLINE, LAYOUT, SPACE } from '@/theme/tokens'
 import { useTheme } from '@/theme/use-theme'
-import { ConfirmDelivery } from './confirm-delivery'
 import { LeaveReview } from './leave-review'
 import { REVIEW_STATE, type ReviewState } from './order-rules'
-import { useConfirmDelivery } from './queries'
-import { ReportProblem } from './report-problem'
+import { PackageActions } from './package-actions'
+import { PackageItems, PackageTotals } from './package-lines'
+import { PackageTimeline } from './package-timeline'
+import { PURCHASE_STATUS_TONE } from './status-tone'
+import { timelineSteps } from './timeline-steps'
+
+function TrackingNumber({ value }: { value: string }) {
+  const theme = useTheme()
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: SPACE.sm }}>
+      <Icon name="truck" color={theme.mutedForeground} />
+      <View style={{ flex: 1, gap: SPACE.xxs }}>
+        <AppText variant="small" tone="muted">
+          Tracking number
+        </AppText>
+        <AppText variant="ui" weight="medium" tabular selectable>
+          {value}
+        </AppText>
+      </View>
+    </View>
+  )
+}
 
 interface PurchaseCardProps {
   orderId: string
@@ -34,7 +46,8 @@ interface PurchaseCardProps {
   lines: readonly OrderLine[]
   currency: Currency
   review: ReviewState
-  position: string | null
+  heading: string
+  showsTotals: boolean
 }
 
 export function PurchaseCard({
@@ -43,80 +56,90 @@ export function PurchaseCard({
   lines,
   currency,
   review,
-  position,
+  heading,
+  showsTotals,
 }: PurchaseCardProps) {
   const theme = useTheme()
-  const confirm = useConfirmDelivery(orderId)
   const hold = purchaseHold(subOrder)
-  const steps = purchaseSteps(subOrder.status)
-  const canConfirm = canConfirmDelivery(subOrder)
+  const steps = timelineSteps(subOrder)
+  const divider = { borderColor: theme.border } as const
 
   return (
-    <Card style={{ gap: SPACE.lg }}>
-      <View style={{ gap: SPACE.sm }}>
-        {position === null ? null : (
-          <AppText variant="small" tone="muted">
-            {position}
-          </AppText>
-        )}
-        <LineItems lines={lines} />
-        <StatusBadge
-          label={PURCHASE_STATUS_LABEL[subOrder.status]}
-          needsAction={subOrder.status === SubOrderStatus.Shipped}
-        />
-      </View>
-      {steps === null ? null : (
-        <ProgressSteps label="Progress of this shipment" steps={steps} />
-      )}
-      {subOrder.trackingNumber === null ? null : (
-        <View style={{ flexDirection: 'row', gap: SPACE.md }}>
-          <Icon name="truck" color={theme.mutedForeground} />
-          <AppText variant="detail" selectable style={{ flex: 1 }}>
-            <AppText variant="detail" tone="muted">
-              Tracking number:{' '}
-            </AppText>
-            {subOrder.trackingNumber}
-          </AppText>
-        </View>
-      )}
-      <View accessibilityLiveRegion="polite">
-        {hold === null ? (
-          <AppText variant="detail">{describePurchaseProgress(subOrder)}</AppText>
-        ) : (
-          <HoldNotice hold={hold} />
-        )}
-      </View>
-      {canConfirm ? (
-        <ConfirmDelivery
-          isConfirming={confirm.isRunning}
-          error={confirm.error}
-          onConfirm={() => confirm.run(subOrder.id)}
-        />
-      ) : (
-        <Notice message={confirm.error} />
-      )}
-      {canReportProblem(subOrder) ? (
-        <ReportProblem orderId={orderId} subOrderId={subOrder.id} />
-      ) : null}
-      {review === REVIEW_STATE.unavailable ? null : (
-        <LeaveReview
-          subOrderId={subOrder.id}
-          isReviewed={review === REVIEW_STATE.reviewed}
-        />
-      )}
-      <Separator />
-      <AmountList
-        currency={currency}
-        rows={[
-          { label: 'Items', minorUnits: subOrder.itemsMinorUnits },
-          { label: 'Shipping', minorUnits: subOrder.shippingMinorUnits },
+    <Card style={{ padding: 0, gap: 0, overflow: 'hidden' }}>
+      <View
+        style={[
           {
-            label: 'Total',
-            minorUnits: subOrder.itemsMinorUnits + subOrder.shippingMinorUnits,
-            isTotal: true,
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            columnGap: SPACE.md,
+            rowGap: SPACE.xs,
+            paddingHorizontal: LAYOUT.panelPadding,
+            paddingVertical: SPACE.md,
+            borderBottomWidth: HAIRLINE,
+            backgroundColor: theme.surface,
           },
+          divider,
         ]}
-      />
+      >
+        <AppText variant="titleSm">{heading}</AppText>
+        <View>
+          <StatusBadge
+            label={PURCHASE_STATUS_LABEL[subOrder.status]}
+            tone={PURCHASE_STATUS_TONE[subOrder.status]}
+          />
+        </View>
+      </View>
+      <View
+        style={[
+          { padding: LAYOUT.panelPadding, borderBottomWidth: HAIRLINE },
+          divider,
+        ]}
+      >
+        <PackageItems lines={lines} currency={currency} />
+      </View>
+      <View style={{ padding: LAYOUT.panelPadding, gap: SPACE.lg }}>
+        {steps === null ? null : <PackageTimeline steps={steps} />}
+        {subOrder.trackingNumber === null ? null : (
+          <TrackingNumber value={subOrder.trackingNumber} />
+        )}
+        <View accessibilityLiveRegion="polite">
+          {hold === null ? (
+            <AppText variant="ui">{describePurchaseProgress(subOrder)}</AppText>
+          ) : (
+            <HoldNotice hold={hold} />
+          )}
+        </View>
+        <PackageActions orderId={orderId} subOrder={subOrder} />
+        {review === REVIEW_STATE.unavailable ? null : (
+          <>
+            <Separator />
+            <LeaveReview
+              subOrderId={subOrder.id}
+              isReviewed={review === REVIEW_STATE.reviewed}
+            />
+          </>
+        )}
+      </View>
+      {showsTotals ? (
+        <View
+          style={[
+            {
+              paddingHorizontal: LAYOUT.panelPadding,
+              paddingVertical: SPACE.md,
+              borderTopWidth: HAIRLINE,
+            },
+            divider,
+          ]}
+        >
+          <PackageTotals
+            itemsMinorUnits={subOrder.itemsMinorUnits}
+            shippingMinorUnits={subOrder.shippingMinorUnits}
+            currency={currency}
+          />
+        </View>
+      ) : null}
     </Card>
   )
 }

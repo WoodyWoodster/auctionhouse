@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { HAIRLINE, SPACE } from '@/theme/tokens'
+import { HAIRLINE, LAYOUT, SPACE } from '@/theme/tokens'
 import { useTheme } from '@/theme/use-theme'
 
 const BOTTOM_EDGE = ['bottom'] as const
@@ -18,13 +18,13 @@ export function StickyBar({ accessibilityLabel, children }: StickyBarProps) {
       accessibilityLabel={accessibilityLabel}
       style={{
         gap: SPACE.sm,
-        paddingHorizontal: SPACE.lg,
+        paddingHorizontal: LAYOUT.gutter,
         paddingTop: SPACE.md,
         paddingBottom: SPACE.md,
         borderTopWidth: HAIRLINE,
         borderTopColor: theme.border,
-        backgroundColor: theme.card,
-        boxShadow: theme.shadowRaised,
+        backgroundColor: theme.background,
+        boxShadow: theme.shadowStickyBar,
       }}
     >
       {children}

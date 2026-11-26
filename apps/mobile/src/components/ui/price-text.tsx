@@ -1,22 +1,17 @@
 import { formatMoney } from '@auctionhouse/api-client'
 import type { Currency } from '@auctionhouse/domain'
-import { Text, type TextStyle } from 'react-native'
-import { useTypeface } from '@/theme/fonts'
-import { FONT_SIZE } from '@/theme/tokens'
-import { useTheme } from '@/theme/use-theme'
+import { AppText, type TextVariant } from './app-text'
 
-const PRICE_TRACKING = -0.3
-
-const SIZE = {
-  default: { fontSize: FONT_SIZE.price, lineHeight: 22 },
-  medium: { fontSize: FONT_SIZE.priceMedium, lineHeight: 28 },
-  large: { fontSize: FONT_SIZE.priceLarge, lineHeight: 38 },
-} as const satisfies Record<string, TextStyle>
+const SIZE_VARIANT = {
+  default: 'price',
+  medium: 'priceMd',
+  large: 'priceLg',
+} as const satisfies Record<string, TextVariant>
 
 interface PriceTextProps {
   minorUnits: number
   currency: Currency
-  size?: keyof typeof SIZE
+  size?: keyof typeof SIZE_VARIANT
   unavailable?: boolean
 }
 
@@ -26,23 +21,20 @@ export function PriceText({
   size = 'default',
   unavailable = false,
 }: PriceTextProps) {
-  const theme = useTheme()
-  const typeface = useTypeface()
   return (
-    <Text
+    <AppText
       selectable
-      style={[
-        SIZE[size],
-        typeface(unavailable ? 'regular' : 'bold'),
-        {
-          color: unavailable ? theme.mutedForeground : theme.foreground,
-          fontVariant: ['tabular-nums'],
-          letterSpacing: PRICE_TRACKING,
-          textDecorationLine: unavailable ? 'line-through' : 'none',
-        },
-      ]}
+      tabular
+      variant={SIZE_VARIANT[size]}
+      {...(unavailable
+        ? {
+            tone: 'subtle' as const,
+            weight: 'regular' as const,
+            style: { textDecorationLine: 'line-through' as const },
+          }
+        : {})}
     >
       {formatMoney(minorUnits, currency)}
-    </Text>
+    </AppText>
   )
 }

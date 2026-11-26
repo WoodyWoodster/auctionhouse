@@ -3,21 +3,23 @@ import {
   CONTROL_HEIGHT,
   DISABLED_OPACITY,
   HAIRLINE,
-  PRESSED_OPACITY,
+  ICON_SIZE,
+  MIN_TOUCH_TARGET,
   RADIUS,
   SPACE,
   type Theme,
 } from '@/theme/tokens'
 import { useTheme } from '@/theme/use-theme'
-import { AppText, type TextTone } from './app-text'
+import { AppText, type TextTone, type TextVariant } from './app-text'
 import { Icon, type IconName } from './icon'
 
 export const BUTTON_VARIANT = {
   primary: 'primary',
+  brand: 'brand',
   secondary: 'secondary',
   outline: 'outline',
-  destructive: 'destructive',
-  plain: 'plain',
+  quiet: 'quiet',
+  dangerOutline: 'dangerOutline',
 } as const
 export type ButtonVariant = (typeof BUTTON_VARIANT)[keyof typeof BUTTON_VARIANT]
 
@@ -26,10 +28,9 @@ export type ButtonSize = keyof typeof BUTTON_SIZE
 
 interface Appearance {
   background: (theme: Theme, pressed: boolean) => string
-  border: (theme: Theme) => string | null
+  border: (theme: Theme, pressed: boolean) => string | null
   tone: TextTone
   ink: keyof Theme
-  isRaised: boolean
 }
 
 const TRANSPARENT = 'transparent'
@@ -40,35 +41,58 @@ const APPEARANCE: Record<ButtonVariant, Appearance> = {
     border: () => null,
     tone: 'onPrimary',
     ink: 'primaryForeground',
-    isRaised: true,
+  },
+  brand: {
+    background: (theme, pressed) => (pressed ? theme.brandPressed : theme.brand),
+    border: () => null,
+    tone: 'onBrand',
+    ink: 'brandForeground',
   },
   secondary: {
     background: (theme, pressed) => (pressed ? theme.border : theme.secondary),
     border: () => null,
     tone: 'default',
     ink: 'foreground',
-    isRaised: false,
   },
   outline: {
-    background: (theme, pressed) => (pressed ? theme.muted : theme.card),
-    border: (theme) => theme.borderStrong,
+    background: (theme, pressed) => (pressed ? theme.surface : theme.background),
+    border: (theme) => theme.controlBorder,
     tone: 'default',
     ink: 'foreground',
-    isRaised: true,
   },
-  destructive: {
-    background: (theme, pressed) => (pressed ? theme.muted : theme.card),
-    border: (theme) => theme.destructive,
+  quiet: {
+    background: (theme, pressed) => (pressed ? theme.surface : TRANSPARENT),
+    border: () => null,
+    tone: 'default',
+    ink: 'foreground',
+  },
+  dangerOutline: {
+    background: (theme, pressed) => (pressed ? theme.surface : theme.background),
+    border: (theme, pressed) => (pressed ? theme.destructive : theme.controlBorder),
     tone: 'destructive',
     ink: 'destructive',
-    isRaised: false,
   },
-  plain: {
-    background: () => TRANSPARENT,
-    border: () => null,
-    tone: 'primary',
-    ink: 'primary',
-    isRaised: false,
+}
+
+interface SizeSpec {
+  paddingHorizontal: number
+  label: TextVariant
+  iconSize: number
+  hitSlop: number
+}
+
+const SIZE: Record<ButtonSize, SizeSpec> = {
+  md: {
+    paddingHorizontal: SPACE.lg,
+    label: 'ui',
+    iconSize: ICON_SIZE.sm,
+    hitSlop: (MIN_TOUCH_TARGET - CONTROL_HEIGHT.md) / 2,
+  },
+  lg: {
+    paddingHorizontal: SPACE.xl,
+    label: 'body',
+    iconSize: ICON_SIZE.md,
+    hitSlop: 0,
   },
 }
 
@@ -101,9 +125,9 @@ export function Button({
 }: ButtonProps) {
   const theme = useTheme()
   const isInactive = disabled || busy
-  const isPlain = variant === BUTTON_VARIANT.plain
+  const isQuiet = variant === BUTTON_VARIANT.quiet
   const appearance = APPEARANCE[variant]
-  const borderColor = appearance.border(theme)
+  const spec = SIZE[size]
 
   return (
     <Pressable
@@ -112,36 +136,39 @@ export function Button({
       accessibilityState={{ disabled: isInactive, busy }}
       {...(accessibilityHint === undefined ? {} : { accessibilityHint })}
       disabled={isInactive}
+      hitSlop={{ top: spec.hitSlop, bottom: spec.hitSlop }}
       onPress={onPress}
-      style={({ pressed }) => [
-        {
-          minHeight: CONTROL_HEIGHT[size],
-          paddingHorizontal: isPlain ? SPACE.xs : SPACE.lg + SPACE.xs,
-          paddingVertical: SPACE.sm,
-          borderRadius: RADIUS.lg,
-          borderCurve: 'continuous',
-          flexDirection: 'row',
-          gap: SPACE.sm,
-          alignItems: 'center',
-          justifyContent: 'center',
-          backgroundColor: appearance.background(theme, pressed),
-          borderWidth: borderColor === null ? 0 : HAIRLINE,
-          borderColor: borderColor ?? TRANSPARENT,
-          opacity: isInactive ? DISABLED_OPACITY : isPlain && pressed ? PRESSED_OPACITY : 1,
-        },
-        appearance.isRaised && !isInactive ? { boxShadow: theme.shadowControl } : null,
-        style,
-      ]}
+      style={({ pressed }) => {
+        const borderColor = appearance.border(theme, pressed)
+        return [
+          {
+            minHeight: CONTROL_HEIGHT[size],
+            paddingHorizontal: isQuiet ? SPACE.sm : spec.paddingHorizontal,
+            paddingVertical: SPACE.sm,
+            borderRadius: RADIUS.md,
+            borderCurve: 'continuous',
+            flexDirection: 'row',
+            gap: SPACE.sm,
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: appearance.background(theme, pressed),
+            borderWidth: HAIRLINE,
+            borderColor: borderColor ?? TRANSPARENT,
+            opacity: isInactive ? DISABLED_OPACITY : 1,
+          },
+          style,
+        ]
+      }}
     >
       {busy ? (
-        <ActivityIndicator color={theme[appearance.ink]} />
+        <ActivityIndicator size="small" color={theme[appearance.ink]} />
       ) : icon === undefined ? null : (
-        <Icon name={icon} color={theme[appearance.ink]} />
+        <Icon name={icon} size={spec.iconSize} color={theme[appearance.ink]} />
       )}
       <AppText
-        variant="label"
+        variant={spec.label}
         tone={appearance.tone}
-        weight={variant === BUTTON_VARIANT.primary ? 'bold' : 'semibold'}
+        weight={size === BUTTON_SIZE.lg ? 'semibold' : 'medium'}
         centered
         style={{ flexShrink: 1 }}
       >

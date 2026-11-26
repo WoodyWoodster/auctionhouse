@@ -13,6 +13,8 @@ const TOO_MANY_REQUESTS = 429
 const PASSWORD_LENGTH = { min: 8, max: 128 } as const
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
+export const NEW_PASSWORD_HINT = `At least ${PASSWORD_LENGTH.min} characters.`
+
 const AUTH_MESSAGE = {
   invalidCredentials:
     'That email and password do not match an account. Check both and try again.',

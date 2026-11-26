@@ -1,59 +1,31 @@
 import { PROBLEM_WINDOW_DAYS } from '@auctionhouse/domain'
 import { View } from 'react-native'
 import { AppText } from '@/components/ui/app-text'
-import { Icon, type IconName } from '@/components/ui/icon'
+import { Icon } from '@/components/ui/icon'
+import { APP_NAME } from '@/lib/brand'
 import { SPACE } from '@/theme/tokens'
 import { useTheme } from '@/theme/use-theme'
 
-interface Point {
-  icon: IconName
-  title: string
-  detail: string
-}
-
-const POINTS: readonly Point[] = [
-  {
-    icon: 'lock',
-    title: 'Pay once on Stripe',
-    detail: 'One secure payment, however many sellers you buy from.',
-  },
-  {
-    icon: 'delivered',
-    title: 'Sellers are paid after delivery',
-    detail: `The seller is paid once you confirm delivery, or ${PROBLEM_WINDOW_DAYS} days after it arrives.`,
-  },
-  {
-    icon: 'support',
-    title: 'You can report a problem',
-    detail:
-      'If something is wrong, report it from your order page and the seller’s payment is paused.',
-  },
-]
+const PROTECTION_NAME = `${APP_NAME} Protection`
+const PROTECTION_PROMISE = `your payment is held until your order arrives. If something is wrong, tell us within ${PROBLEM_WINDOW_DAYS} days.`
 
 export function BuyerReassurance() {
   const theme = useTheme()
   return (
-    <View style={{ gap: SPACE.md }}>
-      {POINTS.map((point) => (
-        <View
-          key={point.title}
-          accessible
-          accessibilityLabel={`${point.title}. ${point.detail}`}
-          style={{ flexDirection: 'row', alignItems: 'flex-start', gap: SPACE.md }}
-        >
-          <View style={{ paddingTop: SPACE.xxs }}>
-            <Icon name={point.icon} color={theme.primary} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <AppText variant="small" weight="semibold">
-              {point.title}
-            </AppText>
-            <AppText variant="small" tone="muted">
-              {point.detail}
-            </AppText>
-          </View>
-        </View>
-      ))}
+    <View
+      accessible
+      accessibilityLabel={`${PROTECTION_NAME}: ${PROTECTION_PROMISE}`}
+      style={{ flexDirection: 'row', alignItems: 'flex-start', gap: SPACE.sm }}
+    >
+      <View style={{ paddingTop: SPACE.xxs }}>
+        <Icon name="protection" color={theme.success} />
+      </View>
+      <AppText variant="ui" tone="muted" style={{ flex: 1 }}>
+        <AppText variant="ui" weight="medium">
+          {PROTECTION_NAME}:
+        </AppText>{' '}
+        {PROTECTION_PROMISE}
+      </AppText>
     </View>
   )
 }

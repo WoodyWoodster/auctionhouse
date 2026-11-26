@@ -1,68 +1,58 @@
-import { Text, View } from 'react-native'
+import { PROBLEM_WINDOW_DAYS } from '@auctionhouse/domain'
+import { View } from 'react-native'
 import { AppText } from '@/components/ui/app-text'
-import { Card, CARD_TONE } from '@/components/ui/card'
-import { useTypeface } from '@/theme/fonts'
-import { FONT_SIZE, RADIUS, SPACE } from '@/theme/tokens'
+import { APP_NAME } from '@/lib/brand'
+import { HAIRLINE, SPACE } from '@/theme/tokens'
 import { useTheme } from '@/theme/use-theme'
 
 const STEPS = [
   {
-    title: 'Add items from any seller',
-    detail: 'A guitar from one shop and a mug from another go in the same cart.',
+    title: 'Add finds from any shop',
+    detail: 'Everything goes in one cart, whoever is selling it.',
   },
   {
     title: 'Pay once',
-    detail: 'One total, one secure payment on a page hosted by Stripe.',
+    detail: 'You see one total, shipping included, before you pay.',
   },
   {
     title: 'Each seller ships to you',
-    detail: 'Sellers are paid after delivery, and you can report a problem.',
+    detail: `You are covered until it arrives: your payment is held, and you have ${PROBLEM_WINDOW_DAYS} days to tell us if something is wrong.`,
   },
 ] as const
 
-const MARKER_SIZE = 36
+const NUMBER_WIDTH = SPACE.lg
 
 export function HowItWorks() {
   const theme = useTheme()
-  const typeface = useTypeface()
   return (
-    <Card tone={CARD_TONE.muted} style={{ padding: SPACE.xl, gap: SPACE.lg }}>
-      <AppText variant="title">One cart, many sellers</AppText>
-      {STEPS.map((step, index) => (
-        <View
-          key={step.title}
-          accessible
-          accessibilityLabel={`Step ${index + 1}. ${step.title}. ${step.detail}`}
-          style={{ flexDirection: 'row', gap: SPACE.lg }}
-        >
+    <View style={{ gap: SPACE.md }}>
+      <AppText variant="titleMd">How {APP_NAME} works</AppText>
+      <View>
+        {STEPS.map((step, index) => (
           <View
+            key={step.title}
+            accessible
+            accessibilityLabel={`Step ${index + 1}. ${step.title}. ${step.detail}`}
             style={{
-              width: MARKER_SIZE,
-              height: MARKER_SIZE,
-              borderRadius: RADIUS.pill,
-              alignItems: 'center',
-              justifyContent: 'center',
-              backgroundColor: theme.tag,
+              flexDirection: 'row',
+              gap: SPACE.md,
+              paddingVertical: SPACE.md,
+              borderTopWidth: HAIRLINE,
+              borderTopColor: theme.border,
             }}
           >
-            <Text
-              allowFontScaling={false}
-              style={[
-                typeface('display'),
-                { fontSize: FONT_SIZE.lead, color: theme.tagForeground },
-              ]}
-            >
+            <AppText weight="semibold" tabular style={{ width: NUMBER_WIDTH }}>
               {index + 1}
-            </Text>
-          </View>
-          <View style={{ flex: 1, gap: SPACE.xxs }}>
-            <AppText variant="label">{step.title}</AppText>
-            <AppText variant="detail" tone="muted">
-              {step.detail}
             </AppText>
+            <View style={{ flex: 1, gap: SPACE.xxs }}>
+              <AppText weight="semibold">{step.title}</AppText>
+              <AppText variant="ui" tone="muted">
+                {step.detail}
+              </AppText>
+            </View>
           </View>
-        </View>
-      ))}
-    </Card>
+        ))}
+      </View>
+    </View>
   )
 }

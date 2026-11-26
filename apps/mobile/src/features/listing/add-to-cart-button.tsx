@@ -1,17 +1,25 @@
-import { Button, BUTTON_SIZE } from '@/components/ui/button'
+import {
+  Button,
+  BUTTON_SIZE,
+  BUTTON_VARIANT,
+  type ButtonVariant,
+} from '@/components/ui/button'
 import type { CartAction } from './use-cart-action'
 
 interface AddToCartButtonProps {
   cartAction: CartAction
-  inCartLabel: string
+  variant?: ButtonVariant
 }
 
-export function AddToCartButton({ cartAction, inCartLabel }: AddToCartButtonProps) {
+export function AddToCartButton({
+  cartAction,
+  variant = BUTTON_VARIANT.brand,
+}: AddToCartButtonProps) {
   return cartAction.isInCart ? (
     <Button
-      label={inCartLabel}
-      icon="cart"
+      label="View cart"
       size={BUTTON_SIZE.lg}
+      variant={variant}
       onPress={cartAction.viewCart}
     />
   ) : (
@@ -19,6 +27,7 @@ export function AddToCartButton({ cartAction, inCartLabel }: AddToCartButtonProp
       label="Add to cart"
       busyLabel="Adding"
       size={BUTTON_SIZE.lg}
+      variant={variant}
       busy={cartAction.isAdding}
       onPress={cartAction.add}
     />

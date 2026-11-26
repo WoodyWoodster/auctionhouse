@@ -1,21 +1,26 @@
 import { PROBLEM_REPORT_LIMITS } from '@auctionhouse/api-client'
 import { useState } from 'react'
-import { View } from 'react-native'
-import { Button, BUTTON_VARIANT } from '@/components/ui/button'
+import { Button, BUTTON_SIZE, BUTTON_VARIANT } from '@/components/ui/button'
+import { Card, CARD_TONE } from '@/components/ui/card'
 import { Notice } from '@/components/ui/notice'
 import { TextField } from '@/components/ui/text-field'
 import { APP_NAME } from '@/lib/brand'
-import { SPACE } from '@/theme/tokens'
 import { validateProblemDescription } from './order-rules'
 import { useReportProblem } from './queries'
 
-interface ReportProblemProps {
+const HINT = `Use at least ${PROBLEM_REPORT_LIMITS.descriptionMinLength} characters. The seller and ${APP_NAME} staff can read this. Sending it pauses payment to the seller until staff review it.`
+
+interface ReportProblemFormProps {
   orderId: string
   subOrderId: string
+  onCancel: () => void
 }
 
-export function ReportProblem({ orderId, subOrderId }: ReportProblemProps) {
-  const [isOpen, setIsOpen] = useState(false)
+export function ReportProblemForm({
+  orderId,
+  subOrderId,
+  onCancel,
+}: ReportProblemFormProps) {
   const [description, setDescription] = useState('')
   const [fieldError, setFieldError] = useState<string | null>(null)
   const report = useReportProblem(orderId, subOrderId)
@@ -28,24 +33,16 @@ export function ReportProblem({ orderId, subOrderId }: ReportProblemProps) {
     }
   }
 
-  if (!isOpen) {
-    return (
-      <Button
-        label="Report a problem"
-        icon="support"
-        variant={BUTTON_VARIANT.outline}
-        onPress={() => setIsOpen(true)}
-      />
-    )
-  }
   return (
-    <View style={{ gap: SPACE.md }}>
+    <Card tone={CARD_TONE.surface}>
       <TextField
         label="What went wrong?"
-        hint={`The seller and ${APP_NAME} staff can read this. Sending it pauses payment to the seller until staff review it.`}
+        hint={HINT}
         value={description}
         onChangeText={setDescription}
         error={fieldError}
+        editable={!report.isRunning}
+        autoFocus
         multiline
         maxLength={PROBLEM_REPORT_LIMITS.descriptionMaxLength}
       />
@@ -53,15 +50,16 @@ export function ReportProblem({ orderId, subOrderId }: ReportProblemProps) {
       <Button
         label="Send report"
         busyLabel="Sending"
-        variant={BUTTON_VARIANT.destructive}
+        size={BUTTON_SIZE.lg}
         busy={report.isRunning}
         onPress={submit}
       />
       <Button
         label="Cancel"
-        variant={BUTTON_VARIANT.plain}
-        onPress={() => setIsOpen(false)}
+        variant={BUTTON_VARIANT.quiet}
+        disabled={report.isRunning}
+        onPress={onCancel}
       />
-    </View>
+    </Card>
   )
 }

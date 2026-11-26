@@ -1,6 +1,36 @@
-import { LISTING_SORT, NO_FILTERS } from '@auctionhouse/api-client'
+import {
+  type CatalogueAttribute,
+  type Facet,
+  LISTING_SORT,
+  NO_FILTERS,
+} from '@auctionhouse/api-client'
+import { AttributeType } from '@auctionhouse/domain'
 import { describe, expect, it } from 'vitest'
-import { browseQuery, validatePriceRange } from './browse-query'
+import { browseQuery, toFilterGroups, validatePriceRange } from './browse-query'
+
+const BRAND: CatalogueAttribute = {
+  verticalId: 'music-gear',
+  key: 'brand',
+  label: 'Brand',
+  type: AttributeType.Text,
+  categoryId: null,
+  required: false,
+  facetable: true,
+  options: null,
+  unit: null,
+  min: null,
+  max: null,
+}
+
+function brandFacet(...values: string[]): Facet {
+  return {
+    key: BRAND.key,
+    label: BRAND.label,
+    type: BRAND.type,
+    unit: null,
+    options: values.map((value) => ({ value, count: 1 })),
+  }
+}
 
 describe('browseQuery', () => {
   it('asks for a page of everything when nothing is chosen', () => {
@@ -56,5 +86,19 @@ describe('validatePriceRange', () => {
     expect(
       validatePriceRange({ ...NO_FILTERS, minPrice: '50', maxPrice: '20' }),
     ).not.toBeNull()
+  })
+})
+
+describe('toFilterGroups', () => {
+  it('offers a filter once it has at least two values to choose between', () => {
+    expect(toFilterGroups([brandFacet('Fender')], [BRAND], {})).toEqual([])
+    expect(
+      toFilterGroups([brandFacet('Fender', 'Gibson')], [BRAND], {}),
+    ).toHaveLength(1)
+  })
+
+  it('keeps a selected value on offer even when nothing matches it now', () => {
+    const [group] = toFilterGroups([], [BRAND], { brand: ['Fender'] })
+    expect(group?.options).toEqual([{ value: 'Fender', count: 0 }])
   })
 })

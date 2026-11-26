@@ -4,7 +4,7 @@ import {
   pageCount,
   readBrowseBody,
 } from '@auctionhouse/api-client'
-import { useInfiniteQuery } from '@tanstack/react-query'
+import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query'
 import { api } from '@/lib/api/client'
 import { unwrap } from '@/lib/api/http'
 import { QUERY_KEY } from '@/lib/query/keys'
@@ -12,7 +12,11 @@ import { type BrowseScope, browseQuery } from './browse-query'
 
 const FIRST_PAGE = 1
 
-export function useBrowse(scope: BrowseScope, filters: BrowseFilters) {
+export function useBrowse(
+  scope: BrowseScope,
+  filters: BrowseFilters,
+  isEnabled = true,
+) {
   return useInfiniteQuery({
     queryKey: QUERY_KEY.browse(scope, filters),
     queryFn: async ({ pageParam }) =>
@@ -27,5 +31,7 @@ export function useBrowse(scope: BrowseScope, filters: BrowseFilters) {
       last.page < pageCount(last.total, last.pageSize)
         ? last.page + 1
         : undefined,
+    placeholderData: keepPreviousData,
+    enabled: isEnabled,
   })
 }

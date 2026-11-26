@@ -1,94 +1,58 @@
-import {
-  type Catalogue,
-  formatMoney,
-  type GradedSellerListing,
-  gradeListings,
-  LISTING_STATUS_LABEL,
-} from '@auctionhouse/api-client'
-import { ListingStatus } from '@auctionhouse/domain'
-import { Link } from 'expo-router'
-import { FlatList, Pressable, RefreshControl, View } from 'react-native'
+import { type Catalogue, gradeListings } from '@auctionhouse/api-client'
+import { FlatList, RefreshControl, View } from 'react-native'
 import { AppText } from '@/components/ui/app-text'
-import { Card } from '@/components/ui/card'
-import { PriceText } from '@/components/ui/price-text'
+import { Button, BUTTON_VARIANT } from '@/components/ui/button'
 import {
   EmptyState,
   ErrorState,
   LoadingState,
 } from '@/components/ui/screen-state'
-import { StatusBadge } from '@/components/ui/status-badge'
+import { Separator } from '@/components/ui/separator'
+import { AUTH_INTENT } from '@/features/auth/auth-intent'
 import { SignInPrompt } from '@/features/auth/sign-in-prompt'
 import { AUTH_STATUS, useAuth } from '@/features/auth/use-auth'
 import { failureOf } from '@/lib/api/http'
 import { APP_NAME } from '@/lib/brand'
-import { MIN_TOUCH_TARGET, RADIUS, SPACE } from '@/theme/tokens'
+import { WEB_PATH } from '@/lib/config'
+import { openWebsite } from '@/lib/open-website'
+import { LAYOUT, SPACE } from '@/theme/tokens'
 import { useTheme } from '@/theme/use-theme'
+import { SellerListingRow } from './seller-listing-row'
+import { listingsSummary } from './seller-summary'
 import { useSellerListings } from './selling'
 
-const STATUS_NOTE: Partial<Record<ListingStatus, string>> = {
-  [ListingStatus.Draft]:
-    'Not on sale yet. Finish and publish this draft on the website.',
+const CREATE_LABEL = 'Create a listing on the website'
+const CREATE_HINT = `Opens the ${APP_NAME} website in your browser`
+
+function CreateListingButton() {
+  return (
+    <Button
+      label={CREATE_LABEL}
+      accessibilityHint={CREATE_HINT}
+      variant={BUTTON_VARIANT.outline}
+      icon="external"
+      onPress={() => void openWebsite(WEB_PATH.sell)}
+    />
+  )
 }
 
-function SellerListingRow({ listing }: { listing: GradedSellerListing }) {
-  const theme = useTheme()
-  const note = STATUS_NOTE[listing.status]
+function ListingsHeader({ summary }: { summary: string }) {
   return (
-    <Card>
-      <View style={{ gap: SPACE.sm }}>
-        <AppText variant="label">{listing.title}</AppText>
-        <StatusBadge
-          label={LISTING_STATUS_LABEL[listing.status]}
-          needsAction={
-            listing.status === ListingStatus.Draft ||
-            listing.status === ListingStatus.Removed
-          }
-        />
-      </View>
-      <View style={{ gap: SPACE.xs }}>
-        <PriceText
-          minorUnits={listing.priceMinorUnits}
-          currency={listing.currency}
-        />
-        <AppText variant="small" tone="muted" tabular>
-          Plus {formatMoney(listing.shippingMinorUnits, listing.currency)}{' '}
-          shipping. {listing.conditionLabel}. Quantity {listing.quantity}.
+    <View>
+      <View
+        style={{
+          gap: SPACE.md,
+          paddingHorizontal: LAYOUT.gutter,
+          paddingVertical: SPACE.lg,
+        }}
+      >
+        <AppText variant="ui" tone="muted" tabular>
+          {summary}
         </AppText>
+        <CreateListingButton />
       </View>
-      {note === undefined ? null : <AppText variant="detail">{note}</AppText>}
-      {listing.status === ListingStatus.Removed ? (
-        <View
-          style={{
-            gap: SPACE.xs,
-            padding: SPACE.md,
-            borderRadius: RADIUS.lg,
-            borderCurve: 'continuous',
-            backgroundColor: theme.tagSoft,
-          }}
-        >
-          <AppText variant="label">Removed by {APP_NAME}</AppText>
-          <AppText variant="detail" selectable>
-            {listing.removalReason ??
-              `${APP_NAME} staff removed this listing. No reason was recorded.`}
-          </AppText>
-        </View>
-      ) : null}
-      {listing.status === ListingStatus.Active ? (
-        <Link
-          href={{ pathname: '/listing/[id]', params: { id: listing.id } }}
-          asChild
-        >
-          <Pressable
-            accessibilityRole="link"
-            style={{ minHeight: MIN_TOUCH_TARGET, justifyContent: 'center' }}
-          >
-            <AppText variant="detail" tone="primary" weight="semibold">
-              View as buyers see it
-            </AppText>
-          </Pressable>
-        </Link>
-      ) : null}
-    </Card>
+      <Separator />
+    </View>
   )
 }
 
@@ -103,6 +67,7 @@ export function SellerListingsScreen({ catalogue }: { catalogue: Catalogue }) {
         icon="tag"
         title="Sign in to see your listings"
         message="Your listings and their status appear here."
+        intent={AUTH_INTENT.sell}
       />
     )
   }
@@ -122,21 +87,30 @@ export function SellerListingsScreen({ catalogue }: { catalogue: Catalogue }) {
       data={gradeListings(catalogue, listings.data)}
       keyExtractor={(listing) => listing.id}
       renderItem={({ item }) => <SellerListingRow listing={item} />}
+      ItemSeparatorComponent={Separator}
       contentInsetAdjustmentBehavior="automatic"
       style={{ backgroundColor: theme.background }}
-      contentContainerStyle={{ padding: SPACE.lg, gap: SPACE.md, flexGrow: 1 }}
+      contentContainerStyle={{ flexGrow: 1 }}
       refreshControl={
         <RefreshControl
           refreshing={listings.isRefetching}
           onRefresh={() => void listings.refetch()}
-          tintColor={theme.primary}
+          tintColor={theme.mutedForeground}
         />
       }
+      {...(listings.data.length === 0
+        ? {}
+        : {
+            ListHeaderComponent: (
+              <ListingsHeader summary={listingsSummary(listings.data)} />
+            ),
+          })}
       ListEmptyComponent={
         <EmptyState
           icon="tag"
-          title="You have no listings yet."
-          message={`Create your first listing on the ${APP_NAME} website.`}
+          title="No listings yet"
+          message={`Listings are created on the ${APP_NAME} website. Once you have one, its status appears here.`}
+          action={<CreateListingButton />}
         />
       }
     />

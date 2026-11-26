@@ -16,9 +16,7 @@ export function Chip({ label }: { label: string }) {
         backgroundColor: theme.secondary,
       }}
     >
-      <AppText variant="caption" weight="medium">
-        {label}
-      </AppText>
+      <AppText variant="caption">{label}</AppText>
     </View>
   )
 }

@@ -1,7 +1,7 @@
-import type { Cart } from '@auctionhouse/api-client'
+import { type Cart, formatMoney } from '@auctionhouse/api-client'
 import { View } from 'react-native'
 import { AppText } from '@/components/ui/app-text'
-import { Button, BUTTON_SIZE } from '@/components/ui/button'
+import { Button, BUTTON_SIZE, BUTTON_VARIANT } from '@/components/ui/button'
 import { Notice } from '@/components/ui/notice'
 import { PriceText } from '@/components/ui/price-text'
 import { StickyBar } from '@/components/ui/sticky-bar'
@@ -11,12 +11,12 @@ import {
 } from '@/features/checkout/use-hosted-checkout'
 import { SPACE } from '@/theme/tokens'
 import { CART_CURRENCY, describeCartCheckoutFailure } from './cart-messages'
+import { itemCountLabel } from './count-label'
 
-function itemCountLabel(count: number): string {
-  return count === 1 ? 'Total for 1 item' : `Total for ${count} items`
-}
+const CHECK_OUT = 'Check out'
+const BAR_SHARE = { total: 2, action: 3 } as const
 
-export function StickyPayBar({ cart }: { cart: Cart }) {
+export function StickyCheckoutBar({ cart }: { cart: Cart }) {
   const checkout = useHostedCheckout({
     start: startCartCheckout,
     describeFailure: describeCartCheckoutFailure,
@@ -26,7 +26,7 @@ export function StickyPayBar({ cart }: { cart: Cart }) {
   }
 
   return (
-    <StickyBar accessibilityLabel="Pay for your cart">
+    <StickyBar accessibilityLabel={CHECK_OUT}>
       <Notice message={checkout.error} />
       <View
         style={{
@@ -36,24 +36,26 @@ export function StickyPayBar({ cart }: { cart: Cart }) {
           gap: SPACE.lg,
         }}
       >
-        <View style={{ flexShrink: 1, gap: SPACE.xxs }}>
-          <AppText variant="small" tone="muted" numberOfLines={1}>
-            {itemCountLabel(cart.purchasableCount)}
-          </AppText>
+        <View style={{ flex: BAR_SHARE.total, gap: SPACE.xxs }}>
           <PriceText
             minorUnits={cart.totalMinorUnits}
             currency={CART_CURRENCY}
             size="medium"
           />
+          <AppText variant="small" tone="muted" tabular numberOfLines={1}>
+            Total for {itemCountLabel(cart.purchasableCount)}
+          </AppText>
         </View>
         <Button
-          label="Pay for everything"
-          busyLabel="Opening payment"
-          icon="lock"
+          label={CHECK_OUT}
+          busyLabel="Opening checkout"
+          accessibilityLabel={`${CHECK_OUT}, ${formatMoney(cart.totalMinorUnits, CART_CURRENCY)}`}
+          accessibilityHint="Opens secure checkout"
           size={BUTTON_SIZE.lg}
+          variant={BUTTON_VARIANT.brand}
           busy={checkout.isRunning}
-          accessibilityHint="Opens a secure Stripe payment page"
           onPress={() => checkout.run()}
+          style={{ flex: BAR_SHARE.action }}
         />
       </View>
     </StickyBar>

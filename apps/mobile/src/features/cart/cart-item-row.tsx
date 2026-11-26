@@ -1,25 +1,45 @@
-import type { CartItem } from '@auctionhouse/api-client'
-import { Image } from 'expo-image'
+import { type CartItem, CONDITION_LABEL } from '@auctionhouse/api-client'
+import { ListingStatus } from '@auctionhouse/domain'
 import { Link } from 'expo-router'
 import { Pressable, View } from 'react-native'
 import { AppText } from '@/components/ui/app-text'
 import { Button, BUTTON_VARIANT } from '@/components/ui/button'
-import { Icon } from '@/components/ui/icon'
 import { PriceText } from '@/components/ui/price-text'
-import { StatusBadge } from '@/components/ui/status-badge'
-import { absoluteUrl } from '@/lib/config'
+import { STATUS_TONE, StatusBadge } from '@/components/ui/status-badge'
+import { Thumbnail } from '@/components/ui/thumbnail'
 import {
   DISABLED_OPACITY,
-  HAIRLINE,
-  MIN_TOUCH_TARGET,
-  RADIUS,
+  LAYOUT,
+  PRESSED_OPACITY,
   SPACE,
+  THUMBNAIL_SIZE,
 } from '@/theme/tokens'
-import { useTheme } from '@/theme/use-theme'
 import { unavailableLabel, unavailableNote } from './cart-messages'
 
-const PHOTO_SIZE = 80
-const TITLE_LINES = 2
+const TITLE_LINES = 3
+
+function ItemSummary({ item, dimmed }: { item: CartItem; dimmed: boolean }) {
+  const { listing } = item
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: SPACE.md }}>
+      <View style={{ opacity: dimmed ? DISABLED_OPACITY : 1 }}>
+        <Thumbnail
+          path={item.imageUrl ?? undefined}
+          size={THUMBNAIL_SIZE.md}
+          radius="sm"
+        />
+      </View>
+      <View style={{ flex: 1, gap: SPACE.xxs }}>
+        <AppText variant="ui" weight="medium" numberOfLines={TITLE_LINES}>
+          {listing.title}
+        </AppText>
+        <AppText variant="small" tone="muted">
+          {CONDITION_LABEL[listing.condition]}
+        </AppText>
+      </View>
+    </View>
+  )
+}
 
 interface CartItemRowProps {
   item: CartItem
@@ -28,79 +48,64 @@ interface CartItemRowProps {
 }
 
 export function CartItemRow({ item, isRemoving, onRemove }: CartItemRowProps) {
-  const theme = useTheme()
   const { listing } = item
   const unavailable = unavailableLabel(item)
+  const isUnavailable = unavailable !== null
 
   return (
-    <View style={{ gap: SPACE.sm, paddingVertical: SPACE.md }}>
-      <View style={{ flexDirection: 'row', gap: SPACE.md }}>
-        <View
-          style={{
-            width: PHOTO_SIZE,
-            height: PHOTO_SIZE,
-            borderRadius: RADIUS.lg,
-            borderCurve: 'continuous',
-            borderWidth: HAIRLINE,
-            borderColor: theme.border,
-            overflow: 'hidden',
-            backgroundColor: theme.muted,
-            alignItems: 'center',
-            justifyContent: 'center',
-            opacity: unavailable === null ? 1 : DISABLED_OPACITY,
-          }}
-        >
-          {item.imageUrl === null ? (
-            <Icon name="photo" color={theme.mutedForeground} />
-          ) : (
-            <Image
-              source={{ uri: absoluteUrl(item.imageUrl) }}
-              style={{ width: PHOTO_SIZE, height: PHOTO_SIZE }}
-              contentFit="cover"
-            />
-          )}
-        </View>
-        <View style={{ flex: 1 }}>
+    <View
+      style={{
+        gap: SPACE.sm,
+        paddingHorizontal: LAYOUT.panelPadding,
+        paddingVertical: SPACE.md,
+      }}
+    >
+      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: SPACE.md }}>
+        {listing.status === ListingStatus.Active ? (
           <Link
             href={{ pathname: '/listing/[id]', params: { id: listing.id } }}
             asChild
           >
             <Pressable
               accessibilityRole="link"
-              style={{ minHeight: MIN_TOUCH_TARGET, justifyContent: 'center' }}
+              accessibilityLabel={`${listing.title}, ${CONDITION_LABEL[listing.condition]}`}
+              style={{ flex: 1 }}
             >
-              <AppText variant="detail" weight="semibold" numberOfLines={TITLE_LINES}>
-                {listing.title}
-              </AppText>
+              {({ pressed }) => (
+                <View style={{ opacity: pressed ? PRESSED_OPACITY : 1 }}>
+                  <ItemSummary item={item} dimmed={isUnavailable} />
+                </View>
+              )}
             </Pressable>
           </Link>
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: SPACE.sm,
-            }}
-          >
-            <PriceText
-              minorUnits={listing.priceMinorUnits}
-              currency={listing.currency}
-              unavailable={unavailable !== null}
-            />
-            <Button
-              label="Remove"
-              busyLabel="Removing"
-              accessibilityLabel={`Remove ${listing.title} from your cart`}
-              variant={BUTTON_VARIANT.plain}
-              busy={isRemoving}
-              onPress={() => onRemove(listing.id)}
-            />
+        ) : (
+          <View style={{ flex: 1 }}>
+            <ItemSummary item={item} dimmed={isUnavailable} />
           </View>
+        )}
+        <View style={{ alignItems: 'flex-end' }}>
+          <PriceText
+            minorUnits={listing.priceMinorUnits}
+            currency={listing.currency}
+            unavailable={isUnavailable}
+          />
+          <Button
+            label="Remove"
+            busyLabel="Removing"
+            accessibilityLabel={`Remove ${listing.title} from your cart`}
+            variant={BUTTON_VARIANT.quiet}
+            busy={isRemoving}
+            onPress={() => onRemove(listing.id)}
+            style={{ marginRight: -SPACE.sm }}
+          />
         </View>
       </View>
       {unavailable === null ? null : (
         <View style={{ gap: SPACE.xs }}>
-          <StatusBadge label={unavailable} />
+          <StatusBadge
+            label={unavailable}
+            tone={item.reserved ? STATUS_TONE.warning : STATUS_TONE.neutral}
+          />
           <AppText variant="small" tone="muted">
             {unavailableNote(item)}
           </AppText>

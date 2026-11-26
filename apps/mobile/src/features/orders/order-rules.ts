@@ -24,6 +24,12 @@ const REVIEWABLE_STATUSES: readonly SubOrderStatus[] = [
   SubOrderStatus.PaidOut,
 ]
 
+const PROTECTED_STATUSES: readonly SubOrderStatus[] = [
+  SubOrderStatus.Paid,
+  SubOrderStatus.Shipped,
+  SubOrderStatus.Delivered,
+]
+
 const NOT_FOUND = 'This item could not be found.'
 
 const CONFIRM_MESSAGES: ApiMessages = {
@@ -48,6 +54,10 @@ const REVIEW_MESSAGES: ApiMessages = {
 
 export function canReview(subOrder: SubOrder): boolean {
   return REVIEWABLE_STATUSES.includes(subOrder.status)
+}
+
+export function isProtectionActive(subOrders: readonly SubOrder[]): boolean {
+  return subOrders.some((subOrder) => PROTECTED_STATUSES.includes(subOrder.status))
 }
 
 export function reviewState(

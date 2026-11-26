@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { View } from 'react-native'
 import { ratingLabel, RATINGS } from '@/components/marketplace/rating'
 import { AppText } from '@/components/ui/app-text'
-import { Button, BUTTON_VARIANT } from '@/components/ui/button'
+import { Button, BUTTON_SIZE, BUTTON_VARIANT } from '@/components/ui/button'
 import { CHOICE_MODE, ChoiceList } from '@/components/ui/choice-list'
 import { Notice } from '@/components/ui/notice'
 import { TextField } from '@/components/ui/text-field'
@@ -36,7 +36,7 @@ export function LeaveReview({ subOrderId, isReviewed }: LeaveReviewProps) {
 
   if (alreadyReviewed) {
     return (
-      <AppText variant="detail" tone="muted" accessibilityLiveRegion="polite">
+      <AppText variant="ui" tone="muted" accessibilityLiveRegion="polite">
         You reviewed this purchase. Thank you.
       </AppText>
     )
@@ -45,7 +45,6 @@ export function LeaveReview({ subOrderId, isReviewed }: LeaveReviewProps) {
     return (
       <Button
         label="Leave a review"
-        icon="star"
         variant={BUTTON_VARIANT.outline}
         onPress={() => setIsOpen(true)}
       />
@@ -74,12 +73,13 @@ export function LeaveReview({ subOrderId, isReviewed }: LeaveReviewProps) {
       <Button
         label="Post review"
         busyLabel="Posting"
+        size={BUTTON_SIZE.lg}
         busy={review.isRunning}
         onPress={submit}
       />
       <Button
         label="Cancel"
-        variant={BUTTON_VARIANT.plain}
+        variant={BUTTON_VARIANT.quiet}
         onPress={() => setIsOpen(false)}
       />
     </View>

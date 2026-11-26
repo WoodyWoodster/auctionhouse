@@ -34,10 +34,16 @@ const config: ExpoConfig = {
     adaptiveIcon: {
       foregroundImage: ASSET.adaptiveForeground,
       monochromeImage: ASSET.adaptiveMonochrome,
-      backgroundColor: PALETTE.light.primary,
+      backgroundColor: PALETTE.light.brand,
     },
   },
-  web: { bundler: 'metro', output: 'single', favicon: ASSET.favicon },
+  web: {
+    bundler: 'metro',
+    output: 'single',
+    favicon: ASSET.favicon,
+    themeColor: PALETTE.light.background,
+    backgroundColor: PALETTE.light.background,
+  },
   plugins: [
     'expo-router',
     'expo-secure-store',

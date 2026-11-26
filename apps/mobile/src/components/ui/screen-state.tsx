@@ -3,14 +3,13 @@ import { describeApiFailure, HTTP_STATUS } from '@auctionhouse/api-client'
 import { useRouter } from 'expo-router'
 import type { ReactNode } from 'react'
 import { ActivityIndicator, View } from 'react-native'
-import { SPACE } from '@/theme/tokens'
+import { ICON_SIZE, SPACE } from '@/theme/tokens'
 import { useTheme } from '@/theme/use-theme'
 import { AppText } from './app-text'
 import { Button, BUTTON_VARIANT } from './button'
-import type { IconName } from './icon'
-import { ICON_BADGE_TONE, IconBadge, type IconBadgeTone } from './icon-badge'
+import { Icon, type IconName } from './icon'
 
-const ACTIONS_MAX_WIDTH = 320
+const CONTENT_MAX_WIDTH = 320
 
 const CENTERED = {
   flex: 1,
@@ -21,8 +20,10 @@ const CENTERED = {
 } as const
 
 const ACTIONS = {
-  alignSelf: 'stretch',
+  alignSelf: 'center',
   alignItems: 'stretch',
+  width: '100%',
+  maxWidth: CONTENT_MAX_WIDTH,
   gap: SPACE.sm,
   marginTop: SPACE.sm,
 } as const
@@ -36,8 +37,8 @@ export function LoadingState({ label = 'Loading' }: { label?: string }) {
       accessibilityRole="progressbar"
       accessibilityLabel={label}
     >
-      <ActivityIndicator size="large" color={theme.primary} />
-      <AppText variant="detail" tone="muted">
+      <ActivityIndicator color={theme.mutedForeground} />
+      <AppText variant="ui" tone="muted">
         {label}
       </AppText>
     </View>
@@ -60,11 +61,20 @@ export function ErrorState({ failure, onRetry, notFoundMessage }: ErrorStateProp
       : describeApiFailure(failure)
   return (
     <View style={[CENTERED, { backgroundColor: theme.background }]}>
-      <IconBadge icon="warning" tone={ICON_BADGE_TONE.tag} />
-      <AppText selectable accessibilityRole="alert" centered>
+      <Icon
+        name={isSignedOut ? 'lock' : 'warning'}
+        size={ICON_SIZE.lg}
+        color={isSignedOut ? theme.mutedForeground : theme.destructive}
+      />
+      <AppText
+        selectable
+        accessibilityRole="alert"
+        centered
+        style={{ maxWidth: CONTENT_MAX_WIDTH }}
+      >
         {message}
       </AppText>
-      <View style={[ACTIONS, { maxWidth: ACTIONS_MAX_WIDTH, width: '100%' }]}>
+      <View style={ACTIONS}>
         {isSignedOut ? (
           <Button label="Sign in" onPress={() => router.push('/sign-in')} />
         ) : null}
@@ -83,22 +93,17 @@ interface EmptyStateProps {
   message?: string
   action?: ReactNode
   icon?: IconName
-  tone?: IconBadgeTone
 }
 
-export function EmptyState({
-  title,
-  message,
-  action,
-  icon = 'search',
-  tone = ICON_BADGE_TONE.primary,
-}: EmptyStateProps) {
+export function EmptyState({ title, message, action, icon }: EmptyStateProps) {
   const theme = useTheme()
   return (
     <View style={[CENTERED, { backgroundColor: theme.background }]}>
-      <IconBadge icon={icon} tone={tone} />
-      <View style={{ gap: SPACE.xs }}>
-        <AppText variant="heading" centered>
+      {icon === undefined ? null : (
+        <Icon name={icon} size={ICON_SIZE.lg} color={theme.mutedForeground} />
+      )}
+      <View style={{ gap: SPACE.xs, maxWidth: CONTENT_MAX_WIDTH }}>
+        <AppText variant="titleMd" centered>
           {title}
         </AppText>
         {message === undefined ? null : (
@@ -107,11 +112,7 @@ export function EmptyState({
           </AppText>
         )}
       </View>
-      {action === undefined ? null : (
-        <View style={[ACTIONS, { maxWidth: ACTIONS_MAX_WIDTH, width: '100%' }]}>
-          {action}
-        </View>
-      )}
+      {action === undefined ? null : <View style={ACTIONS}>{action}</View>}
     </View>
   )
 }

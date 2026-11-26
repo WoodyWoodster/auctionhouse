@@ -1,72 +1,41 @@
 import {
   type Catalogue,
+  describeTotal,
   gradeListings,
   NO_FILTERS,
 } from '@auctionhouse/api-client'
-import { Link } from 'expo-router'
+import { useRouter } from 'expo-router'
 import { useMemo } from 'react'
-import { Pressable, View } from 'react-native'
-import { AppText } from '@/components/ui/app-text'
-import { Icon } from '@/components/ui/icon'
+import { View } from 'react-native'
+import { Button, BUTTON_VARIANT } from '@/components/ui/button'
 import {
   EmptyState,
   ErrorState,
   LoadingState,
 } from '@/components/ui/screen-state'
 import { failureOf } from '@/lib/api/http'
-import { ICON_SIZE, MIN_TOUCH_TARGET, SPACE } from '@/theme/tokens'
-import { useTheme } from '@/theme/use-theme'
+import { LAYOUT, SPACE } from '@/theme/tokens'
 import type { BrowseScope } from './browse-query'
+import { DepartmentChips } from './department-chips'
+import { DepartmentIndex } from './department-index'
 import { HomeHero } from './home-hero'
 import { HowItWorks } from './how-it-works'
 import { ListingList } from './listing-list'
 import { useBrowse } from './queries'
-import { VerticalTiles } from './vertical-tiles'
+import { SectionHeading } from './section-heading'
+import { TrustLines } from './trust-lines'
 
 const EVERYTHING: BrowseScope = {}
 
-function NewestHeading({ showsSeeAll }: { showsSeeAll: boolean }) {
-  const theme = useTheme()
-  return (
-    <View
-      style={{
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        columnGap: SPACE.lg,
-      }}
-    >
-      <AppText variant="title">Newest listings</AppText>
-      {showsSeeAll ? (
-        <Link href="/search" asChild>
-          <Pressable
-            accessibilityRole="link"
-            style={{
-              minHeight: MIN_TOUCH_TARGET,
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: SPACE.xs,
-            }}
-          >
-            <AppText variant="detail" tone="primary" weight="semibold">
-              See all listings
-            </AppText>
-            <Icon name="arrow" color={theme.primary} size={ICON_SIZE.sm} />
-          </Pressable>
-        </Link>
-      ) : null}
-    </View>
-  )
-}
-
 export function HomeScreen({ catalogue }: { catalogue: Catalogue }) {
+  const router = useRouter()
   const newest = useBrowse(EVERYTHING, NO_FILTERS)
-  const newestListings = newest.data?.pages[0]?.listings
+  const firstPage = newest.data?.pages[0]
   const listings = useMemo(
-    () => gradeListings(catalogue, newestListings ?? []),
-    [catalogue, newestListings],
+    () => gradeListings(catalogue, firstPage?.listings ?? []),
+    [catalogue, firstPage],
   )
+  const total = firstPage?.total ?? 0
 
   function emptyState() {
     if (newest.isPending) {
@@ -79,8 +48,7 @@ export function HomeScreen({ catalogue }: { catalogue: Catalogue }) {
       />
     ) : (
       <EmptyState
-        icon="tag"
-        title="Nothing is for sale yet."
+        title="No listings yet"
         message="New listings appear here as soon as sellers publish them."
       />
     )
@@ -93,11 +61,29 @@ export function HomeScreen({ catalogue }: { catalogue: Catalogue }) {
       onRefresh={() => void newest.refetch()}
       empty={emptyState()}
       header={
-        <View style={{ gap: SPACE.xxl }}>
+        <View style={{ gap: SPACE.xl }}>
           <HomeHero />
-          <VerticalTiles catalogue={catalogue} listings={listings} />
+          <TrustLines />
+          <DepartmentChips verticals={catalogue.verticals} />
+          <SectionHeading
+            title="Just listed"
+            {...(listings.length === 0
+              ? {}
+              : { link: { label: 'See all', href: '/search' } })}
+          />
+        </View>
+      }
+      footer={
+        <View style={{ gap: LAYOUT.sectionGap }}>
+          {total > listings.length ? (
+            <Button
+              label={`See all ${describeTotal(total)}`}
+              variant={BUTTON_VARIANT.outline}
+              onPress={() => router.navigate('/search')}
+            />
+          ) : null}
           <HowItWorks />
-          <NewestHeading showsSeeAll={listings.length > 0} />
+          <DepartmentIndex verticals={catalogue.verticals} />
         </View>
       }
     />

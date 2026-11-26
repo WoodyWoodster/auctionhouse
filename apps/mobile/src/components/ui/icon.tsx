@@ -20,6 +20,11 @@ export const ICON = {
   photo: { ios: 'photo', android: 'image', web: 'image' },
   send: { ios: 'paperplane.fill', android: 'send', web: 'send' },
   lock: { ios: 'lock.fill', android: 'lock', web: 'lock' },
+  protection: {
+    ios: 'checkmark.shield',
+    android: 'verified_user',
+    web: 'verified_user',
+  },
   delivered: { ios: 'shippingbox.fill', android: 'package_2', web: 'package_2' },
   truck: { ios: 'truck.box', android: 'local_shipping', web: 'local_shipping' },
   support: { ios: 'lifepreserver', android: 'support', web: 'support' },
