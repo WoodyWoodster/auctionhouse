@@ -283,23 +283,66 @@ describe("a niche added as reference data only", () => {
 describe("automated listing screening", () => {
 	const moderator = (flagged: boolean) => ({ review: async () => ({ flagged, categories: flagged ? ["S9"] : [] }) });
 
-	it("queues a flagged listing for staff without taking it down, and leaves clear listings alone", async () => {
+	it("takes a flagged listing off sale for staff to review, and leaves clear listings alone", async () => {
 		const client = await payableSeller("Sia");
 		const flaggedId = await publish(client, pedal);
 		const clearId = await publish(client, pedal);
+		const stock = (id: string) => env.LISTING.get(env.LISTING.idFromName(id)).status();
 
 		await withDatabase(env.DB.connectionString, async (db) => {
-			expect(await screenListing(db, moderator(true), flaggedId)).toBe(ScreeningOutcome.Flagged);
-			expect(await screenListing(db, moderator(true), flaggedId)).toBe(ScreeningOutcome.Flagged);
-			expect(await screenListing(db, moderator(false), clearId)).toBe(ScreeningOutcome.Clear);
+			expect(await screenListing(db, env.LISTING, moderator(true), flaggedId)).toBe(ScreeningOutcome.Removed);
+			expect(await screenListing(db, env.LISTING, moderator(true), flaggedId)).toBe(ScreeningOutcome.Skipped);
+			expect(await screenListing(db, env.LISTING, moderator(false), clearId)).toBe(ScreeningOutcome.Clear);
 
 			const queue = await viewReportQueue(db, ReportStatus.Open);
 			const flagged = queue.filter((row) => row.report.listingId === flaggedId);
-			expect(flagged).toHaveLength(2);
+			expect(flagged).toHaveLength(1);
 			expect(flagged[0]?.report).toMatchObject({ source: "automated", reporterId: null, reason: "prohibited" });
 			expect(queue.some((row) => row.report.listingId === clearId)).toBe(false);
 		});
-		expect((await anonymous(`/api/listings/${flaggedId}`)).status).toBe(200);
+		expect((await anonymous(`/api/listings/${flaggedId}`)).status).toBe(404);
+		expect((await stock(flaggedId)).available).toBe(0);
+		expect((await anonymous(`/api/listings/${clearId}`)).status).toBe(200);
+
+		const mine = await client.request("/api/sellers/me/listings");
+		const { listings } = await mine.json<{ listings: { id: string; removalReason: string | null }[] }>();
+		expect(listings.find((listing) => listing.id === flaggedId)?.removalReason).toContain("S9");
+	});
+
+	it("lets the seller ask for a review, and staff put the listing back so screening leaves it alone", async () => {
+		const client = await payableSeller("Tom");
+		const listingId = await publish(client, pedal);
+		const appeal = (body: unknown) => client.request(`/api/listings/${listingId}/appeal`, { method: "POST", body });
+		expect((await appeal({ note: "It is an ordinary fuzz pedal." })).status).toBe(409);
+
+		await withDatabase(env.DB.connectionString, async (db) => {
+			await screenListing(db, env.LISTING, moderator(true), listingId);
+		});
+		expect((await appeal({ note: "short" })).status).toBe(400);
+		expect((await appeal({ note: "It is an ordinary fuzz pedal." })).status).toBe(201);
+		expect((await appeal({ note: "It is an ordinary fuzz pedal." })).status).toBe(409);
+
+		const staff = await signUp("Uma");
+		const staffId = (await (await staff.request("/api/auth/get-session")).json<{ user: { id: string } }>()).user.id;
+		const asStaff = (path: string, options: { method?: string; body?: unknown } = {}) =>
+			staff.requestAs({ ADMIN_USER_IDS: staffId }, path, options);
+		const queue = await (await asStaff("/api/admin/reports")).json<{ reports: { report: { id: string; listingId: string; source: string } }[] }>();
+		const open = queue.reports.filter((row) => row.report.listingId === listingId);
+		expect(open.map((row) => row.report.source).sort()).toEqual(["appeal", "automated"]);
+		const appealId = open.find((row) => row.report.source === "appeal")?.report.id;
+
+		expect((await client.request(`/api/admin/reports/${appealId}/restore`, { method: "POST", body: { note: "Fine." } })).status).toBe(404);
+		const restored = await asStaff(`/api/admin/reports/${appealId}/restore`, { method: "POST", body: { note: "Ordinary pedal, allowed." } });
+		expect(restored.status).toBe(200);
+		expect((await anonymous(`/api/listings/${listingId}`)).status).toBe(200);
+		expect((await env.LISTING.get(env.LISTING.idFromName(listingId)).status()).available).toBe(pedal.quantity);
+		const after = await (await asStaff("/api/admin/reports")).json<{ reports: { report: { listingId: string } }[] }>();
+		expect(after.reports.some((row) => row.report.listingId === listingId)).toBe(false);
+
+		await withDatabase(env.DB.connectionString, async (db) => {
+			expect(await screenListing(db, env.LISTING, moderator(true), listingId)).toBe(ScreeningOutcome.Flagged);
+		});
+		expect((await anonymous(`/api/listings/${listingId}`)).status).toBe(200);
 	});
 
 	it("asks for a second opinion only when the first model is unsure", async () => {

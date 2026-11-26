@@ -21,15 +21,16 @@ import { UseCaseError, UseCaseErrorCode } from "../use-cases/errors";
 import {
 	countUnread,
 	readConversation,
+	releaseHeldMessage,
 	sendMessage,
 	startConversation,
 	type UserNotifier,
 	viewConversations,
 } from "../use-cases/messaging";
-import { dismissReport, reportListing, takeDownListing, viewReportQueue } from "../use-cases/reports";
+import { dismissReport, putBackOnSale, reportListing, takeDownListing, viewReportQueue } from "../use-cases/reports";
 import { leaveReview, viewShopReviews } from "../use-cases/reviews";
-import { screenMessage, viewFlaggedMessages } from "../use-cases/screen-message";
-import { createJevModerator } from "../moderation/jev";
+import { viewAccountsToReview, viewFlaggedMessages } from "../use-cases/screen-message";
+import { createMessageScreener } from "../moderation/jev";
 
 const idParam = z.object({ id: z.uuid() });
 const conversationBody = z.object({ listingId: z.uuid() });
@@ -78,19 +79,11 @@ export const trustRoutes = new Hono<AppEnv>()
 		zValidator("param", idParam),
 		zValidator("json", messageBody),
 		async (c) => {
-			const message = await sendMessage(c.var.db, userNotifier(c.env), {
+			const message = await sendMessage(c.var.db, userNotifier(c.env), createMessageScreener(c.env), {
 				userId: c.var.user.id,
 				conversationId: c.req.valid("param").id,
 				body: c.req.valid("json").body,
 			});
-			const moderator = createJevModerator(c.env);
-			if (moderator !== null) {
-				c.executionCtx.waitUntil(
-					screenMessage(c.var.db, moderator, message).catch((error: unknown) => {
-						console.error(JSON.stringify({ message: "message_screening_failed", messageId: message.id, error: String(error) }));
-					}),
-				);
-			}
 			return c.json({ message }, 201);
 		},
 	)
@@ -171,6 +164,29 @@ export const trustRoutes = new Hono<AppEnv>()
 			});
 			return c.json({ removed: true });
 		},
+	)
+	.post(
+		"/admin/reports/:id/restore",
+		primaryDatabase,
+		requireUser,
+		requireAdmin,
+		zValidator("param", idParam),
+		zValidator("json", dismissBody),
+		async (c) => {
+			await putBackOnSale(c.var.db, c.env.LISTING, {
+				adminId: c.var.user.id,
+				reportId: c.req.valid("param").id,
+				note: c.req.valid("json").note,
+			});
+			return c.json({ restored: true });
+		},
+	)
+	.post("/admin/messages/:id/release", primaryDatabase, requireUser, requireAdmin, zValidator("param", idParam), async (c) => {
+		await releaseHeldMessage(c.var.db, userNotifier(c.env), c.req.valid("param").id);
+		return c.json({ released: true });
+	})
+	.get("/admin/accounts-to-review", primaryDatabase, requireUser, requireAdmin, async (c) =>
+		c.json({ accounts: await viewAccountsToReview(c.var.db, new Date()) }),
 	)
 	.get("/admin/flagged-messages", primaryDatabase, requireUser, requireAdmin, async (c) =>
 		c.json({ messages: await viewFlaggedMessages(c.var.db) }),

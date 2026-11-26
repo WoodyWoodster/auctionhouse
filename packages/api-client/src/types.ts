@@ -362,6 +362,8 @@ export interface ConversationMessage {
   sentBy: ConversationSide
   body: string
   createdAt: string
+  held: boolean
+  paymentWarning: boolean
 }
 
 export interface Conversation {
@@ -396,7 +398,15 @@ export interface FlaggedMessage {
   listingId: string
   listingTitle: string
   concerns: MessageConcern[]
+  held: boolean
   sentAt: string
+}
+
+export interface AccountToReview {
+  userId: string
+  name: string
+  heldMessages: number
+  removedListings: number
 }
 
 export interface HeldPayout {
@@ -452,6 +462,7 @@ export interface AdminConsole {
   reports: ListingReport[]
   heldPayouts: HeldPayout[]
   flaggedMessages: FlaggedMessage[]
+  accountsToReview: AccountToReview[]
   taxJurisdictions: TaxJurisdiction[]
   reconciliationRuns: ReconciliationRun[]
   funnel: Funnel

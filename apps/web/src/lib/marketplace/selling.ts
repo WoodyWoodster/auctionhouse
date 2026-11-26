@@ -104,6 +104,16 @@ const EDIT_MESSAGES: ApiMessages = {
   [API_ERROR.sellerRequired]: SELLER_REQUIRED_MESSAGE,
 }
 
+const APPEAL_MESSAGES: ApiMessages = {
+  [API_ERROR.reportExists]:
+    'You have already asked for a review of this listing. Staff will get to it.',
+  [API_ERROR.listingNotRemoved]:
+    'This listing is no longer removed, so there is nothing to review.',
+  [API_ERROR.notRemovedByStaff]:
+    'You took this listing off sale yourself, so there is no removal to review.',
+  [API_ERROR.listingNotFound]: 'This listing no longer exists.',
+}
+
 const WITHDRAW_MESSAGES: ApiMessages = {
   [API_ERROR.listingNotOnSale]:
     'This listing has already sold or been removed, so there is nothing to take down.',
@@ -150,6 +160,14 @@ export function editListing(listingId: string, changes: ListingChanges) {
 
 export function describeEditFailure(failure: ApiFailure): string {
   return describeApiFailure(failure, EDIT_MESSAGES)
+}
+
+export function appealRemoval(listingId: string, note: string) {
+  return postApi(API_PATH.appealListing(listingId), { note }, ignoreBody)
+}
+
+export function describeAppealFailure(failure: ApiFailure): string {
+  return describeApiFailure(failure, APPEAL_MESSAGES)
 }
 
 export function withdrawListing(listingId: string) {

@@ -1,11 +1,13 @@
 import { ListingConcern, MessageConcern } from "@auctionhouse/domain";
-import type { TextModerator } from "../use-cases/ports";
+import type { MessageScreener, MessageVerdict } from "../use-cases/ports";
 
 const MODEL = "jev-latest";
 const GATEWAY_PROVIDER = "custom-typesafe";
 const SYSTEM_ONE_PATH = "/v1/systemone";
 const QUESTION_TYPE = "noul";
 const MESSAGE_FLAG_THRESHOLD = 0.6;
+const MESSAGE_HOLD_THRESHOLD = 0.9;
+const HELD_CONCERNS: readonly MessageConcern[] = [MessageConcern.Scam, MessageConcern.Abuse, MessageConcern.Sexual];
 const TRAILING_SLASH = /\/$/;
 
 export interface Judgment {
@@ -165,15 +167,19 @@ async function ask<Concern extends string>(
 	return readScores(concerns, await response.json());
 }
 
-export function createJevModerator(env: JevConfig, send: typeof fetch = fetch): TextModerator | null {
+export function judgeMessage(scores: Scores<MessageConcern>): MessageVerdict {
+	const concerns = Object.values(MessageConcern).filter((concern) => scores[concern] >= MESSAGE_FLAG_THRESHOLD);
+	const hold = HELD_CONCERNS.some((concern) => scores[concern] >= MESSAGE_HOLD_THRESHOLD);
+	return { concerns, hold };
+}
+
+export function createMessageScreener(env: JevConfig, send: typeof fetch = fetch): MessageScreener | null {
 	if (!isConfigured(env)) {
 		return null;
 	}
 	return {
-		async review(text) {
-			const scores = await ask(env, send, { message: text }, MESSAGE_JUDGMENTS);
-			const categories = Object.values(MessageConcern).filter((concern) => scores[concern] >= MESSAGE_FLAG_THRESHOLD);
-			return { flagged: categories.length > 0, categories };
+		async screen(text) {
+			return judgeMessage(await ask(env, send, { message: text }, MESSAGE_JUDGMENTS));
 		},
 	};
 }

@@ -5,7 +5,8 @@ import { Button } from '#/components/ui/button'
 import { formatDateTime } from '@auctionhouse/api-client'
 import { useFocusRequest } from '#/lib/forms/use-focus-request'
 import {
-  REPORT_ACTION,
+  ON_SALE_REPORT_ACTIONS,
+  REMOVED_REPORT_ACTIONS,
   REPORT_ACTION_DETAILS,
   type ReportAction,
 } from '#/lib/marketplace/admin-actions'
@@ -21,7 +22,6 @@ import { ResolveReportForm } from './ResolveReportForm'
 const LINK_CLASS =
   'rounded-sm underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50'
 
-const ACTIONS = Object.values(REPORT_ACTION)
 
 interface ReportCardProps {
   report: ListingReport
@@ -31,6 +31,10 @@ interface ReportCardProps {
 export function ReportCard({ report, onResolved }: ReportCardProps) {
   const [action, setAction] = useState<ReportAction | null>(null)
   const actions = useFocusRequest<HTMLDivElement>()
+  const available =
+    report.listingStatus === ListingStatus.Removed
+      ? REMOVED_REPORT_ACTIONS
+      : ON_SALE_REPORT_ACTIONS
 
   function cancel() {
     setAction(null)
@@ -99,7 +103,7 @@ export function ReportCard({ report, onResolved }: ReportCardProps) {
           aria-label={`Actions for the report on ${report.listingTitle}`}
           className="flex flex-wrap gap-2 rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
         >
-          {ACTIONS.map((candidate) => (
+          {available.map((candidate) => (
             <Button
               key={candidate}
               variant="outline"

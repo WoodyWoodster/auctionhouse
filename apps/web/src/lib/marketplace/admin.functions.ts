@@ -4,6 +4,7 @@ import { findAccount } from './account.server'
 import { API_PATH } from '@auctionhouse/api-client'
 import { findAuthed } from './api.server'
 import {
+  readAccountsToReviewBody,
   readFlaggedMessagesBody,
   readFunnelBody,
   readHeldPayoutsBody,
@@ -39,6 +40,7 @@ export const getAdminConsole = createServerFn({ method: 'GET' }).handler(
       reconciliationRuns,
       funnel,
       flaggedMessages,
+      accountsToReview,
     ] = await Promise.all([
         loadSection(API_PATH.adminReports(openReports), readListingReportsBody),
         loadSection(API_PATH.heldSubOrders, readHeldPayoutsBody),
@@ -46,6 +48,7 @@ export const getAdminConsole = createServerFn({ method: 'GET' }).handler(
         loadSection(API_PATH.reconciliation, readReconciliationRunsBody),
         loadSection(API_PATH.funnel, readFunnelBody),
         loadSection(API_PATH.flaggedMessages, readFlaggedMessagesBody),
+        loadSection(API_PATH.accountsToReview, readAccountsToReviewBody),
       ])
     if (
       reports === null ||
@@ -53,7 +56,8 @@ export const getAdminConsole = createServerFn({ method: 'GET' }).handler(
       taxJurisdictions === null ||
       reconciliationRuns === null ||
       funnel === null ||
-      flaggedMessages === null
+      flaggedMessages === null ||
+      accountsToReview === null
     ) {
       return null
     }
@@ -64,6 +68,7 @@ export const getAdminConsole = createServerFn({ method: 'GET' }).handler(
       reconciliationRuns,
       funnel,
       flaggedMessages,
+      accountsToReview,
     }
   },
 )

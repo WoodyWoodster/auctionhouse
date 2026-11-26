@@ -5,6 +5,7 @@ import {
   dismissReport,
   refundHeldPayout,
   releaseHeldPayout,
+  restoreListing,
   takeDownListing,
 } from './admin'
 import type { ApiResult } from './api-client'
@@ -12,13 +13,25 @@ import { API_ERROR, type ApiFailure } from '@auctionhouse/api-client'
 import type { HeldPayout } from '@auctionhouse/api-client'
 import {
   validateDismissNote,
+  validateRestoreNote,
   validateStatementOfReasons,
 } from './validation'
 
 export const REPORT_ACTION = {
   dismiss: 'dismiss',
   takeDown: 'take_down',
+  restore: 'restore',
+  uphold: 'uphold',
 } as const
+
+export const ON_SALE_REPORT_ACTIONS: readonly ReportAction[] = [
+  REPORT_ACTION.dismiss,
+  REPORT_ACTION.takeDown,
+]
+export const REMOVED_REPORT_ACTIONS: readonly ReportAction[] = [
+  REPORT_ACTION.restore,
+  REPORT_ACTION.uphold,
+]
 export type ReportAction = (typeof REPORT_ACTION)[keyof typeof REPORT_ACTION]
 
 export const PAYOUT_ACTION = { refund: 'refund', release: 'release' } as const
@@ -66,6 +79,26 @@ export const REPORT_ACTION_DETAILS: Record<ReportAction, ReportActionDetails> = 
     submit: 'Remove listing',
     submitting: 'Removing…',
     done: 'Listing removed. The seller now sees the statement of reasons on their selling page.',
+    validate: validateStatementOfReasons,
+    send: takeDownListing,
+  },
+  [REPORT_ACTION.restore]: {
+    trigger: 'Put back on sale',
+    fieldLabel: 'Note for the record',
+    hint: 'Say why the listing is allowed. Putting it back makes it buyable again straight away and closes every open report about it.',
+    submit: 'Put back on sale',
+    submitting: 'Restoring…',
+    done: 'Listing is back on sale. Automatic screening will not remove it again.',
+    validate: validateRestoreNote,
+    send: restoreListing,
+  },
+  [REPORT_ACTION.uphold]: {
+    trigger: 'Keep removed',
+    fieldLabel: 'Statement of reasons',
+    hint: `Use at least ${MIN_STATEMENT_OF_REASONS_LENGTH} characters. This replaces the automatic notice on the seller's selling page, so say which rule the listing broke.`,
+    submit: 'Keep removed',
+    submitting: 'Saving…',
+    done: 'Removal confirmed. The seller now sees your statement of reasons.',
     validate: validateStatementOfReasons,
     send: takeDownListing,
   },

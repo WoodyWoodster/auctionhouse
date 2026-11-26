@@ -3,6 +3,7 @@ import {
   MAX_MESSAGE_LENGTH,
   MAX_REPORT_DETAILS_LENGTH,
   MAX_REVIEW_LENGTH,
+  MIN_APPEAL_NOTE_LENGTH,
   MIN_STATEMENT_OF_REASONS_LENGTH,
 } from '@auctionhouse/domain'
 import type { FieldValidator } from '#/lib/forms/use-form'
@@ -112,6 +113,18 @@ export const validateDismissNote = lengthBetween(
   1,
   MAX_REPORT_DETAILS_LENGTH,
   'Enter a note saying why this report is being dismissed.',
+)
+
+export const validateRestoreNote = lengthBetween(
+  1,
+  MAX_REPORT_DETAILS_LENGTH,
+  'Enter a note saying why this listing is allowed.',
+)
+
+export const validateAppealNote = lengthBetween(
+  MIN_APPEAL_NOTE_LENGTH,
+  MAX_REPORT_DETAILS_LENGTH,
+  'Say in a sentence or two why this listing should be allowed.',
 )
 
 export const validateStatementOfReasons = lengthBetween(

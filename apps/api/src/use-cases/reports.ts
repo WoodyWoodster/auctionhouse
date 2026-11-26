@@ -1,17 +1,21 @@
 import {
 	type Database,
+	dismissOpenReportsForListing,
 	findListingById,
 	findReport,
+	findSellerByUserId,
 	insertListingRestriction,
 	insertReport,
 	listReports,
+	listRestrictionsForListings,
 	type Report,
 	type ReportSummary,
 	removeListing,
 	resolveOpenReportsForListing,
 	resolveReport,
+	restoreListing,
 } from "@auctionhouse/db";
-import { ListingStatus, type ReportReason, ReportSource, ReportStatus } from "@auctionhouse/domain";
+import { ListingStatus, ReportReason, ReportSource, ReportStatus } from "@auctionhouse/domain";
 import { UseCaseError, UseCaseErrorCode } from "./errors";
 
 const REPORT_QUEUE_LIMIT = 100;
@@ -87,4 +91,51 @@ export async function takeDownListing(
 		note: input.statementOfReasons,
 		resolvedBy: input.adminId,
 	});
+}
+
+export async function putBackOnSale(
+	db: Database,
+	stock: Env["LISTING"],
+	input: { readonly adminId: string; readonly reportId: string; readonly note: string },
+): Promise<void> {
+	const report = await findReport(db, input.reportId);
+	if (!report) {
+		throw new UseCaseError(UseCaseErrorCode.ReportNotFound);
+	}
+	if (report.status !== ReportStatus.Open) {
+		throw new UseCaseError(UseCaseErrorCode.ReportAlreadyResolved);
+	}
+	const restored = await restoreListing(db, report.listingId);
+	if (!restored) {
+		throw new UseCaseError(UseCaseErrorCode.ListingNotRemoved);
+	}
+	await stock.get(stock.idFromName(restored.id)).setQuantity(restored.quantity);
+	await dismissOpenReportsForListing(db, { listingId: restored.id, note: input.note, resolvedBy: input.adminId });
+}
+
+export async function appealRemoval(
+	db: Database,
+	input: { readonly userId: string; readonly listingId: string; readonly note: string },
+): Promise<void> {
+	const seller = await findSellerByUserId(db, input.userId);
+	const listing = await findListingById(db, input.listingId);
+	if (!seller || !listing || listing.sellerId !== seller.id) {
+		throw new UseCaseError(UseCaseErrorCode.ListingNotFound);
+	}
+	if (listing.status !== ListingStatus.Removed) {
+		throw new UseCaseError(UseCaseErrorCode.ListingNotRemoved);
+	}
+	if ((await listRestrictionsForListings(db, [listing.id])).length === 0) {
+		throw new UseCaseError(UseCaseErrorCode.NotRemovedByStaff);
+	}
+	const created = await insertReport(db, {
+		listingId: listing.id,
+		reporterId: input.userId,
+		source: ReportSource.Appeal,
+		reason: ReportReason.Other,
+		details: input.note,
+	});
+	if (!created) {
+		throw new UseCaseError(UseCaseErrorCode.ReportExists);
+	}
 }

@@ -91,6 +91,17 @@ function MessageBubble({ message, viewerSide }: MessageBubbleProps) {
       >
         <AppText selectable>{message.body}</AppText>
       </View>
+      {message.held ? (
+        <AppText variant="caption" tone="muted">
+          Not delivered. Held for review because it may break the rules.
+        </AppText>
+      ) : null}
+      {message.paymentWarning && !isMine ? (
+        <AppText variant="caption" tone="muted">
+          This may be asking you to pay outside Krimsy. Payments made anywhere
+          else are not covered.
+        </AppText>
+      ) : null}
     </View>
   )
 }

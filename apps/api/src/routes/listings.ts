@@ -1,5 +1,5 @@
 import { connectDatabase, findListingById, ListingSort } from "@auctionhouse/db";
-import { FunnelEvent, ListingStatus, MAX_IMAGE_BYTES } from "@auctionhouse/domain";
+import { FunnelEvent, ListingStatus, MAX_IMAGE_BYTES, MAX_REPORT_DETAILS_LENGTH, MIN_APPEAL_NOTE_LENGTH } from "@auctionhouse/domain";
 import { zValidator } from "@hono/zod-validator";
 import { type Context, Hono } from "hono";
 import { z } from "zod";
@@ -14,6 +14,7 @@ import { editListing } from "../use-cases/edit-listing";
 import { UseCaseError, UseCaseErrorCode } from "../use-cases/errors";
 import { recordListingEvent } from "../use-cases/funnel";
 import { publishListing } from "../use-cases/publish-listing";
+import { appealRemoval } from "../use-cases/reports";
 import { screenListing } from "../use-cases/screen-listing";
 import { withdrawListing } from "../use-cases/withdraw-listing";
 import { imageFileName } from "./images";
@@ -48,6 +49,8 @@ const editBody = z.object({
 	priceMinorUnits: z.number().int().positive().max(MAX_PRICE_MINOR_UNITS),
 	quantity: z.number().int().positive().max(999).optional(),
 });
+
+const appealBody = z.object({ note: z.string().trim().min(MIN_APPEAL_NOTE_LENGTH).max(MAX_REPORT_DETAILS_LENGTH) });
 
 const browseQuery = z.object({
 	vertical: z.string().max(60).optional(),
@@ -101,7 +104,7 @@ function screenInBackground(c: Context<AppEnv>, listingId: string): void {
 		return;
 	}
 	c.executionCtx.waitUntil(
-		screenListing(c.var.db, screener, listingId).catch((error: unknown) => {
+		screenListing(c.var.db, c.env.LISTING, screener, listingId).catch((error: unknown) => {
 			console.error(JSON.stringify({ message: "listing_screening_failed", listingId, error: String(error) }));
 		}),
 	);
@@ -178,6 +181,14 @@ export const listingRoutes = new Hono<AppEnv>()
 			screenInBackground(c, listingId);
 		}
 		return c.json({ saved: true });
+	})
+	.post("/:id/appeal", primaryDatabase, requireUser, zValidator("param", listingParam), zValidator("json", appealBody), async (c) => {
+		await appealRemoval(c.var.db, {
+			userId: c.var.user.id,
+			listingId: c.req.valid("param").id,
+			note: c.req.valid("json").note,
+		});
+		return c.json({ appealed: true }, 201);
 	})
 	.post("/:id/withdraw", primaryDatabase, requireUser, zValidator("param", listingParam), async (c) => {
 		await withdrawListing(c.var.db, c.env.LISTING, { userId: c.var.user.id, listingId: c.req.valid("param").id });

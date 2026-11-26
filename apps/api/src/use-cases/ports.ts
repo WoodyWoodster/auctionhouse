@@ -1,4 +1,10 @@
-import type { Currency, DeliverySource, ProviderTransaction, ShippingAddress } from "@auctionhouse/domain";
+import type {
+	Currency,
+	DeliverySource,
+	MessageConcern,
+	ProviderTransaction,
+	ShippingAddress,
+} from "@auctionhouse/domain";
 
 export interface SellerAccountRequest {
 	readonly sellerId: string;
@@ -105,6 +111,15 @@ export interface CarrierDelivery {
 export interface TextReview {
 	readonly flagged: boolean;
 	readonly categories: readonly string[];
+}
+
+export interface MessageVerdict {
+	readonly concerns: readonly MessageConcern[];
+	readonly hold: boolean;
+}
+
+export interface MessageScreener {
+	screen(text: string): Promise<MessageVerdict>;
 }
 
 export interface TextModerator {

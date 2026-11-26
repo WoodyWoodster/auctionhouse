@@ -3,9 +3,8 @@ import { Currency, MessageConcern, OrderStatus, ReportReason, SubOrderStatus, Tr
 import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { png } from "./fixtures";
-import { createJevModerator, readScores } from "../src/moderation/jev";
-import { ScreeningOutcome } from "../src/use-cases/screen-listing";
-import { screenMessage } from "../src/use-cases/screen-message";
+import { createMessageScreener, judgeMessage, readScores } from "../src/moderation/jev";
+import { sendMessage } from "../src/use-cases/messaging";
 import { anonymous, signUp, type TestClient } from "./helpers";
 
 const pedal = {
@@ -284,19 +283,19 @@ describe("automated message screening", () => {
 	it("is off without a key, and otherwise asks through the AI gateway", async () => {
 		const gateway = { gateway: () => ({ getUrl: async (provider: string) => `https://gateway.test/acct/gw/${provider}` }) };
 		const config = { AI: gateway as unknown as Env["AI"], AI_GATEWAY_ID: "gw", AI_GATEWAY_TOKEN: "gateway-token" };
-		expect(createJevModerator({ ...config, TYPESAFE_API_KEY: "" })).toBeNull();
-		expect(createJevModerator({ ...config, AI_GATEWAY_TOKEN: "", TYPESAFE_API_KEY: "test-key" })).toBeNull();
+		expect(createMessageScreener({ ...config, TYPESAFE_API_KEY: "" })).toBeNull();
+		expect(createMessageScreener({ ...config, AI_GATEWAY_TOKEN: "", TYPESAFE_API_KEY: "test-key" })).toBeNull();
 
 		const asked: { url: string; headers: Headers; body: { state: unknown; questions: Record<string, unknown> } }[] = [];
 		const send: typeof fetch = async (input, init) => {
 			asked.push({ url: String(input), headers: new Headers(init?.headers), body: JSON.parse(String(init?.body)) });
 			return Response.json(answers(0.97));
 		};
-		const moderator = createJevModerator({ ...config, TYPESAFE_API_KEY: "test-key" }, send);
+		const screener = createMessageScreener({ ...config, TYPESAFE_API_KEY: "test-key" }, send);
 
-		expect(await moderator?.review("Send it by bank transfer instead")).toEqual({
-			flagged: true,
-			categories: [MessageConcern.OffSitePayment],
+		expect(await screener?.screen("Send it by bank transfer instead")).toEqual({
+			concerns: [MessageConcern.OffSitePayment],
+			hold: false,
 		});
 		expect(asked[0]?.url).toBe("https://gateway.test/acct/gw/custom-typesafe/v1/systemone");
 		expect(asked[0]?.headers.get("cf-aig-authorization")).toBe("Bearer gateway-token");
@@ -304,34 +303,88 @@ describe("automated message screening", () => {
 		expect(Object.keys(asked[0]?.body.questions ?? {}).sort()).toEqual(Object.values(MessageConcern).sort());
 	});
 
-	it("still delivers a flagged message and shows it to staff only", async () => {
+	it("holds only messages it is very sure are a scam, abuse or sexual", () => {
+		const scores = { [MessageConcern.OffSitePayment]: 0, [MessageConcern.Scam]: 0, [MessageConcern.Abuse]: 0, [MessageConcern.Sexual]: 0 };
+		expect(judgeMessage({ ...scores, [MessageConcern.OffSitePayment]: 0.99 })).toEqual({ concerns: [MessageConcern.OffSitePayment], hold: false });
+		expect(judgeMessage({ ...scores, [MessageConcern.Scam]: 0.75 })).toEqual({ concerns: [MessageConcern.Scam], hold: false });
+		expect(judgeMessage({ ...scores, [MessageConcern.Abuse]: 0.95 })).toEqual({ concerns: [MessageConcern.Abuse], hold: true });
+		expect(judgeMessage(scores)).toEqual({ concerns: [], hold: false });
+	});
+
+	it("keeps a held message from the other person until staff deliver it, and warns about paying off-site", async () => {
 		const seller = await shop("Una");
 		const buyer = await signUp("Vic");
+		const buyerId = await userId(buyer);
 		const started = await buyer.request("/api/conversations", { method: "POST", body: { listingId: seller.listingId } });
 		const { conversation } = await started.json<{ conversation: { id: string } }>();
-		const send = async (body: string) => {
-			const sent = await buyer.request(`/api/conversations/${conversation.id}/messages`, { method: "POST", body: { body } });
-			return (await sent.json<{ message: { id: string; body: string } }>()).message;
+		const notified: string[] = [];
+		const notifier = { notify: async (id: string) => void notified.push(id) };
+		const verdicts: Record<string, { concerns: MessageConcern[]; hold: boolean }> = {
+			"Is the box included?": { concerns: [], hold: false },
+			"Pay me by gift card and I will knock 20 off.": { concerns: [MessageConcern.OffSitePayment], hold: false },
+			"Confirm your account at this link to get paid.": { concerns: [MessageConcern.Scam], hold: true },
 		};
-		const risky = await send("Pay me by gift card and I will knock 20 off.");
-		const fine = await send("Is the box included?");
-		const moderator = (flagged: boolean) => ({
-			review: async () => ({ flagged, categories: flagged ? [MessageConcern.OffSitePayment] : [] }),
+		const screener = { screen: async (text: string) => verdicts[text] ?? { concerns: [], hold: false } };
+		const broken = { screen: async () => Promise.reject(new Error("model unavailable")) };
+
+		const held = await withDatabase(env.DB.connectionString, async (db) => {
+			const say = (body: string, by = screener) => sendMessage(db, notifier, by, { userId: buyerId, conversationId: conversation.id, body });
+			await say("Is the box included?");
+			await say("Pay me by gift card and I will knock 20 off.");
+			expect(await say("Screening is down but this still goes through.", broken)).toMatchObject({ held: false });
+			return say("Confirm your account at this link to get paid.");
 		});
+		expect(held).toMatchObject({ held: true });
+		expect(notified).toHaveLength(3);
+
+		type Thread = { messages: { id: string; body: string; held: boolean; paymentWarning: boolean }[] };
+		const path = `/api/conversations/${conversation.id}`;
+		const sellerSees = await (await seller.client.request(path)).json<Thread>();
+		expect(sellerSees.messages.map((m) => m.body)).not.toContain("Confirm your account at this link to get paid.");
+		expect(sellerSees.messages.filter((m) => m.paymentWarning).map((m) => m.body)).toEqual(["Pay me by gift card and I will knock 20 off."]);
+		expect(sellerSees.messages[0]).not.toHaveProperty("flagCategories");
+		const buyerSees = await (await buyer.request(path)).json<Thread>();
+		expect(buyerSees.messages.at(-1)).toMatchObject({ body: "Confirm your account at this link to get paid.", held: true });
+
+		expect((await buyer.request("/api/admin/flagged-messages")).status).toBe(404);
+		type Flagged = { messages: { messageId: string; concerns: string[]; held: boolean; listingId: string }[] };
+		const queue = await (await asAdmin(buyer, "/api/admin/flagged-messages")).json<Flagged>();
+		const flagged = queue.messages.filter((message) => message.listingId === seller.listingId);
+		expect(flagged.map((message) => [message.concerns, message.held])).toEqual(
+			expect.arrayContaining([
+				[[MessageConcern.Scam], true],
+				[[MessageConcern.OffSitePayment], false],
+			]),
+		);
+
+		expect((await buyer.request(`/api/admin/messages/${held.id}/release`, { method: "POST" })).status).toBe(404);
+		expect((await asAdmin(buyer, `/api/admin/messages/${held.id}/release`, { method: "POST" })).status).toBe(200);
+		expect((await asAdmin(buyer, `/api/admin/messages/${held.id}/release`, { method: "POST" })).status).toBe(409);
+		const afterRelease = await (await seller.client.request(path)).json<Thread>();
+		expect(afterRelease.messages.map((m) => m.body)).toContain("Confirm your account at this link to get paid.");
+	});
+
+	it("lists accounts with repeated held messages for staff", async () => {
+		const seller = await shop("Wes");
+		const sender = await signUp("Xan");
+		const senderId = await userId(sender);
+		const started = await sender.request("/api/conversations", { method: "POST", body: { listingId: seller.listingId } });
+		const { conversation } = await started.json<{ conversation: { id: string } }>();
+		const holding = { screen: async () => ({ concerns: [MessageConcern.Abuse], hold: true }) };
+		const notifier = { notify: async () => {} };
+		type Accounts = { accounts: { userId: string; heldMessages: number; removedListings: number }[] };
+		const strikes = async () =>
+			(await (await asAdmin(sender, "/api/admin/accounts-to-review")).json<Accounts>()).accounts.find((account) => account.userId === senderId);
 
 		await withDatabase(env.DB.connectionString, async (db) => {
-			expect(await screenMessage(db, moderator(true), risky)).toBe(ScreeningOutcome.Flagged);
-			expect(await screenMessage(db, moderator(false), fine)).toBe(ScreeningOutcome.Clear);
+			for (const body of ["one", "two"]) {
+				await sendMessage(db, notifier, holding, { userId: senderId, conversationId: conversation.id, body });
+			}
 		});
-
-		const thread = await seller.client.request(`/api/conversations/${conversation.id}`);
-		expect((await thread.json<{ messages: { body: string }[] }>()).messages).toHaveLength(2);
-		expect((await buyer.request("/api/admin/flagged-messages")).status).toBe(404);
-		const queue = await asAdmin(buyer, "/api/admin/flagged-messages");
-		const { messages } = await queue.json<{ messages: { messageId: string; concerns: string[]; listingId: string }[] }>();
-		const flagged = messages.filter((message) => message.listingId === seller.listingId);
-		expect(flagged).toEqual([
-			expect.objectContaining({ messageId: risky.id, concerns: [MessageConcern.OffSitePayment] }),
-		]);
+		expect(await strikes()).toBeUndefined();
+		await withDatabase(env.DB.connectionString, async (db) => {
+			await sendMessage(db, notifier, holding, { userId: senderId, conversationId: conversation.id, body: "three" });
+		});
+		expect(await strikes()).toMatchObject({ heldMessages: 3, removedListings: 0 });
 	});
 });

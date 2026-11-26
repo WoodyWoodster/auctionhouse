@@ -21,6 +21,7 @@ import { API_PATH } from './api-paths'
 import { LISTING_SORT } from './browse'
 import { CONVERSATION_SIDE } from './conversations'
 import type {
+  AccountToReview,
   Account,
   AttributeProblem,
   BrowseResult,
@@ -567,6 +568,8 @@ export function readConversationBody(body: unknown): Conversation {
             : CONVERSATION_SIDE.seller,
         body: text(message, 'body'),
         createdAt: text(message, 'createdAt'),
+        held: message.held === true,
+        paymentWarning: message.paymentWarning === true,
       }
     }),
   }
@@ -611,8 +614,23 @@ function readFlaggedMessage(value: unknown): FlaggedMessage {
     listingId: text(source, 'listingId'),
     listingTitle: text(source, 'listingTitle'),
     concerns: list(source, 'concerns', readConcern),
+    held: source.held === true,
     sentAt: text(source, 'sentAt'),
   }
+}
+
+function readAccountToReview(value: unknown): AccountToReview {
+  const source = fields(value, 'account')
+  return {
+    userId: text(source, 'userId'),
+    name: text(source, 'name'),
+    heldMessages: integer(source, 'heldMessages'),
+    removedListings: integer(source, 'removedListings'),
+  }
+}
+
+export function readAccountsToReviewBody(body: unknown): AccountToReview[] {
+  return list(fields(body, 'body'), 'accounts', readAccountToReview)
 }
 
 export function readFlaggedMessagesBody(body: unknown): FlaggedMessage[] {

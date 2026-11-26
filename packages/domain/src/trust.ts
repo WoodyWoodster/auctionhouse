@@ -17,6 +17,7 @@ export type ReportStatus = (typeof ReportStatus)[keyof typeof ReportStatus];
 export const ReportSource = {
 	User: "user",
 	Automated: "automated",
+	Appeal: "appeal",
 } as const;
 export type ReportSource = (typeof ReportSource)[keyof typeof ReportSource];
 
@@ -40,10 +41,13 @@ export const ListingConcern = {
 } as const;
 export type ListingConcern = (typeof ListingConcern)[keyof typeof ListingConcern];
 
+export const STRIKE_WINDOW_DAYS = 30;
+export const STRIKES_BEFORE_REVIEW = 3;
 export const MIN_RATING = 1;
 export const MAX_RATING = 5;
 export const MAX_MESSAGE_LENGTH = 2000;
 export const MAX_REVIEW_LENGTH = 2000;
 export const MAX_REPORT_DETAILS_LENGTH = 2000;
 export const MIN_STATEMENT_OF_REASONS_LENGTH = 20;
+export const MIN_APPEAL_NOTE_LENGTH = 10;
 export const PROBLEM_REPORT_LIMITS = { min: 10, max: 2000 } as const;

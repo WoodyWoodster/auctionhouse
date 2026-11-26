@@ -104,7 +104,7 @@ export function SellerListingRow({
         </div>
       </div>
       {listing.removalReason === null ? null : (
-        <RemovalNotice reason={listing.removalReason} />
+        <RemovalNotice listingId={listing.id} reason={listing.removalReason} />
       )}
       {canEditPhotos(listing.status) ? (
         <details open={isDraft} className="-my-1.5">

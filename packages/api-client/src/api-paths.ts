@@ -16,6 +16,7 @@ export const API_PATH = {
   listing: (id: string) => path('listings', id),
   publishListing: (id: string) => path('listings', id, 'publish'),
   withdrawListing: (id: string) => path('listings', id, 'withdraw'),
+  appealListing: (id: string) => path('listings', id, 'appeal'),
   listingImages: (id: string) => path('listings', id, 'images'),
   listingImage: (id: string, file: string) =>
     path('listings', id, 'images', file),
@@ -55,6 +56,9 @@ export const API_PATH = {
   takeDownReport: (id: string) => path('admin', 'reports', id, 'takedown'),
   heldSubOrders: path('admin', 'held-sub-orders'),
   flaggedMessages: path('admin', 'flagged-messages'),
+  accountsToReview: path('admin', 'accounts-to-review'),
+  releaseMessage: (id: string) => path('admin', 'messages', id, 'release'),
+  restoreReport: (id: string) => path('admin', 'reports', id, 'restore'),
   refundSubOrder: (id: string) => path('admin', 'sub-orders', id, 'refund'),
   releaseSubOrder: (id: string) => path('admin', 'sub-orders', id, 'release'),
   taxExposure: path('admin', 'tax-exposure'),

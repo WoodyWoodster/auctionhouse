@@ -85,6 +85,7 @@ export const MESSAGE_CONCERN_LABEL: Record<MessageConcern, string> = {
 export const REPORT_SOURCE_LABEL: Record<ReportSource, string> = {
   [ReportSource.User]: 'Reported by a user',
   [ReportSource.Automated]: 'Flagged automatically',
+  [ReportSource.Appeal]: 'Seller asked for a review',
 }
 
 export const DRIFT_REASON_LABEL: Record<DriftReason, string> = {

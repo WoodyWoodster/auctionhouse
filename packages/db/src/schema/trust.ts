@@ -49,6 +49,7 @@ export const message = pgTable(
 		body: text("body").notNull(),
 		flaggedAt: timestamp("flagged_at", { withTimezone: true }),
 		flagCategories: text("flag_categories"),
+		heldAt: timestamp("held_at", { withTimezone: true }),
 		createdAt: createdAt(),
 	},
 	(table) => [
@@ -118,9 +119,7 @@ export const listingRestriction = pgTable(
 			.references(() => listing.id, { onDelete: "restrict" }),
 		reportId: text("report_id").references(() => report.id, { onDelete: "restrict" }),
 		statementOfReasons: text("statement_of_reasons").notNull(),
-		createdBy: text("created_by")
-			.notNull()
-			.references(() => user.id, { onDelete: "restrict" }),
+		createdBy: text("created_by").references(() => user.id, { onDelete: "restrict" }),
 		createdAt: createdAt(),
 	},
 	(table) => [index("listing_restriction_listing_idx").on(table.listingId)],

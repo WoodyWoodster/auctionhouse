@@ -33,6 +33,13 @@ const RESOLVE_MESSAGES: ApiMessages = {
   [API_ERROR.reportNotFound]: REPORT_GONE_MESSAGE,
   [API_ERROR.listingNotFound]:
     'The listing for this report no longer exists, so it cannot be removed.',
+  [API_ERROR.listingNotRemoved]:
+    'This listing is not removed any more, so there is nothing to put back. The list has been refreshed.',
+}
+
+const RELEASE_MESSAGES: ApiMessages = {
+  [API_ERROR.messageNotHeld]:
+    'This message is no longer held, possibly released by another member of staff. The list has been refreshed.',
 }
 
 const PAYOUT_MESSAGES: ApiMessages = {
@@ -53,6 +60,18 @@ const PAYOUT_FALLBACK =
 
 export function dismissReport(reportId: string, note: string) {
   return postApi(API_PATH.dismissReport(reportId), { note }, ignoreBody)
+}
+
+export function restoreListing(reportId: string, note: string) {
+  return postApi(API_PATH.restoreReport(reportId), { note }, ignoreBody)
+}
+
+export function releaseMessage(messageId: string) {
+  return postApi(API_PATH.releaseMessage(messageId), undefined, ignoreBody)
+}
+
+export function describeReleaseFailure(failure: ApiFailure): string {
+  return describeApiFailure(failure, RELEASE_MESSAGES, RESOLVE_FALLBACK)
 }
 
 export function takeDownListing(reportId: string, statementOfReasons: string) {

@@ -1,6 +1,7 @@
-import { ListingStatus, ReportStatus, SubOrderStatus } from "@auctionhouse/domain";
+import { ListingStatus, ReportSource, ReportStatus, SubOrderStatus } from "@auctionhouse/domain";
 import { and, asc, avg, count, desc, eq, gt, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import type { Database } from "../client";
+import type { Listing } from "./listings";
 import { conversation, listing, listingRestriction, message, order, report, review, seller, subOrder, user } from "../schema";
 
 export type Conversation = typeof conversation.$inferSelect;
@@ -50,6 +51,7 @@ export async function listConversationsFor(
 	const lastMessage = sql<string | null>`(
 		select ${message.body} from ${message}
 		where ${message.conversationId} = ${conversation.id}
+			and (${message.heldAt} is null or ${message.senderId} = ${participant.userId})
 		order by ${message.createdAt} desc limit 1
 	)`;
 	return db
@@ -73,15 +75,12 @@ export async function listConversationsFor(
 		.orderBy(desc(conversation.lastMessageAt));
 }
 
-export async function listMessages(db: Database, conversationId: string): Promise<Message[]> {
-	return db.select().from(message).where(eq(message.conversationId, conversationId)).orderBy(asc(message.createdAt));
-}
-
-export async function flagMessage(db: Database, messageId: string, categories: string): Promise<void> {
-	await db
-		.update(message)
-		.set({ flaggedAt: new Date(), flagCategories: categories })
-		.where(and(eq(message.id, messageId), isNull(message.flaggedAt)));
+export async function listMessages(db: Database, conversationId: string, viewerId: string): Promise<Message[]> {
+	return db
+		.select()
+		.from(message)
+		.where(and(eq(message.conversationId, conversationId), or(isNull(message.heldAt), eq(message.senderId, viewerId))))
+		.orderBy(asc(message.createdAt));
 }
 
 export interface FlaggedMessage {
@@ -91,6 +90,7 @@ export interface FlaggedMessage {
 	readonly listingId: string;
 	readonly listingTitle: string;
 	readonly categories: string | null;
+	readonly held: boolean;
 	readonly sentAt: Date;
 }
 
@@ -103,6 +103,7 @@ export async function listFlaggedMessages(db: Database, limit: number): Promise<
 			listingId: listing.id,
 			listingTitle: listing.title,
 			categories: message.flagCategories,
+			held: isNotNull(message.heldAt).mapWith(Boolean),
 			sentAt: message.createdAt,
 		})
 		.from(message)
@@ -114,22 +115,100 @@ export async function listFlaggedMessages(db: Database, limit: number): Promise<
 		.limit(limit);
 }
 
-export async function insertMessage(
-	db: Database,
-	input: { readonly conversationId: string; readonly senderId: string; readonly body: string },
-): Promise<Message> {
+export interface NewMessage {
+	readonly conversationId: string;
+	readonly senderId: string;
+	readonly body: string;
+	readonly flagCategories: string | null;
+	readonly held: boolean;
+}
+
+export async function insertMessage(db: Database, input: NewMessage): Promise<Message> {
 	return db.transaction(async (tx) => {
-		const rows = await tx.insert(message).values(input).returning();
+		const now = new Date();
+		const rows = await tx
+			.insert(message)
+			.values({
+				conversationId: input.conversationId,
+				senderId: input.senderId,
+				body: input.body,
+				flagCategories: input.flagCategories,
+				flaggedAt: input.flagCategories === null ? null : now,
+				heldAt: input.held ? now : null,
+			})
+			.returning();
 		const created = rows[0];
 		if (!created) {
 			throw new Error("message insert returned no row");
 		}
-		await tx
-			.update(conversation)
-			.set({ lastMessageAt: created.createdAt })
-			.where(eq(conversation.id, input.conversationId));
+		if (!input.held) {
+			await tx
+				.update(conversation)
+				.set({ lastMessageAt: created.createdAt })
+				.where(eq(conversation.id, input.conversationId));
+		}
 		return created;
 	});
+}
+
+export interface ReleasedMessage {
+	readonly conversationId: string;
+	readonly senderId: string;
+}
+
+export async function releaseMessage(db: Database, messageId: string, at: Date): Promise<ReleasedMessage | undefined> {
+	return db.transaction(async (tx) => {
+		const rows = await tx
+			.update(message)
+			.set({ heldAt: null })
+			.where(and(eq(message.id, messageId), isNotNull(message.heldAt)))
+			.returning({ conversationId: message.conversationId, senderId: message.senderId });
+		const released = rows[0];
+		if (released) {
+			await tx.update(conversation).set({ lastMessageAt: at }).where(eq(conversation.id, released.conversationId));
+		}
+		return released;
+	});
+}
+
+export interface AccountStrikes {
+	readonly userId: string;
+	readonly name: string;
+	readonly heldMessages: number;
+	readonly removedListings: number;
+}
+
+export async function listAccountsWithStrikes(db: Database, since: Date, atLeast: number): Promise<AccountStrikes[]> {
+	const sinceIso = since.toISOString();
+	const heldByUser = db
+		.select({ userId: message.senderId, total: count().as("held_total") })
+		.from(message)
+		.where(gt(message.heldAt, sql`${sinceIso}::timestamptz`))
+		.groupBy(message.senderId)
+		.as("held_by_user");
+	const removedByUser = db
+		.select({ userId: seller.userId, total: sql<number>`count(distinct ${listingRestriction.listingId})::int`.as("removed_total") })
+		.from(listingRestriction)
+		.innerJoin(listing, eq(listing.id, listingRestriction.listingId))
+		.innerJoin(seller, eq(seller.id, listing.sellerId))
+		.where(
+			and(
+				isNull(listingRestriction.createdBy),
+				gt(listingRestriction.createdAt, sql`${sinceIso}::timestamptz`),
+				eq(listing.status, ListingStatus.Removed),
+			),
+		)
+		.groupBy(seller.userId)
+		.as("removed_by_user");
+	const heldMessages = sql<number>`coalesce(${heldByUser.total}, 0)::int`;
+	const removedListings = sql<number>`coalesce(${removedByUser.total}, 0)::int`;
+	return db
+		.select({ userId: user.id, name: user.name, heldMessages, removedListings })
+		.from(user)
+		.leftJoin(heldByUser, eq(heldByUser.userId, user.id))
+		.leftJoin(removedByUser, eq(removedByUser.userId, user.id))
+		.where(sql`${heldMessages} + ${removedListings} >= ${atLeast}`)
+		.orderBy(desc(sql`${heldMessages} + ${removedListings}`));
 }
 
 export async function markConversationRead(
@@ -165,7 +244,7 @@ export async function countUnreadConversations(
 		.where(
 			and(
 				or(asBuyer, asSeller),
-				sql`exists (select 1 from ${message} where ${message.conversationId} = ${conversation.id} and ${message.senderId} <> ${participant.userId})`,
+				sql`exists (select 1 from ${message} where ${message.conversationId} = ${conversation.id} and ${message.senderId} <> ${participant.userId} and ${message.heldAt} is null)`,
 			),
 		);
 	return rows[0]?.total ?? 0;
@@ -313,6 +392,41 @@ export async function listRestrictionsForListings(
 		.from(listingRestriction)
 		.where(inArray(listingRestriction.listingId, [...listingIds]))
 		.orderBy(desc(listingRestriction.createdAt));
+}
+
+export async function restoreListing(db: Database, listingId: string): Promise<Listing | undefined> {
+	const rows = await db
+		.update(listing)
+		.set({ status: ListingStatus.Active })
+		.where(and(eq(listing.id, listingId), eq(listing.status, ListingStatus.Removed)))
+		.returning();
+	return rows[0];
+}
+
+export async function dismissOpenReportsForListing(
+	db: Database,
+	input: { readonly listingId: string; readonly note: string; readonly resolvedBy: string },
+): Promise<void> {
+	await db
+		.update(report)
+		.set({ status: ReportStatus.Dismissed, resolutionNote: input.note, resolvedBy: input.resolvedBy, resolvedAt: new Date() })
+		.where(and(eq(report.listingId, input.listingId), eq(report.status, ReportStatus.Open)));
+}
+
+export async function wasClearedByStaff(db: Database, listingId: string): Promise<boolean> {
+	const rows = await db
+		.select({ id: report.id })
+		.from(report)
+		.where(
+			and(
+				eq(report.listingId, listingId),
+				eq(report.status, ReportStatus.Dismissed),
+				eq(report.source, ReportSource.Automated),
+				isNotNull(report.resolvedBy),
+			),
+		)
+		.limit(1);
+	return rows.length === 1;
 }
 
 export async function removeListing(db: Database, listingId: string): Promise<boolean> {

@@ -1,4 +1,5 @@
 import { createFileRoute, notFound } from '@tanstack/react-router'
+import { AccountsToReview } from '#/components/admin/AccountsToReview'
 import { FlaggedMessages } from '#/components/admin/FlaggedMessages'
 import { FunnelTable } from '#/components/admin/FunnelTable'
 import { HeldPayouts } from '#/components/admin/HeldPayouts'
@@ -50,6 +51,7 @@ function AdminPage() {
       <FunnelTable funnel={admin.value.funnel} />
       <ReportQueue reports={admin.value.reports} />
       <FlaggedMessages messages={admin.value.flaggedMessages} />
+      <AccountsToReview accounts={admin.value.accountsToReview} />
       <HeldPayouts payouts={admin.value.heldPayouts} />
       <TaxExposureTable jurisdictions={admin.value.taxJurisdictions} />
       <ReconciliationRuns runs={admin.value.reconciliationRuns} />
