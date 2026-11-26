@@ -115,3 +115,13 @@ export function visitor(): Visitor {
 export function signUp(name: string): Promise<TestClient> {
 	return visitor().signUp(name);
 }
+
+const RATE_LIMIT_WINDOW_MS = 60_000;
+const RATE_LIMIT_WINDOW_EDGE_MS = 5_000;
+
+export async function startClearOfRateLimitWindowEdge(): Promise<void> {
+	const untilNextWindow = RATE_LIMIT_WINDOW_MS - (Date.now() % RATE_LIMIT_WINDOW_MS);
+	if (untilNextWindow < RATE_LIMIT_WINDOW_EDGE_MS) {
+		await new Promise((resolve) => setTimeout(resolve, untilNextWindow));
+	}
+}

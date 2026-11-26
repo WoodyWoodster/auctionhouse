@@ -8,7 +8,7 @@ import { cartKeyOf, returningGuestCart, userCart } from "../src/use-cases/cart-o
 import { startCheckout } from "../src/use-cases/start-checkout";
 import { newListing, newSeller, newUser } from "./cart-fixtures";
 import { fakePayments } from "./fake-payments";
-import { signUp, type Visitor, visitor } from "./helpers";
+import { startClearOfRateLimitWindowEdge, signUp, type Visitor, visitor } from "./helpers";
 
 const GUEST_ADDS_PER_MINUTE = 60;
 const THROWAWAY_CARTS = 50;
@@ -401,9 +401,10 @@ describe("guest cart", () => {
 		expect(refused.status).toBe(409);
 		expect(await refused.json()).toEqual({ error: "cart_full" });
 		expect(await cartOf(guest)).toHaveLength(MAX_CART_LINES);
-	});
+	}, FLOOD_TIMEOUT_MS);
 
 	it("slows down an address that keeps adding as a guest, but not a signed-in buyer", async () => {
+		await startClearOfRateLimitWindowEdge();
 		const [mug] = await shopWith("Stoneware mug");
 		if (!mug) throw new Error("listing was not created");
 		const guest = visitor();
@@ -416,7 +417,7 @@ describe("guest cart", () => {
 
 		const buyer = await guest.signUp("Keen");
 		expect((await add(buyer, mug)).status).toBe(201);
-	});
+	}, FLOOD_TIMEOUT_MS);
 
 	it("forgets a guest cart that has gone unused, and stops watching its listings", async () => {
 		const [mug] = await shopWith("Stoneware mug");

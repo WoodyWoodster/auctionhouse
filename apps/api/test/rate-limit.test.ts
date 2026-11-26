@@ -2,6 +2,7 @@ import { env } from "cloudflare:test";
 import { Hono } from "hono";
 import { beforeEach, describe, expect, it } from "vitest";
 import { limitAuthAttempts } from "../src/middleware/rate-limit";
+import { startClearOfRateLimitWindowEdge } from "./helpers";
 
 const LIMIT = 20;
 const app = new Hono<{ Bindings: Env }>().use("/*", limitAuthAttempts).all("/*", (c) => c.json({ ok: true }));
@@ -10,18 +11,8 @@ function attempt(method: string, ip: string, path = "/sign-in/email") {
 	return app.request(path, { method, headers: { "cf-connecting-ip": ip } }, env);
 }
 
-const WINDOW_MS = 60_000;
-const WINDOW_EDGE_MS = 5_000;
-
-async function startClearOfWindowEdge(): Promise<void> {
-	const untilNextWindow = WINDOW_MS - (Date.now() % WINDOW_MS);
-	if (untilNextWindow < WINDOW_EDGE_MS) {
-		await new Promise((resolve) => setTimeout(resolve, untilNextWindow));
-	}
-}
-
 describe("limitAuthAttempts", () => {
-	beforeEach(startClearOfWindowEdge);
+	beforeEach(startClearOfRateLimitWindowEdge);
 
 	it("blocks an address once it exceeds the limit within the window", async () => {
 		const statuses: number[] = [];
