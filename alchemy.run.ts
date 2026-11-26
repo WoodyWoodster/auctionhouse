@@ -18,15 +18,17 @@ const POSTGRES_DEFAULT_PORT = 5432;
 const PRIMARY_POOL_SIZE = 8;
 const READ_POOL_SIZE = 5;
 const DEVELOPMENT_STAGE = "dev";
-const LOCAL_DATABASE = {
-	scheme: "postgres",
-	host: "localhost",
-	port: POSTGRES_DEFAULT_PORT,
-	database: "auctionhouse",
-	user: "postgres",
-	password: Redacted.make("postgres"),
-	sslmode: "disable",
-} as const;
+const LOCAL_DATABASE_NAME = "auctionhouse";
+const localDatabase = (database: string) =>
+	({
+		scheme: "postgres",
+		host: "localhost",
+		port: POSTGRES_DEFAULT_PORT,
+		database,
+		user: "postgres",
+		password: Redacted.make("postgres"),
+		sslmode: "disable",
+	}) as const;
 const SITE_DOMAIN = "krimsy.com";
 const DEVELOPMENT_URL = `https://${SITE_DOMAIN}`;
 
@@ -53,6 +55,9 @@ export default Alchemy.Stack(
 		const stack = yield* Stack;
 		const named = (base: string) => (stack.stage === DEVELOPMENT_STAGE ? base : `${base}-${stack.stage}`);
 		const origin = databaseOrigin(yield* Config.Redacted("DATABASE_URL"));
+		const LOCAL_DATABASE = localDatabase(
+			yield* Config.String("LOCAL_DATABASE_NAME").pipe(Config.withDefault(LOCAL_DATABASE_NAME)),
+		);
 
 		const database = yield* Cloudflare.Hyperdrive.Connection("Database", {
 			name: named("auctionhouse-db"),
