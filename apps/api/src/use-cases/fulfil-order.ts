@@ -23,6 +23,7 @@ import {
 } from "@auctionhouse/domain";
 import { UseCaseError, UseCaseErrorCode } from "./errors";
 import type { CarrierDelivery, CarrierTracking, PaymentsGateway, PayoutScheduler } from "./ports";
+import { awaitsRepayment, payAgain } from "./repay-after-dispute";
 import { releaseDebtKeptForRefundedSale, takeBackPayout } from "./take-back-payout";
 
 async function requireSubOrder(db: Database, subOrderId: string): Promise<SubOrderContext> {
@@ -179,12 +180,32 @@ export const DuePayoutOutcome = {
 } as const;
 export type DuePayoutOutcome = (typeof DuePayoutOutcome)[keyof typeof DuePayoutOutcome];
 
+async function repay(db: Database, payments: PaymentsGateway, context: SubOrderContext): Promise<DuePayoutOutcome> {
+	if (await isSellerSuspended(db, context.subOrder.sellerId)) {
+		return DuePayoutOutcome.HeldForStaff;
+	}
+	return (await payAgain(db, payments, context)) ? DuePayoutOutcome.PaidOut : DuePayoutOutcome.NotDue;
+}
+
+export async function repayAfterWonDispute(
+	db: Database,
+	payments: PaymentsGateway,
+	subOrderId: string,
+): Promise<DuePayoutOutcome> {
+	const context = await requireSubOrder(db, subOrderId);
+	return awaitsRepayment(context) ? repay(db, payments, context) : DuePayoutOutcome.NotDue;
+}
+
 export async function payOutIfDue(
 	db: Database,
 	payments: PaymentsGateway,
 	subOrderId: string,
 ): Promise<DuePayoutOutcome> {
-	const { subOrder, order } = await requireSubOrder(db, subOrderId);
+	const context = await requireSubOrder(db, subOrderId);
+	if (awaitsRepayment(context)) {
+		return repay(db, payments, context);
+	}
+	const { subOrder, order } = context;
 	const resuming = subOrder.status === SubOrderStatus.PayingOut;
 	const due = subOrder.status === SubOrderStatus.Delivered && payoutBlockOf(order) === null;
 	if (!resuming && !due) {
@@ -219,7 +240,14 @@ export async function reportProblem(
 }
 
 export async function releaseHeldPayout(db: Database, payments: PaymentsGateway, subOrderId: string): Promise<void> {
-	const { subOrder } = await requireSubOrder(db, subOrderId);
+	const context = await requireSubOrder(db, subOrderId);
+	if (awaitsRepayment(context)) {
+		if (!(await payAgain(db, payments, context))) {
+			throw new UseCaseError(UseCaseErrorCode.SellerNotReady);
+		}
+		return;
+	}
+	const { subOrder } = context;
 	if (subOrder.status === SubOrderStatus.ProblemReported) {
 		const released = await transitionSubOrder(
 			db,

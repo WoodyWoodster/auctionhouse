@@ -420,6 +420,15 @@ export function payoutIsDue(deliveredBefore: Date): SQL | undefined {
 	);
 }
 
+export function repaymentIsDue(): SQL | undefined {
+	return and(
+		eq(subOrder.status, SubOrderStatus.PaidOut),
+		isNotNull(subOrder.payoutReversedAt),
+		isNull(order.fullyRefundedAt),
+		eq(order.disputeStatus, DisputeStatus.Won),
+	);
+}
+
 export async function listSubOrdersDueForPayout(db: Database, deliveredBefore: Date): Promise<string[]> {
 	const rows = await db
 		.select({ id: subOrder.id })
@@ -429,7 +438,7 @@ export async function listSubOrdersDueForPayout(db: Database, deliveredBefore: D
 		.where(
 			or(
 				eq(subOrder.status, SubOrderStatus.PayingOut),
-				and(payoutIsDue(deliveredBefore), not(hasActiveSuspension(seller.userId))),
+				and(or(payoutIsDue(deliveredBefore), repaymentIsDue()), not(hasActiveSuspension(seller.userId))),
 			),
 		);
 	return rows.map((row) => row.id);

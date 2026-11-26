@@ -17,7 +17,8 @@ import {
 	TraderStatus,
 } from "@auctionhouse/domain";
 import { env } from "cloudflare:test";
-import { confirmDelivery, markShipped } from "../src/use-cases/fulfil-order";
+import { closeDispute, openDispute } from "../src/use-cases/disputes";
+import { confirmDelivery, markShipped, refundSubOrder } from "../src/use-cases/fulfil-order";
 import { settleCheckout } from "../src/use-cases/settle-checkout";
 import { startCheckout } from "../src/use-cases/start-checkout";
 import { type FakePayments, fakePayments } from "./fake-payments";
@@ -26,6 +27,7 @@ import { CERAMICS_ROW } from "./fixtures";
 
 const DEFAULT_PRICE = 3200;
 const SHIPPING = 600;
+export const SHARE = 3534;
 
 export interface Sale {
 	readonly orderId: string;
@@ -158,4 +160,35 @@ export function openShop(db: Database, seller: { readonly sellerId: string; read
 		ledger,
 		ledgerTotal: async (sale) => (await ledger(sale)).reduce((sum, entry) => sum + entry.amountMinorUnits, 0),
 	};
+}
+
+export function notice(sale: Sale) {
+	return { chargeId: sale.chargeId, disputeId: `dp_fake_${sale.orderId}`, amountMinorUnits: sale.totalMinorUnits };
+}
+
+export function chargeback(shop: Shop, sale: Sale) {
+	return openDispute(shop.db, shop.payments, { ...notice(sale), fundsWithdrawn: true });
+}
+
+export function settleDispute(shop: Shop, sale: Sale, won: boolean) {
+	return closeDispute(shop.db, shop.payments, { ...notice(sale), won });
+}
+
+export function transfersFor(shop: Shop, sale: Sale): number[] {
+	return shop.payments.transfers
+		.filter((transfer) => transfer.orderId === sale.orderId)
+		.map((transfer) => transfer.amountMinorUnits);
+}
+
+export async function amounts(shop: Shop, sale: Sale, type: LedgerEntryType): Promise<number[]> {
+	return (await shop.ledger(sale, type)).map((entry) => entry.amountMinorUnits);
+}
+
+export async function owing(shop: Shop, owedMinorUnits = SHARE): Promise<Sale> {
+	const sale = await shop.sell();
+	await shop.deliver(sale);
+	shop.payments.reversibleMinorUnits = SHARE - owedMinorUnits;
+	await refundSubOrder(shop.db, shop.payments, sale.subOrderId);
+	shop.payments.reversibleMinorUnits = null;
+	return sale;
 }

@@ -4,19 +4,15 @@ import {
 	findOrderByDisputeId,
 	findOrderById,
 	findOrderDetails,
-	findSellerById,
 	insertLedgerEntries,
 	markOrderFullyRefunded,
 	type NewLedgerEntry,
 	type Order,
-	recoverSellerDebt,
 	setOrderDispute,
-	type SubOrder,
 	sumLedger,
-	updateSubOrder,
 } from "@auctionhouse/db";
-import { debtRecoveryLedgerId, DisputeStatus, LedgerEntryType, SubOrderStatus } from "@auctionhouse/domain";
-import { enforcePayoutBlock } from "./fulfil-order";
+import { DisputeStatus, LedgerEntryType } from "@auctionhouse/domain";
+import { enforcePayoutBlock, repayAfterWonDispute } from "./fulfil-order";
 import type { PaymentsGateway } from "./ports";
 
 export const DisputeOutcome = {
@@ -103,60 +99,10 @@ export async function openDispute(
 	return DisputeOutcome.Recorded;
 }
 
-async function payAgain(
-	db: Database,
-	payments: PaymentsGateway,
-	order: Order,
-	subOrder: SubOrder,
-	disputeId: string,
-): Promise<void> {
-	const seller = await findSellerById(db, subOrder.sellerId);
-	if (!seller?.stripeAccountId || !order.stripeChargeId) {
-		return;
-	}
-	const payoutKey = `payout-after-dispute:${subOrder.id}:${disputeId}`;
-	const keptMinorUnits = await recoverSellerDebt(db, {
-		sellerId: seller.id,
-		orderId: order.id,
-		subOrderId: subOrder.id,
-		currency: order.currency,
-		payoutMinorUnits: subOrder.sellerTransferMinorUnits,
-		ledgerId: debtRecoveryLedgerId(payoutKey),
-		recordNothingKept: true,
-	});
-	const amountMinorUnits = subOrder.sellerTransferMinorUnits - keptMinorUnits;
-	const transferId =
-		amountMinorUnits > 0
-			? await payments.transfer({
-					stripeAccountId: seller.stripeAccountId,
-					amountMinorUnits,
-					currency: order.currency,
-					orderId: order.id,
-					chargeId: order.stripeChargeId,
-					idempotencyKey: payoutKey,
-				})
-			: null;
-	await updateSubOrder(db, subOrder.id, { stripeTransferId: transferId, payoutReversedAt: null });
-	if (transferId) {
-		await insertLedgerEntries(db, [
-			{
-				orderId: order.id,
-				subOrderId: subOrder.id,
-				type: LedgerEntryType.Transfer,
-				currency: order.currency,
-				amountMinorUnits: -amountMinorUnits,
-				stripeObjectId: transferId,
-			},
-		]);
-	}
-}
-
-async function payAgainAfterWin(db: Database, payments: PaymentsGateway, order: Order, disputeId: string): Promise<void> {
-	const details = await findOrderDetails(db, order.id);
+async function payAgainAfterWin(db: Database, payments: PaymentsGateway, orderId: string): Promise<void> {
+	const details = await findOrderDetails(db, orderId);
 	for (const subOrder of details?.subOrders ?? []) {
-		if (subOrder.status === SubOrderStatus.PaidOut && subOrder.payoutReversedAt) {
-			await payAgain(db, payments, order, subOrder, disputeId);
-		}
+		await repayAfterWonDispute(db, payments, subOrder.id);
 	}
 }
 
@@ -191,7 +137,7 @@ export async function closeDispute(
 		]);
 	}
 	await setOrderDispute(db, order.id, { disputeId: notice.disputeId, status: DisputeStatus.Won });
-	await payAgainAfterWin(db, payments, order, notice.disputeId);
+	await payAgainAfterWin(db, payments, order.id);
 	return DisputeOutcome.Recorded;
 }
 

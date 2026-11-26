@@ -2,7 +2,7 @@ import { HeldPayoutReason, ListingStatus, ReportSource, ReportStatus, SubOrderSt
 import { and, asc, avg, count, desc, eq, gt, inArray, isNotNull, isNull, or, type SQL, sql } from "drizzle-orm";
 import type { Database } from "../client";
 import type { Listing } from "./listings";
-import { payoutIsDue } from "./orders";
+import { payoutIsDue, repaymentIsDue } from "./orders";
 import { hasActiveSuspension } from "./suspensions";
 import { conversation, listing, listingRestriction, message, order, report, review, seller, subOrder, user } from "../schema";
 
@@ -496,7 +496,12 @@ export async function listHeldSubOrders(db: Database, deliveredBefore: Date): Pr
 		.innerJoin(order, eq(order.id, subOrder.orderId))
 		.innerJoin(seller, eq(seller.id, subOrder.sellerId))
 		.innerJoin(user, eq(user.id, order.buyerId))
-		.where(or(problemReported, and(payoutIsDue(deliveredBefore), hasActiveSuspension(seller.userId))))
+		.where(
+			or(
+				problemReported,
+				and(or(payoutIsDue(deliveredBefore), repaymentIsDue()), hasActiveSuspension(seller.userId)),
+			),
+		)
 		.orderBy(asc(sql`coalesce(${subOrder.problemReportedAt}, ${subOrder.deliveredAt})`));
 }
 
