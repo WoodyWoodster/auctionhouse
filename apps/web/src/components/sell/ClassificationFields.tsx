@@ -26,7 +26,7 @@ export function ClassificationFields({
   return (
     <>
       <ChoiceField
-        legend="Part of the marketplace"
+        legend="Department"
         name={CLASSIFICATION_FIELD.vertical}
         layout={CHOICE_LAYOUT.cards}
         choices={verticals.map((vertical) => ({

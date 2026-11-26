@@ -15,7 +15,7 @@ export function HomeHero({ listings }: { listings: readonly GradedListing[] }) {
       >
         <div>
           <h1 className="max-w-2xl font-display text-[2.5rem] leading-[1.04] font-bold tracking-tight text-balance sm:text-6xl">
-            Handmade, secondhand and music gear from independent sellers.
+            Almost anything, from independent sellers.
           </h1>
           <p className="mt-5 max-w-xl text-lg text-muted-foreground sm:text-xl">
             Fill one cart from as many sellers as you like, then pay once.
@@ -23,7 +23,7 @@ export function HomeHero({ listings }: { listings: readonly GradedListing[] }) {
           <SearchForm
             variant="hero"
             label="Search all listings"
-            placeholder="Search pedals, jackets, mugs"
+            placeholder="Search bikes, jackets, lamps"
             className="mt-8 max-w-2xl"
           />
         </div>

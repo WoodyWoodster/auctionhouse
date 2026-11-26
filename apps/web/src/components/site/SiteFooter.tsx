@@ -24,7 +24,7 @@ export function SiteFooter() {
               {SITE.description}
             </p>
           </div>
-          <nav aria-label="Browse by niche">
+          <nav aria-label="Browse by department">
             <h2 className={HEADING_CLASS}>Browse</h2>
             <ul>
               {verticals.map((vertical) => (

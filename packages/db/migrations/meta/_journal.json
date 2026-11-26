@@ -120,6 +120,13 @@
       "when": 1795663953059,
       "tag": "0016_moderation_actions",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1795665112946,
+      "tag": "0017_general_departments",
+      "breakpoints": true
     }
   ]
 }

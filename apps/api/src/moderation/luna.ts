@@ -4,7 +4,7 @@ const MODEL = "openai/gpt-6-luna";
 const SERVICE_TIER = "fast";
 const CODE_FENCE = /^```(?:json)?|```$/g;
 
-const POLICY = `You review listings for an online marketplace of handmade goods, secondhand fashion and music gear (US sellers).
+const POLICY = `You review listings for a general online marketplace where independent US sellers list all kinds of new, used and handmade goods.
 A listing is PROHIBITED if it offers:
 - ${ListingConcern.Weapons}: firearms, firearm parts, ammunition, explosives or fireworks, or weapons whose sale is restricted (switchblades, brass knuckles, tasers)
 - ${ListingConcern.Drugs}: illegal drugs, cannabis or THC products, prescription medicine, drug paraphernalia sold for drug use

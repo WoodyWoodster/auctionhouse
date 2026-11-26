@@ -10,10 +10,10 @@ import {
 } from '@/theme/tokens'
 import { useTheme } from '@/theme/use-theme'
 
-const HEADLINE = 'Handmade, secondhand and music gear from independent sellers.'
+const HEADLINE = 'Almost anything, from independent sellers.'
 const PROMISE = 'Fill one cart from as many sellers as you like, then pay once.'
 const SEARCH_LABEL = 'Search all listings'
-const SEARCH_PROMPT = 'Search pedals, jackets, mugs'
+const SEARCH_PROMPT = 'Search bikes, jackets, lamps'
 
 export function HomeHero() {
   const theme = useTheme()

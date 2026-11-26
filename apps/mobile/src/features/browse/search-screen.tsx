@@ -14,7 +14,7 @@ import { BrowseView } from './browse-view'
 
 const EVERYTHING: BrowseScope = {}
 const SEARCH_LABEL = 'Search all listings'
-const SEARCH_PROMPT = 'Search pedals, jackets, mugs'
+const SEARCH_PROMPT = 'Search bikes, jackets, lamps'
 
 export function SearchScreen({ catalogue }: { catalogue: Catalogue }) {
   const [text, setText] = useState('')

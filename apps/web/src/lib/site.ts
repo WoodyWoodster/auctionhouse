@@ -1,8 +1,10 @@
 export const SITE = {
   name: 'Krimsy',
   description:
-    'Handmade goods, fashion and music gear from independent sellers, in one cart.',
+    'A marketplace for independent sellers. Fill one cart from as many shops as you like and pay once.',
 } as const
+
+export const DEPARTMENTS_ANCHOR = 'departments'
 
 export const ROUTES = {
   home: '/',

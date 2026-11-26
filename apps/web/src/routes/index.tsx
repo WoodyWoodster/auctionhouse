@@ -7,7 +7,7 @@ import { ListingGrid } from '#/components/listings/ListingGrid'
 import { ListingsEmptyState } from '#/components/site/ListingsEmptyState'
 import { CONTAINER_CLASS } from '#/lib/layout'
 import { getHomePage } from '#/lib/marketplace/browse.functions'
-import { ROUTES } from '#/lib/site'
+import { DEPARTMENTS_ANCHOR, ROUTES } from '#/lib/site'
 import { cn } from '#/lib/utils'
 
 const SECTION_HEADING_CLASS =
@@ -31,12 +31,12 @@ function HomePage() {
         )}
       >
         {verticals.length === 0 ? null : (
-          <section aria-labelledby="browse-heading">
+          <section id={DEPARTMENTS_ANCHOR} aria-labelledby="browse-heading">
             <h2
               id="browse-heading"
               className={cn(SECTION_HEADING_CLASS, 'mb-6')}
             >
-              Where to start
+              Shop by department
             </h2>
             <VerticalTiles verticals={verticals} listings={listings} />
           </section>

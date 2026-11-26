@@ -1,19 +1,41 @@
 import { Link } from '@tanstack/react-router'
 import {
   ArrowRightIcon,
+  BabyIcon,
+  BikeIcon,
+  BookOpenIcon,
+  CarIcon,
+  GemIcon,
   GuitarIcon,
   type LucideIcon,
+  PaletteIcon,
+  PawPrintIcon,
+  PuzzleIcon,
   ScissorsIcon,
   ShirtIcon,
+  SmartphoneIcon,
+  SofaIcon,
+  SwatchBookIcon,
   TagIcon,
 } from 'lucide-react'
 import type { Listing, Vertical } from '@auctionhouse/api-client'
 import { ROUTES } from '#/lib/site'
 
-const NICHE_ICON: Readonly<Record<string, LucideIcon>> = {
+const DEPARTMENT_ICON: Readonly<Record<string, LucideIcon>> = {
   handmade: ScissorsIcon,
   fashion: ShirtIcon,
   'music-gear': GuitarIcon,
+  electronics: SmartphoneIcon,
+  'home-garden': SofaIcon,
+  'collectibles-art': PaletteIcon,
+  'books-media': BookOpenIcon,
+  'toys-games': PuzzleIcon,
+  'sports-outdoors': BikeIcon,
+  'jewelry-watches': GemIcon,
+  'baby-kids': BabyIcon,
+  'craft-supplies': SwatchBookIcon,
+  pets: PawPrintIcon,
+  'vehicle-parts': CarIcon,
 }
 
 const FRAME_CLASS =
@@ -35,10 +57,10 @@ function coverPhoto(
 
 export function VerticalTiles({ verticals, listings }: VerticalTilesProps) {
   return (
-    <ul className="grid gap-4 sm:grid-cols-3 sm:gap-6">
+    <ul className="grid gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-5">
       {verticals.map((vertical) => {
         const photo = coverPhoto(vertical.id, listings)
-        const Icon = NICHE_ICON[vertical.id] ?? TagIcon
+        const Icon = DEPARTMENT_ICON[vertical.id] ?? TagIcon
         return (
           <li key={vertical.id}>
             <Link
@@ -65,7 +87,7 @@ export function VerticalTiles({ verticals, listings }: VerticalTilesProps) {
                 </div>
               )}
               <div className="min-w-0 flex-1 sm:px-2 sm:pt-4 sm:pb-2">
-                <h3 className="flex items-center justify-between gap-2 font-display text-xl leading-tight font-bold tracking-tight sm:text-2xl">
+                <h3 className="flex items-center justify-between gap-2 font-display text-lg leading-tight font-bold tracking-tight sm:text-xl">
                   {vertical.name}
                   <ArrowRightIcon
                     aria-hidden="true"
