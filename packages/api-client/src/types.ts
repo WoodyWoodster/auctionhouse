@@ -9,6 +9,7 @@ import type {
   FunnelStage,
   ListingCondition,
   ListingStatus,
+  MessageConcern,
   OrderStatus,
   Region,
   ReportReason,
@@ -388,6 +389,16 @@ export interface ListingReport {
   createdAt: string
 }
 
+export interface FlaggedMessage {
+  messageId: string
+  body: string
+  senderName: string
+  listingId: string
+  listingTitle: string
+  concerns: MessageConcern[]
+  sentAt: string
+}
+
 export interface HeldPayout {
   subOrderId: string
   sellerName: string
@@ -440,6 +451,7 @@ export interface Funnel {
 export interface AdminConsole {
   reports: ListingReport[]
   heldPayouts: HeldPayout[]
+  flaggedMessages: FlaggedMessage[]
   taxJurisdictions: TaxJurisdiction[]
   reconciliationRuns: ReconciliationRun[]
   funnel: Funnel

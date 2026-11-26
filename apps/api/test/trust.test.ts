@@ -1,8 +1,11 @@
 import { attachStripeAccount, schema, setTransfersActive, withDatabase } from "@auctionhouse/db";
-import { Currency, OrderStatus, ReportReason, SubOrderStatus, TraderStatus } from "@auctionhouse/domain";
+import { Currency, MessageConcern, OrderStatus, ReportReason, SubOrderStatus, TraderStatus } from "@auctionhouse/domain";
 import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { png } from "./fixtures";
+import { createJevModerator, readConcerns } from "../src/moderation/jev";
+import { ScreeningOutcome } from "../src/use-cases/screen-listing";
+import { screenMessage } from "../src/use-cases/screen-message";
 import { anonymous, signUp, type TestClient } from "./helpers";
 
 const pedal = {
@@ -255,5 +258,77 @@ describe("funnel report", () => {
 		expect(stage(after, "accounts_created")).toBeGreaterThanOrEqual(3);
 		expect(stage(after, "sellers_with_listing")).toBeGreaterThanOrEqual(1);
 		expect((await buyer.request("/api/admin/funnel")).status).toBe(404);
+	});
+});
+
+describe("automated message screening", () => {
+	const answers = (payOffSite: number) => ({
+		answers: {
+			[MessageConcern.OffSitePayment]: { type: "noul", noul: payOffSite },
+			[MessageConcern.Scam]: { type: "noul", noul: 0.4 },
+			[MessageConcern.Abuse]: { type: "noul", noul: 0.02 },
+		},
+	});
+
+	it("flags only the concerns the model is confident about", () => {
+		expect(readConcerns(answers(0.93))).toEqual({ flagged: true, categories: [MessageConcern.OffSitePayment] });
+		expect(readConcerns(answers(0.5))).toEqual({ flagged: false, categories: [] });
+		expect(readConcerns({ unexpected: true })).toEqual({ flagged: false, categories: [] });
+	});
+
+	it("is off without a key, and otherwise asks through the AI gateway", async () => {
+		interface Asked {
+			provider: string;
+			endpoint: string;
+			query: { state: unknown; questions: Record<string, unknown> };
+		}
+		const asked: Asked[] = [];
+		const gateway = {
+			gateway: () => ({
+				run: async (request: Asked) => {
+					asked.push(request);
+					return Response.json(answers(0.97));
+				},
+			}),
+		};
+		const ai = gateway as unknown as Env["AI"];
+		expect(createJevModerator({ AI: ai, AI_GATEWAY_ID: "gw", TYPESAFE_API_KEY: "" })).toBeNull();
+		const moderator = createJevModerator({ AI: ai, AI_GATEWAY_ID: "gw", TYPESAFE_API_KEY: "test-key" });
+
+		expect(await moderator?.review("Send it by bank transfer instead")).toMatchObject({ flagged: true });
+		expect(asked[0]).toMatchObject({ provider: "custom-typesafe", endpoint: "v1/systemone" });
+		expect(asked[0]?.query.state).toEqual({ message: "Send it by bank transfer instead" });
+		expect(Object.keys(asked[0]?.query.questions ?? {}).sort()).toEqual(Object.values(MessageConcern).sort());
+	});
+
+	it("still delivers a flagged message and shows it to staff only", async () => {
+		const seller = await shop("Una");
+		const buyer = await signUp("Vic");
+		const started = await buyer.request("/api/conversations", { method: "POST", body: { listingId: seller.listingId } });
+		const { conversation } = await started.json<{ conversation: { id: string } }>();
+		const send = async (body: string) => {
+			const sent = await buyer.request(`/api/conversations/${conversation.id}/messages`, { method: "POST", body: { body } });
+			return (await sent.json<{ message: { id: string; body: string } }>()).message;
+		};
+		const risky = await send("Pay me by gift card and I will knock 20 off.");
+		const fine = await send("Is the box included?");
+		const moderator = (flagged: boolean) => ({
+			review: async () => ({ flagged, categories: flagged ? [MessageConcern.OffSitePayment] : [] }),
+		});
+
+		await withDatabase(env.DB.connectionString, async (db) => {
+			expect(await screenMessage(db, moderator(true), risky)).toBe(ScreeningOutcome.Flagged);
+			expect(await screenMessage(db, moderator(false), fine)).toBe(ScreeningOutcome.Clear);
+		});
+
+		const thread = await seller.client.request(`/api/conversations/${conversation.id}`);
+		expect((await thread.json<{ messages: { body: string }[] }>()).messages).toHaveLength(2);
+		expect((await buyer.request("/api/admin/flagged-messages")).status).toBe(404);
+		const queue = await asAdmin(buyer, "/api/admin/flagged-messages");
+		const { messages } = await queue.json<{ messages: { messageId: string; concerns: string[]; listingId: string }[] }>();
+		const flagged = messages.filter((message) => message.listingId === seller.listingId);
+		expect(flagged).toEqual([
+			expect.objectContaining({ messageId: risky.id, concerns: [MessageConcern.OffSitePayment] }),
+		]);
 	});
 });

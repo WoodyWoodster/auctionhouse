@@ -20,6 +20,14 @@ export const ReportSource = {
 } as const;
 export type ReportSource = (typeof ReportSource)[keyof typeof ReportSource];
 
+export const MessageConcern = {
+	OffSitePayment: "off_site_payment",
+	Scam: "scam",
+	Abuse: "abuse",
+	Sexual: "sexual",
+} as const;
+export type MessageConcern = (typeof MessageConcern)[keyof typeof MessageConcern];
+
 export const MIN_RATING = 1;
 export const MAX_RATING = 5;
 export const MAX_MESSAGE_LENGTH = 2000;

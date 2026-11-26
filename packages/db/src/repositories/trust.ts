@@ -1,5 +1,5 @@
 import { ListingStatus, ReportStatus, SubOrderStatus } from "@auctionhouse/domain";
-import { and, asc, avg, count, desc, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, asc, avg, count, desc, eq, gt, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import type { Database } from "../client";
 import { conversation, listing, listingRestriction, message, order, report, review, seller, subOrder, user } from "../schema";
 
@@ -75,6 +75,43 @@ export async function listConversationsFor(
 
 export async function listMessages(db: Database, conversationId: string): Promise<Message[]> {
 	return db.select().from(message).where(eq(message.conversationId, conversationId)).orderBy(asc(message.createdAt));
+}
+
+export async function flagMessage(db: Database, messageId: string, categories: string): Promise<void> {
+	await db
+		.update(message)
+		.set({ flaggedAt: new Date(), flagCategories: categories })
+		.where(and(eq(message.id, messageId), isNull(message.flaggedAt)));
+}
+
+export interface FlaggedMessage {
+	readonly messageId: string;
+	readonly body: string;
+	readonly senderName: string;
+	readonly listingId: string;
+	readonly listingTitle: string;
+	readonly categories: string | null;
+	readonly sentAt: Date;
+}
+
+export async function listFlaggedMessages(db: Database, limit: number): Promise<FlaggedMessage[]> {
+	return db
+		.select({
+			messageId: message.id,
+			body: message.body,
+			senderName: user.name,
+			listingId: listing.id,
+			listingTitle: listing.title,
+			categories: message.flagCategories,
+			sentAt: message.createdAt,
+		})
+		.from(message)
+		.innerJoin(user, eq(user.id, message.senderId))
+		.innerJoin(conversation, eq(conversation.id, message.conversationId))
+		.innerJoin(listing, eq(listing.id, conversation.listingId))
+		.where(isNotNull(message.flaggedAt))
+		.orderBy(desc(message.flaggedAt))
+		.limit(limit);
 }
 
 export async function insertMessage(

@@ -28,6 +28,8 @@ import {
 } from "../use-cases/messaging";
 import { dismissReport, reportListing, takeDownListing, viewReportQueue } from "../use-cases/reports";
 import { leaveReview, viewShopReviews } from "../use-cases/reviews";
+import { screenMessage, viewFlaggedMessages } from "../use-cases/screen-message";
+import { createJevModerator } from "../moderation/jev";
 
 const idParam = z.object({ id: z.uuid() });
 const conversationBody = z.object({ listingId: z.uuid() });
@@ -81,6 +83,14 @@ export const trustRoutes = new Hono<AppEnv>()
 				conversationId: c.req.valid("param").id,
 				body: c.req.valid("json").body,
 			});
+			const moderator = createJevModerator(c.env);
+			if (moderator !== null) {
+				c.executionCtx.waitUntil(
+					screenMessage(c.var.db, moderator, message).catch((error: unknown) => {
+						console.error(JSON.stringify({ message: "message_screening_failed", messageId: message.id, error: String(error) }));
+					}),
+				);
+			}
 			return c.json({ message }, 201);
 		},
 	)
@@ -161,6 +171,9 @@ export const trustRoutes = new Hono<AppEnv>()
 			});
 			return c.json({ removed: true });
 		},
+	)
+	.get("/admin/flagged-messages", primaryDatabase, requireUser, requireAdmin, async (c) =>
+		c.json({ messages: await viewFlaggedMessages(c.var.db) }),
 	)
 	.get("/admin/held-sub-orders", primaryDatabase, requireUser, requireAdmin, async (c) =>
 		c.json({ subOrders: await listHeldSubOrders(c.var.db) }),

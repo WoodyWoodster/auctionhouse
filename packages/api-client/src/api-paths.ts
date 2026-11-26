@@ -54,6 +54,7 @@ export const API_PATH = {
   dismissReport: (id: string) => path('admin', 'reports', id, 'dismiss'),
   takeDownReport: (id: string) => path('admin', 'reports', id, 'takedown'),
   heldSubOrders: path('admin', 'held-sub-orders'),
+  flaggedMessages: path('admin', 'flagged-messages'),
   refundSubOrder: (id: string) => path('admin', 'sub-orders', id, 'refund'),
   releaseSubOrder: (id: string) => path('admin', 'sub-orders', id, 'release'),
   taxExposure: path('admin', 'tax-exposure'),

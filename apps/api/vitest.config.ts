@@ -12,6 +12,7 @@ export default defineConfig({
 					STRIPE_SECRET_KEY: "sk_test_placeholder",
 					STRIPE_WEBHOOK_SECRET: "whsec_placeholder",
 					EASYPOST_API_KEY: "",
+					TYPESAFE_API_KEY: "",
 					EASYPOST_WEBHOOK_SECRET: "easypost-test-secret",
 				},
 			},

@@ -2,6 +2,7 @@ import {
   DriftReason,
   ListingCondition,
   ListingStatus,
+  MessageConcern,
   OrderStatus,
   Region,
   ReportReason,
@@ -72,6 +73,13 @@ export const REPORT_REASON_LABEL: Record<ReportReason, string> = {
   [ReportReason.Misleading]: 'Misleading description or photos',
   [ReportReason.IntellectualProperty]: 'Copyright or trademark problem',
   [ReportReason.Other]: 'Something else',
+}
+
+export const MESSAGE_CONCERN_LABEL: Record<MessageConcern, string> = {
+  [MessageConcern.OffSitePayment]: 'Asks to pay outside Krimsy',
+  [MessageConcern.Scam]: 'Possible scam',
+  [MessageConcern.Abuse]: 'Threats or harassment',
+  [MessageConcern.Sexual]: 'Sexual content',
 }
 
 export const REPORT_SOURCE_LABEL: Record<ReportSource, string> = {

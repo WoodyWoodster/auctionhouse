@@ -47,9 +47,14 @@ export const message = pgTable(
 			.notNull()
 			.references(() => user.id, { onDelete: "restrict" }),
 		body: text("body").notNull(),
+		flaggedAt: timestamp("flagged_at", { withTimezone: true }),
+		flagCategories: text("flag_categories"),
 		createdAt: createdAt(),
 	},
-	(table) => [index("message_conversation_idx").on(table.conversationId, table.createdAt)],
+	(table) => [
+		index("message_conversation_idx").on(table.conversationId, table.createdAt),
+		index("message_flagged_idx").on(table.flaggedAt).where(sql`${table.flaggedAt} is not null`),
+	],
 );
 
 export const review = pgTable(

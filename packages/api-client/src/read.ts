@@ -9,6 +9,7 @@ import {
   FunnelStage,
   ListingCondition,
   ListingStatus,
+  MessageConcern,
   OrderStatus,
   Region,
   ReportReason,
@@ -36,6 +37,7 @@ import type {
   Facet,
   FacetOption,
   Funnel,
+  FlaggedMessage,
   FunnelStepCount,
   HeldPayout,
   LedgerDrift,
@@ -588,6 +590,33 @@ function readListingReport(value: unknown): ListingReport {
 
 export function readListingReportsBody(body: unknown): ListingReport[] {
   return list(fields(body, 'body'), 'reports', readListingReport)
+}
+
+function readConcern(value: unknown): MessageConcern {
+  const match = Object.values(MessageConcern).find(
+    (concern) => concern === value,
+  )
+  if (match === undefined) {
+    throw new MalformedResponseError('concern')
+  }
+  return match
+}
+
+function readFlaggedMessage(value: unknown): FlaggedMessage {
+  const source = fields(value, 'message')
+  return {
+    messageId: text(source, 'messageId'),
+    body: text(source, 'body'),
+    senderName: text(source, 'senderName'),
+    listingId: text(source, 'listingId'),
+    listingTitle: text(source, 'listingTitle'),
+    concerns: list(source, 'concerns', readConcern),
+    sentAt: text(source, 'sentAt'),
+  }
+}
+
+export function readFlaggedMessagesBody(body: unknown): FlaggedMessage[] {
+  return list(fields(body, 'body'), 'messages', readFlaggedMessage)
 }
 
 function readHeldPayout(value: unknown): HeldPayout {

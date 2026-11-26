@@ -112,6 +112,7 @@ export default Alchemy.Stack(
 				STRIPE_SECRET_KEY: yield* Config.Redacted("STRIPE_SECRET_KEY"),
 				STRIPE_WEBHOOK_SECRET: yield* Config.Redacted("STRIPE_WEBHOOK_SECRET"),
 				EASYPOST_API_KEY: yield* Config.Redacted("EASYPOST_API_KEY").pipe(Config.withDefault(NOT_CONFIGURED)),
+				TYPESAFE_API_KEY: yield* Config.Redacted("TYPESAFE_API_KEY").pipe(Config.withDefault(NOT_CONFIGURED)),
 				EASYPOST_WEBHOOK_SECRET: yield* Config.Redacted("EASYPOST_WEBHOOK_SECRET").pipe(
 					Config.withDefault(NOT_CONFIGURED),
 				),
