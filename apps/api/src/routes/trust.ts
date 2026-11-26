@@ -1,4 +1,4 @@
-import { findSellerById, listHeldSubOrders, listReviewedSubOrderIds } from "@auctionhouse/db";
+import { findSellerById, listReviewedSubOrderIds } from "@auctionhouse/db";
 import {
 	MAX_MESSAGE_LENGTH,
 	MAX_RATING,
@@ -30,13 +30,14 @@ import {
 } from "../use-cases/messaging";
 import { dismissReport, putBackOnSale, reportListing, takeDownListing, viewReportQueue } from "../use-cases/reports";
 import { leaveReview, viewShopReviews } from "../use-cases/reviews";
+import { viewHeldPayouts } from "../use-cases/held-payouts";
 import {
 	notifyListingRemoved,
 	notifyListingRestored,
 	notifyMessageDelivered,
 	notifyMessageHeld,
 } from "../use-cases/moderation-notifications";
-import { viewAccountsToReview, viewFlaggedMessages } from "../use-cases/screen-message";
+import { viewFlaggedMessages } from "../use-cases/screen-message";
 import { createMessageScreener } from "../moderation/jev";
 
 const idParam = z.object({ id: z.uuid() });
@@ -203,12 +204,9 @@ export const trustRoutes = new Hono<AppEnv>()
 		notifyInBackground(c, (mailer) => notifyMessageDelivered(c.var.db, mailer, messageId, c.env.BETTER_AUTH_URL));
 		return c.json({ released: true });
 	})
-	.get("/admin/accounts-to-review", primaryDatabase, requireUser, requireAdmin, async (c) =>
-		c.json({ accounts: await viewAccountsToReview(c.var.db, new Date()) }),
-	)
 	.get("/admin/flagged-messages", primaryDatabase, requireUser, requireAdmin, async (c) =>
 		c.json({ messages: await viewFlaggedMessages(c.var.db) }),
 	)
 	.get("/admin/held-sub-orders", primaryDatabase, requireUser, requireAdmin, async (c) =>
-		c.json({ subOrders: await listHeldSubOrders(c.var.db) }),
+		c.json({ subOrders: await viewHeldPayouts(c.var.db, new Date()) }),
 	);

@@ -120,3 +120,31 @@ export async function notifyProblemReported(
 		},
 	]);
 }
+
+export async function notifyUnshippedOrderRefunded(
+	db: Database,
+	mailer: Mailer,
+	subOrderId: string,
+	baseUrl: string,
+): Promise<void> {
+	const context = await findSubOrderContext(db, subOrderId);
+	const contacts = context ? await findOrderContacts(db, context.order.id) : undefined;
+	const part = contacts?.parts.find((candidate) => candidate.subOrder.id === subOrderId);
+	if (!contacts || !part || part.subOrder.status !== SubOrderStatus.Refunded) {
+		return;
+	}
+	const refunded = part.subOrder.itemsMinorUnits + part.subOrder.shippingMinorUnits;
+	await deliver(mailer, [
+		{
+			to: contacts.buyer.email,
+			subject: `Your order from ${part.sellerName} was refunded`,
+			text: [
+				`Hi ${contacts.buyer.name},`,
+				`${part.sellerName} can no longer send this part of your order, so we cancelled it:\n${itemList(part)}`,
+				`We refunded ${money(refunded, contacts.order.currency)} to the payment method you used. Your bank decides how soon it shows on your statement.`,
+				"You do not need to do anything. Anything else in the same order is not affected.",
+				`View your order: ${link(baseUrl, `/orders/${contacts.order.id}`)}`,
+			].join("\n\n"),
+		},
+	]);
+}

@@ -1,7 +1,9 @@
-import { ListingStatus, ReportSource, ReportStatus, SubOrderStatus } from "@auctionhouse/domain";
-import { and, asc, avg, count, desc, eq, gt, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { HeldPayoutReason, ListingStatus, ReportSource, ReportStatus, SubOrderStatus } from "@auctionhouse/domain";
+import { and, asc, avg, count, desc, eq, gt, inArray, isNotNull, isNull, or, type SQL, sql } from "drizzle-orm";
 import type { Database } from "../client";
 import type { Listing } from "./listings";
+import { payoutIsDue } from "./orders";
+import { hasActiveSuspension } from "./suspensions";
 import { conversation, listing, listingRestriction, message, order, report, review, seller, subOrder, user } from "../schema";
 
 export type Conversation = typeof conversation.$inferSelect;
@@ -174,11 +176,16 @@ export async function releaseMessage(db: Database, messageId: string, at: Date):
 export interface AccountStrikes {
 	readonly userId: string;
 	readonly name: string;
+	readonly email: string;
 	readonly heldMessages: number;
 	readonly removedListings: number;
 }
 
-export async function listAccountsWithStrikes(db: Database, since: Date, atLeast: number): Promise<AccountStrikes[]> {
+async function selectAccountStrikes(
+	db: Database,
+	since: Date,
+	matching: (strikes: SQL) => SQL | undefined,
+): Promise<AccountStrikes[]> {
 	const sinceIso = since.toISOString();
 	const heldByUser = db
 		.select({ userId: message.senderId, total: count().as("held_total") })
@@ -202,13 +209,23 @@ export async function listAccountsWithStrikes(db: Database, since: Date, atLeast
 		.as("removed_by_user");
 	const heldMessages = sql<number>`coalesce(${heldByUser.total}, 0)::int`;
 	const removedListings = sql<number>`coalesce(${removedByUser.total}, 0)::int`;
+	const strikes = sql`${heldMessages} + ${removedListings}`;
 	return db
-		.select({ userId: user.id, name: user.name, heldMessages, removedListings })
+		.select({ userId: user.id, name: user.name, email: user.email, heldMessages, removedListings })
 		.from(user)
 		.leftJoin(heldByUser, eq(heldByUser.userId, user.id))
 		.leftJoin(removedByUser, eq(removedByUser.userId, user.id))
-		.where(sql`${heldMessages} + ${removedListings} >= ${atLeast}`)
-		.orderBy(desc(sql`${heldMessages} + ${removedListings}`));
+		.where(matching(strikes))
+		.orderBy(desc(strikes), asc(user.name));
+}
+
+export function listAccountsToReview(db: Database, since: Date, atLeast: number): Promise<AccountStrikes[]> {
+	return selectAccountStrikes(db, since, (strikes) => or(sql`${strikes} >= ${atLeast}`, hasActiveSuspension(user.id)));
+}
+
+export async function findAccountStrikes(db: Database, since: Date, userId: string): Promise<AccountStrikes | undefined> {
+	const rows = await selectAccountStrikes(db, since, () => eq(user.id, userId));
+	return rows[0];
 }
 
 export async function markConversationRead(
@@ -395,9 +412,11 @@ export async function listRestrictionsForListings(
 }
 
 export async function restoreListing(db: Database, listingId: string): Promise<Listing | undefined> {
+	const sellerUserId = sql`(select ${seller.userId} from ${seller} where ${seller.id} = ${listing.sellerId})`;
+	const restoredStatus = sql<ListingStatus>`case when ${hasActiveSuspension(sellerUserId)} then ${ListingStatus.Suspended} else ${ListingStatus.Active} end`;
 	const rows = await db
 		.update(listing)
-		.set({ status: ListingStatus.Active })
+		.set({ status: restoredStatus })
 		.where(and(eq(listing.id, listingId), eq(listing.status, ListingStatus.Removed)))
 		.returning();
 	return rows[0];
@@ -429,11 +448,13 @@ export async function wasClearedByStaff(db: Database, listingId: string): Promis
 	return rows.length === 1;
 }
 
+const REMOVABLE_STATUSES = [ListingStatus.Active, ListingStatus.Draft, ListingStatus.Suspended];
+
 export async function removeListing(db: Database, listingId: string): Promise<boolean> {
 	const rows = await db
 		.update(listing)
 		.set({ status: ListingStatus.Removed })
-		.where(and(eq(listing.id, listingId), inArray(listing.status, [ListingStatus.Active, ListingStatus.Draft])))
+		.where(and(eq(listing.id, listingId), inArray(listing.status, REMOVABLE_STATUSES)))
 		.returning({ id: listing.id });
 	return rows.length === 1;
 }
@@ -445,11 +466,15 @@ export interface HeldSubOrder {
 	readonly buyerName: string;
 	readonly amountMinorUnits: number;
 	readonly currency: string;
+	readonly reason: HeldPayoutReason;
 	readonly problemDescription: string | null;
 	readonly problemReportedAt: Date | null;
+	readonly deliveredAt: Date | null;
 }
 
-export async function listHeldSubOrders(db: Database): Promise<HeldSubOrder[]> {
+export async function listHeldSubOrders(db: Database, deliveredBefore: Date): Promise<HeldSubOrder[]> {
+	const problemReported = eq(subOrder.status, SubOrderStatus.ProblemReported);
+	const reason = sql<HeldPayoutReason>`case when ${problemReported} then ${HeldPayoutReason.ProblemReported} else ${HeldPayoutReason.SellerSuspended} end`;
 	return db
 		.select({
 			subOrderId: subOrder.id,
@@ -458,15 +483,17 @@ export async function listHeldSubOrders(db: Database): Promise<HeldSubOrder[]> {
 			buyerName: user.name,
 			amountMinorUnits: sql<number>`${subOrder.itemsMinorUnits} + ${subOrder.shippingMinorUnits}`,
 			currency: order.currency,
+			reason,
 			problemDescription: subOrder.problemDescription,
 			problemReportedAt: subOrder.problemReportedAt,
+			deliveredAt: subOrder.deliveredAt,
 		})
 		.from(subOrder)
 		.innerJoin(order, eq(order.id, subOrder.orderId))
 		.innerJoin(seller, eq(seller.id, subOrder.sellerId))
 		.innerJoin(user, eq(user.id, order.buyerId))
-		.where(eq(subOrder.status, SubOrderStatus.ProblemReported))
-		.orderBy(asc(subOrder.problemReportedAt));
+		.where(or(problemReported, and(payoutIsDue(deliveredBefore), hasActiveSuspension(seller.userId))))
+		.orderBy(asc(sql`coalesce(${subOrder.problemReportedAt}, ${subOrder.deliveredAt})`));
 }
 
 export interface ListingNotice {

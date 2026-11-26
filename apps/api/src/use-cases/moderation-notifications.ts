@@ -1,4 +1,12 @@
-import { type Database, findListingNotice, findMessageNotice, type ListingNotice } from "@auctionhouse/db";
+import {
+	type AccountContact,
+	type Database,
+	findAccountById,
+	findActiveSuspension,
+	findListingNotice,
+	findMessageNotice,
+	type ListingNotice,
+} from "@auctionhouse/db";
 import { MessageConcern } from "@auctionhouse/domain";
 import { deliver, link } from "./notifications";
 import type { EmailMessage, Mailer } from "./ports";
@@ -8,6 +16,7 @@ const CONCERN_SEPARATOR = ",";
 const SELLING_PATH = "/sell";
 const RULES_PATH = "/prohibited-items";
 const MESSAGE_RULES_PATH = "/prohibited-items#how-messages-are-screened";
+const SIGN_IN_PATH = "/sign-in";
 const UNSPECIFIED_REASON = "No reason was recorded.";
 
 const CONCERN_DESCRIPTION: Record<MessageConcern, string> = {
@@ -17,6 +26,8 @@ const CONCERN_DESCRIPTION: Record<MessageConcern, string> = {
 	[MessageConcern.Sexual]: "sexual content",
 };
 const UNNAMED_CONCERN = "something our messaging rules do not allow";
+
+const dateFormatter = new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" });
 
 function email(to: string, subject: string, paragraphs: readonly string[]): EmailMessage {
 	return { to, subject, text: paragraphs.join(PARAGRAPH_BREAK) };
@@ -128,6 +139,55 @@ export async function notifyMessageDelivered(
 			`A member of our team reviewed the message you sent about "${notice.listingTitle}" and delivered it. The other person can now read it.`,
 			"You do not need to do anything.",
 			`See the conversation: ${link(baseUrl, `/messages/${notice.conversationId}`)}`,
+		]),
+	]);
+}
+
+function suspendedEmail(account: AccountContact, statementOfReasons: string, suspendedAt: Date): EmailMessage {
+	return email(account.email, "Your Krimsy account has been suspended", [
+		`Hi ${account.name},`,
+		`Your Krimsy account was suspended on ${dateFormatter.format(suspendedAt)}.`,
+		`Reason: ${statementOfReasons}`,
+		[
+			"While the account is suspended:",
+			"- You cannot sign in, list or edit items, send messages or buy.",
+			"- Your listings are hidden from buyers.",
+			"- Orders buyers have paid for that you have not shipped are cancelled and refunded to the buyers.",
+			"- Orders you have already shipped carry on. Payment for them is held until a member of our team reviews it.",
+		].join("\n"),
+		"If you think this is a mistake, reply to this email and say why. A member of our team will read it.",
+	]);
+}
+
+export async function notifyAccountSuspended(db: Database, mailer: Mailer, userId: string): Promise<void> {
+	const [account, suspension] = await Promise.all([findAccountById(db, userId), findActiveSuspension(db, userId)]);
+	if (account && suspension) {
+		await deliver(mailer, [suspendedEmail(account, suspension.statementOfReasons, suspension.createdAt)]);
+	}
+}
+
+export async function notifySuspensionLifted(
+	db: Database,
+	mailer: Mailer,
+	userId: string,
+	baseUrl: string,
+): Promise<void> {
+	const account = await findAccountById(db, userId);
+	if (!account) {
+		return;
+	}
+	await deliver(mailer, [
+		email(account.email, "Your Krimsy account suspension has been lifted", [
+			`Hi ${account.name},`,
+			"A member of our team reviewed your Krimsy account and lifted the suspension.",
+			[
+				"What this means:",
+				"- You can sign in again with the same email address and password.",
+				"- Listings that were on sale when the account was suspended are back on sale. Listings removed for another reason stay removed.",
+				"- Payments still on hold for delivered orders are paid out on the usual schedule.",
+				"- Orders that were cancelled and refunded during the suspension stay refunded.",
+			].join("\n"),
+			`Sign in: ${link(baseUrl, SIGN_IN_PATH)}`,
 		]),
 	]);
 }

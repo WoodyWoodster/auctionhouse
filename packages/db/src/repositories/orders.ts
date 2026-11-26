@@ -8,7 +8,7 @@ import {
 	type ShippingAddress,
 	SubOrderStatus,
 } from "@auctionhouse/domain";
-import { and, count, desc, like, eq, gte, inArray, isNotNull, isNull, lte, ne, notInArray, or, sum } from "drizzle-orm";
+import { and, count, desc, like, eq, gte, inArray, isNotNull, isNull, lte, ne, not, notInArray, or, type SQL, sum } from "drizzle-orm";
 import type { Database } from "../client";
 import {
 	ledgerEntry,
@@ -21,6 +21,7 @@ import {
 	taxThreshold,
 	user,
 } from "../schema";
+import { hasActiveSuspension } from "./suspensions";
 
 export type Order = typeof order.$inferSelect;
 export type SubOrder = typeof subOrder.$inferSelect;
@@ -410,20 +411,25 @@ export async function markOrderFullyRefunded(db: Database, orderId: string): Pro
 		.where(and(eq(order.id, orderId), isNull(order.fullyRefundedAt)));
 }
 
+export function payoutIsDue(deliveredBefore: Date): SQL | undefined {
+	return and(
+		eq(subOrder.status, SubOrderStatus.Delivered),
+		isNull(order.fullyRefundedAt),
+		or(isNull(order.disputeStatus), eq(order.disputeStatus, DisputeStatus.Won)),
+		or(eq(subOrder.deliverySource, DeliverySource.Buyer), lte(subOrder.deliveredAt, deliveredBefore)),
+	);
+}
+
 export async function listSubOrdersDueForPayout(db: Database, deliveredBefore: Date): Promise<string[]> {
 	const rows = await db
 		.select({ id: subOrder.id })
 		.from(subOrder)
 		.innerJoin(order, eq(order.id, subOrder.orderId))
+		.innerJoin(seller, eq(seller.id, subOrder.sellerId))
 		.where(
 			or(
 				eq(subOrder.status, SubOrderStatus.PayingOut),
-				and(
-					eq(subOrder.status, SubOrderStatus.Delivered),
-					isNull(order.fullyRefundedAt),
-					or(isNull(order.disputeStatus), eq(order.disputeStatus, DisputeStatus.Won)),
-					or(eq(subOrder.deliverySource, DeliverySource.Buyer), lte(subOrder.deliveredAt, deliveredBefore)),
-				),
+				and(payoutIsDue(deliveredBefore), not(hasActiveSuspension(seller.userId))),
 			),
 		);
 	return rows.map((row) => row.id);

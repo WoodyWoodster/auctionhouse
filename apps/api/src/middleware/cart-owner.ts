@@ -5,7 +5,7 @@ import { createMiddleware } from "hono/factory";
 import { z } from "zod";
 import type { AppEnv } from "../context";
 import { returningGuestCart, userCart } from "../use-cases/cart-owner";
-import { findSessionUser } from "./session";
+import { findSessionUser, refuseSuspended } from "./session";
 
 export const GUEST_CART_COOKIE = "krimsy_guest_cart";
 
@@ -52,6 +52,7 @@ export function forgetGuest(c: Context<AppEnv>): void {
 export const identifyCartOwner = createMiddleware<AppEnv>(async (c, next) => {
 	const user = await findSessionUser(c);
 	if (user) {
+		await refuseSuspended(c, user.id);
 		c.set("cartOwner", userCart(user.id));
 		return next();
 	}
