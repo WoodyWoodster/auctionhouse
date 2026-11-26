@@ -1,4 +1,4 @@
-import { CheckoutReturn, FunnelEvent } from "@auctionhouse/domain";
+import { CheckoutReturn, Currency, FunnelEvent } from "@auctionhouse/domain";
 import { zValidator } from "@hono/zod-validator";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -13,7 +13,9 @@ import { imagePath } from "../use-cases/add-listing-image";
 import { addToCart, checkOutCart, removeFromCart, viewCart } from "../use-cases/cart";
 
 const itemBody = z.object({ listingId: z.uuid() });
-const cartCheckoutBody = z.object({ returnTo: z.enum(CheckoutReturn).default(CheckoutReturn.Web) }).default({ returnTo: CheckoutReturn.Web });
+const cartCheckoutBody = z
+	.object({ returnTo: z.enum(CheckoutReturn).default(CheckoutReturn.Web), currency: z.enum(Currency).optional() })
+	.default({ returnTo: CheckoutReturn.Web });
 const itemParam = z.object({ listingId: z.uuid() });
 
 async function cartResponse(c: { var: AppEnv["Variables"]; env: Env }) {
@@ -50,6 +52,7 @@ export const cartRoutes = new Hono<AppEnv>()
 		const returnUrl = orderReturnUrl(c.env.BETTER_AUTH_URL, c.req.valid("json").returnTo);
 		const started = await checkOutCart(c.var.db, c.env.CART, c.env.LISTING, createStripeGateway(createStripe(c.env)), {
 			buyerId: c.var.user.id,
+			currency: c.req.valid("json").currency,
 			successUrl: returnUrl,
 			cancelUrl: returnUrl,
 		});

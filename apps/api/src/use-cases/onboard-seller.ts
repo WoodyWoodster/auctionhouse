@@ -1,4 +1,10 @@
-import { attachStripeAccount, type Database, findSellerByUserId, setTransfersActive } from "@auctionhouse/db";
+import {
+	attachStripeAccount,
+	type Database,
+	findRegionConfig,
+	findSellerByUserId,
+	setTransfersActive,
+} from "@auctionhouse/db";
 import { UseCaseError, UseCaseErrorCode } from "./errors";
 import type { PaymentsGateway } from "./ports";
 
@@ -21,10 +27,16 @@ export async function startSellerOnboarding(
 
 	let stripeAccountId = seller.stripeAccountId;
 	if (!stripeAccountId) {
+		const region = await findRegionConfig(db, seller.region);
+		if (!region?.enabled) {
+			throw new UseCaseError(UseCaseErrorCode.RegionUnavailable);
+		}
 		stripeAccountId = await payments.createSellerAccount({
 			sellerId: seller.id,
 			email: input.email,
 			displayName: seller.displayName,
+			country: region.sellerCountry,
+			currency: region.currency,
 		});
 		await attachStripeAccount(db, seller.id, stripeAccountId);
 	}

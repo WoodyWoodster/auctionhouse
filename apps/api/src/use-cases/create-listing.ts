@@ -1,12 +1,13 @@
 import {
 	type Database,
+	findRegionConfig,
 	findSellerByUserId,
 	findShippingProfile,
 	insertDraftListing,
 	type Listing,
 	loadCatalogue,
 } from "@auctionhouse/db";
-import { attributesForCategory, Currency, validateAttributes } from "@auctionhouse/domain";
+import { attributesForCategory, validateAttributes } from "@auctionhouse/domain";
 import { UseCaseError, UseCaseErrorCode } from "./errors";
 
 export type ListingShipping = { readonly profileId: string } | { readonly minorUnits: number };
@@ -43,6 +44,11 @@ export async function createListing(db: Database, input: CreateListingInput, now
 	const seller = await findSellerByUserId(db, input.userId);
 	if (!seller) {
 		throw new UseCaseError(UseCaseErrorCode.SellerRequired);
+	}
+
+	const region = await findRegionConfig(db, seller.region);
+	if (!region) {
+		throw new UseCaseError(UseCaseErrorCode.RegionUnavailable);
 	}
 
 	const catalogue = await loadCatalogue(db);
@@ -82,7 +88,7 @@ export async function createListing(db: Database, input: CreateListingInput, now
 		conditionGrade: grade.id,
 		attributes: attributes.values,
 		declarationAcceptedAt: vertical.declaration === null ? null : now,
-		currency: Currency.USD,
+		currency: region.currency,
 		priceMinorUnits: input.priceMinorUnits,
 		...shipping,
 		quantity: input.quantity,

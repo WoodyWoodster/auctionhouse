@@ -2,8 +2,6 @@ import type { ProviderTransaction, ShippingAddress } from "@auctionhouse/domain"
 import type Stripe from "stripe";
 import type { PaymentsGateway } from "../use-cases/ports";
 
-const SELLER_COUNTRY = "us";
-const SELLER_CURRENCY = "usd";
 const CAPABILITY_ACTIVE = "active";
 const RECIPIENT_CONFIGURATION = "configuration.recipient";
 const CHECKOUT_INTEGRATION_IDENTIFIER = "auctionhouse_checkout_qzkvhwtp";
@@ -12,6 +10,7 @@ const LATEST_CHARGE = "payment_intent.latest_charge";
 const MILLISECONDS_PER_SECOND = 1000;
 const BALANCE_PAGE_SIZE = 100;
 
+type SellerCountry = NonNullable<NonNullable<Stripe.V2.Core.AccountCreateParams["identity"]>["country"]>;
 type ShipToCountry = Stripe.Checkout.SessionCreateParams.ShippingAddressCollection.AllowedCountry;
 type CollectedShipping = Stripe.Checkout.Session.CollectedInformation.ShippingDetails;
 
@@ -33,15 +32,15 @@ function readShippingAddress(details: CollectedShipping | null): ShippingAddress
 
 export function createStripeGateway(stripe: Stripe): PaymentsGateway {
 	return {
-		async createSellerAccount({ sellerId, email, displayName }) {
+		async createSellerAccount({ sellerId, email, displayName, country, currency }) {
 			const account = await stripe.v2.core.accounts.create(
 				{
 					contact_email: email,
 					display_name: displayName,
 					dashboard: "express",
-					identity: { country: SELLER_COUNTRY },
+					identity: { country: country.toLowerCase() as SellerCountry },
 					defaults: {
-						currency: SELLER_CURRENCY,
+						currency,
 						responsibilities: { fees_collector: "application", losses_collector: "application" },
 					},
 					configuration: {

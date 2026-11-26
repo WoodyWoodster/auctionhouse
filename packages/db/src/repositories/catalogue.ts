@@ -1,6 +1,7 @@
 import { asc, eq } from "drizzle-orm";
 import type { Database } from "../client";
-import { attributeDefinition, category, conditionGrade, feeRule, vertical } from "../schema";
+import type { Region } from "@auctionhouse/domain";
+import { attributeDefinition, category, conditionGrade, feeRule, regionConfig, vertical } from "../schema";
 
 export type Vertical = typeof vertical.$inferSelect;
 export type Category = typeof category.$inferSelect;
@@ -39,4 +40,19 @@ export type FeeRuleRow = typeof feeRule.$inferSelect;
 
 export async function listFeeRules(db: Database): Promise<FeeRuleRow[]> {
 	return db.select().from(feeRule);
+}
+
+export type RegionConfig = typeof regionConfig.$inferSelect;
+
+export async function listRegionConfigs(db: Database): Promise<RegionConfig[]> {
+	return db.select().from(regionConfig);
+}
+
+export async function findRegionConfig(db: Database, region: Region): Promise<RegionConfig | undefined> {
+	const rows = await db.select().from(regionConfig).where(eq(regionConfig.region, region)).limit(1);
+	return rows[0];
+}
+
+export async function setRegionEnabled(db: Database, region: Region, enabled: boolean): Promise<void> {
+	await db.update(regionConfig).set({ enabled }).where(eq(regionConfig.region, region));
 }

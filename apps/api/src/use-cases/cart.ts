@@ -7,7 +7,7 @@ import {
 	type Listing,
 	listListingImages,
 } from "@auctionhouse/db";
-import { ListingStatus } from "@auctionhouse/domain";
+import { Currency, ListingStatus } from "@auctionhouse/domain";
 import { CartAddOutcome } from "../durable-objects/cart-do";
 import { UseCaseError, UseCaseErrorCode } from "./errors";
 import type { PaymentsGateway } from "./ports";
@@ -26,16 +26,25 @@ export interface CartItem {
 export interface CartSellerGroup {
 	readonly sellerId: string;
 	readonly sellerName: string;
+	readonly currency: Currency;
 	readonly items: readonly CartItem[];
 	readonly itemsMinorUnits: number;
 	readonly shippingMinorUnits: number;
 }
 
+export interface CartPayment {
+	readonly currency: Currency;
+	readonly purchasableCount: number;
+	readonly totalMinorUnits: number;
+}
+
 export interface CartView {
 	readonly groups: readonly CartSellerGroup[];
 	readonly itemCount: number;
+	readonly currency: Currency | null;
 	readonly purchasableCount: number;
 	readonly totalMinorUnits: number;
+	readonly payments: readonly CartPayment[];
 }
 
 function cartOf(carts: Carts, userId: string) {
@@ -99,17 +108,41 @@ export async function viewCart(db: Database, carts: Carts, stock: Listings, user
 		groups.push({
 			sellerId: seller.id,
 			sellerName: seller.displayName,
+			currency: items[0]?.listing.currency ?? Currency.USD,
 			items,
 			itemsMinorUnits: purchasable.reduce((sum, item) => sum + item.listing.priceMinorUnits, 0),
 			shippingMinorUnits: purchasable.reduce((sum, item) => sum + item.listing.shippingMinorUnits, 0),
 		});
 	}
 
+	const payments: CartPayment[] = [];
+	for (const group of groups) {
+		const purchasableCount = group.items.filter((item) => item.purchasable).length;
+		if (purchasableCount === 0) {
+			continue;
+		}
+		const existing = payments.findIndex((payment) => payment.currency === group.currency);
+		const previous = payments[existing];
+		const payment = {
+			currency: group.currency,
+			purchasableCount: (previous?.purchasableCount ?? 0) + purchasableCount,
+			totalMinorUnits: (previous?.totalMinorUnits ?? 0) + group.itemsMinorUnits + group.shippingMinorUnits,
+		};
+		if (existing === -1) {
+			payments.push(payment);
+		} else {
+			payments[existing] = payment;
+		}
+	}
+	const first = payments[0];
+
 	return {
 		groups,
 		itemCount: groups.reduce((sum, group) => sum + group.items.length, 0),
-		purchasableCount: groups.reduce((sum, group) => sum + group.items.filter((item) => item.purchasable).length, 0),
-		totalMinorUnits: groups.reduce((sum, group) => sum + group.itemsMinorUnits + group.shippingMinorUnits, 0),
+		currency: first?.currency ?? null,
+		purchasableCount: first?.purchasableCount ?? 0,
+		totalMinorUnits: first?.totalMinorUnits ?? 0,
+		payments,
 	};
 }
 
@@ -120,13 +153,15 @@ export async function checkOutCart(
 	payments: PaymentsGateway,
 	input: {
 		readonly buyerId: string;
+		readonly currency?: Currency | undefined;
 		readonly successUrl: (orderId: string) => string;
 		readonly cancelUrl: (orderId: string) => string;
 	},
 ): Promise<StartedCheckout> {
 	const view = await viewCart(db, carts, listings, input.buyerId);
-	const listingIds = view.groups.flatMap((group) =>
-		group.items.filter((item) => item.purchasable).map((item) => item.listing.id),
-	);
+	const currency = input.currency ?? view.currency;
+	const listingIds = view.groups
+		.filter((group) => group.currency === currency)
+		.flatMap((group) => group.items.filter((item) => item.purchasable).map((item) => item.listing.id));
 	return startCheckout(db, listings, payments, { ...input, listingIds });
 }

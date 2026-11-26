@@ -1,4 +1,4 @@
-import { AttributeType, FunnelEvent, ListingCondition, Region } from "@auctionhouse/domain";
+import { AttributeType, Currency, FunnelEvent, ListingCondition, Region } from "@auctionhouse/domain";
 import { sql } from "drizzle-orm";
 import {
 	type AnyPgColumn,
@@ -140,5 +140,20 @@ export const funnelDaily = pgTable(
 	(table) => [
 		primaryKey({ columns: [table.day, table.event, table.verticalId] }),
 		check("funnel_daily_event_valid", oneOf("event", FunnelEvent)),
+	],
+);
+
+export const regionConfig = pgTable(
+	"region_config",
+	{
+		region: text("region").$type<Region>().primaryKey(),
+		enabled: boolean("enabled").default(false).notNull(),
+		currency: text("currency").$type<Currency>().notNull(),
+		sellerCountry: text("seller_country").notNull(),
+		shipToCountries: jsonb("ship_to_countries").$type<string[]>().notNull(),
+	},
+	(table) => [
+		check("region_config_region_valid", oneOf("region", Region)),
+		check("region_config_currency_valid", oneOf("currency", Currency)),
 	],
 );

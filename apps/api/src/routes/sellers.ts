@@ -4,7 +4,7 @@ import {
 	listRestrictionsForListings,
 	listSubOrdersForSeller,
 } from "@auctionhouse/db";
-import { ListingStatus, TraderStatus } from "@auctionhouse/domain";
+import { ListingStatus, Region, TraderStatus } from "@auctionhouse/domain";
 import { zValidator } from "@hono/zod-validator";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -25,6 +25,7 @@ const ONBOARDING_REFRESH_PATH = "/sell/onboarding";
 const registerBody = z.object({
 	displayName: z.string().trim().min(2).max(60),
 	traderStatus: z.enum(TraderStatus),
+	region: z.enum(Region).default(Region.US),
 });
 
 const shippingPrice = z.number().int().min(0).max(MAX_PRICE_MINOR_UNITS);

@@ -36,6 +36,23 @@ async function createDraft(client: TestClient): Promise<ListingBody["listing"]> 
 	return (await response.json<ListingBody>()).listing;
 }
 
+describe("regions", () => {
+	it("lists only the regions that are open, and refuses a shop in one that is not", async () => {
+		const response = await anonymous("/api/regions");
+		const { regions } = await response.json<{ regions: { region: string; currency: string }[] }>();
+		expect(regions).toContainEqual({ region: "US", currency: "usd", shipToCountries: ["US"] });
+		expect(regions.some((region) => region.region === "EU")).toBe(false);
+
+		const client = await signUp("Eu");
+		const refused = await client.request("/api/sellers", {
+			method: "POST",
+			body: { displayName: "Atelier Nord", traderStatus: TraderStatus.Trader, region: "EU" },
+		});
+		expect(refused.status).toBe(409);
+		expect(await refused.json()).toEqual({ error: "region_unavailable" });
+	});
+});
+
 describe("unknown API paths", () => {
 	it("answers not found without requiring sign-in or touching the database", async () => {
 		expect((await anonymous("/api/health/database")).status).toBe(404);

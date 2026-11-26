@@ -1,4 +1,12 @@
-import { type Database, findListingById, findOrderDetails, listLedgerEntries, schema, withDatabase } from "@auctionhouse/db";
+import {
+	type Database,
+	findListingById,
+	findOrderDetails,
+	listLedgerEntries,
+	schema,
+	setRegionEnabled,
+	withDatabase,
+} from "@auctionhouse/db";
 import {
 	Currency,
 	LedgerEntryType,
@@ -29,14 +37,14 @@ async function newUser(db: Database): Promise<string> {
 	return id;
 }
 
-async function newSeller(db: Database, displayName: string) {
+async function newSeller(db: Database, displayName: string, region: Region = Region.US) {
 	const userId = await newUser(db);
 	const rows = await db
 		.insert(schema.seller)
 		.values({
 			userId,
 			displayName,
-			region: Region.US,
+			region,
 			traderStatus: TraderStatus.Private,
 			stripeAccountId: `acct_fake_${userId}`,
 			transfersActive: true,
@@ -47,7 +55,14 @@ async function newSeller(db: Database, displayName: string) {
 	return { userId, sellerId: seller.id };
 }
 
-async function newListing(db: Database, sellerId: string, title: string, price: number, shipping: number) {
+async function newListing(
+	db: Database,
+	sellerId: string,
+	title: string,
+	price: number,
+	shipping: number,
+	currency: Currency = Currency.USD,
+) {
 	const rows = await db
 		.insert(schema.listing)
 		.values({
@@ -57,7 +72,7 @@ async function newListing(db: Database, sellerId: string, title: string, price: 
 			condition: ListingCondition.Used,
 			...CERAMICS_ROW,
 			status: ListingStatus.Active,
-			currency: Currency.USD,
+			currency,
 			priceMinorUnits: price,
 			shippingMinorUnits: shipping,
 			quantity: 1,
@@ -283,6 +298,43 @@ describe("universal cart", () => {
 			const details = await findOrderDetails(db, started.orderId);
 			expect(details?.subOrders).toHaveLength(1);
 			expect(details?.subOrders[0]).toMatchObject({ commissionMinorUnits: 710, sellerTransferMinorUnits: 12290 });
+		});
+	});
+
+	it("pays once per currency when the cart mixes sellers from two regions", async () => {
+		await withDatabase(env.DB.connectionString, async (db) => {
+			await setRegionEnabled(db, Region.UK, true);
+			const potter = await newSeller(db, "Kiln and Clay");
+			const londoner = await newSeller(db, "Camden Threads", Region.UK);
+			const mug = await newListing(db, potter.sellerId, "Stoneware mug", 3200, 600);
+			const coat = await newListing(db, londoner.sellerId, "Wool overcoat", 9000, 500, Currency.GBP);
+			const buyer = await newUser(db);
+			const payments = fakePayments();
+			await addToCart(db, env.CART, env.LISTING, buyer, mug);
+			await addToCart(db, env.CART, env.LISTING, buyer, coat);
+
+			const cart = await viewCart(db, env.CART, env.LISTING, buyer);
+			expect(cart.payments).toEqual([
+				{ currency: Currency.USD, purchasableCount: 1, totalMinorUnits: 3800 },
+				{ currency: Currency.GBP, purchasableCount: 1, totalMinorUnits: 9500 },
+			]);
+			expect(cart).toMatchObject({ currency: Currency.USD, totalMinorUnits: 3800 });
+
+			const pounds = await checkOutCart(db, env.CART, env.LISTING, payments, {
+				buyerId: buyer,
+				currency: Currency.GBP,
+				...urls,
+			});
+			expect(payments.checkouts[0]).toMatchObject({ currency: Currency.GBP, shipToCountries: ["GB"] });
+			expect((await findOrderDetails(db, pounds.orderId))?.order).toMatchObject({
+				currency: Currency.GBP,
+				totalMinorUnits: 9500,
+			});
+
+			const dollars = await checkOutCart(db, env.CART, env.LISTING, payments, { buyerId: buyer, ...urls });
+			expect((await findOrderDetails(db, dollars.orderId))?.order.currency).toBe(Currency.USD);
+			expect(payments.checkouts[1]?.shipToCountries).toEqual(["US"]);
+			await setRegionEnabled(db, Region.UK, false);
 		});
 	});
 

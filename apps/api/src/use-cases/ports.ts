@@ -4,6 +4,8 @@ export interface SellerAccountRequest {
 	readonly sellerId: string;
 	readonly email: string;
 	readonly displayName: string;
+	readonly country: string;
+	readonly currency: Currency;
 }
 
 export interface OnboardingLinkRequest {

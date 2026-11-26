@@ -6,6 +6,7 @@ import {
 	findSellersByIds,
 	insertPendingOrder,
 	listFeeRules,
+	listRegionConfigs,
 	type Listing,
 	listPendingCheckouts,
 	type NewSubOrder,
@@ -20,7 +21,6 @@ import {
 	MAX_CART_LINES,
 	MAX_PENDING_CHECKOUTS_PER_BUYER,
 	resolveFeeRule,
-	SHIP_TO_COUNTRIES_BY_REGION,
 	splitSubOrder,
 } from "@auctionhouse/domain";
 import { UseCaseError, UseCaseErrorCode } from "./errors";
@@ -50,8 +50,11 @@ function shippingLineName(sellerName: string): string {
 	return `Shipping from ${sellerName}`;
 }
 
-function shipToCountries(sellers: readonly Seller[]): string[] {
-	const perSeller = sellers.map((seller) => SHIP_TO_COUNTRIES_BY_REGION[seller.region] as readonly string[]);
+async function shipToCountries(db: Database, sellers: readonly Seller[]): Promise<string[]> {
+	const regions = await listRegionConfigs(db);
+	const perSeller = sellers.map(
+		(seller) => regions.find((region) => region.region === seller.region && region.enabled)?.shipToCountries ?? [],
+	);
 	const shared = (perSeller[0] ?? []).filter((country) => perSeller.every((countries) => countries.includes(country)));
 	if (shared.length === 0) {
 		throw new UseCaseError(UseCaseErrorCode.ListingUnavailable);
@@ -193,7 +196,7 @@ export async function startCheckout(
 			attempt: FIRST_ATTEMPT,
 			currency,
 			lines: checkoutLines,
-			shipToCountries: shipToCountries(sellers),
+			shipToCountries: await shipToCountries(db, sellers),
 			expiresAt: new Date(Date.now() + CHECKOUT_SESSION_TTL_MS),
 			successUrl: input.successUrl(orderId),
 			cancelUrl: input.cancelUrl(orderId),
