@@ -1,6 +1,7 @@
 import { attachStripeAccount, schema, setTransfersActive, withDatabase } from "@auctionhouse/db";
 import {
 	Currency,
+	ListingStatus,
 	MessageConcern,
 	OrderStatus,
 	ReportReason,
@@ -15,7 +16,7 @@ import { png } from "./fixtures";
 import { createMessageScreener, judgeMessage, readScores } from "../src/moderation/jev";
 import { sendMessage } from "../src/use-cases/messaging";
 import { anonymous, signUp, type TestClient } from "./helpers";
-import { reportsAbout } from "./reports";
+import { reportsAbout, staffQueueEntriesAbout } from "./reports";
 
 const pedal = {
 	title: "Tape echo pedal",
@@ -199,6 +200,9 @@ describe("reports and takedowns", () => {
 			reason: ReportReason.Counterfeit,
 			details: "The logo is wrong for this year.",
 		});
+		expect(await staffQueueEntriesAbout(seller.listingId, ReportStatus.Open)).toMatchObject([
+			{ report: { id: queued?.id }, listingTitle: pedal.title, listingStatus: ListingStatus.Active, sellerName: "Cal's gear" },
+		]);
 
 		const statement = "Removed as a suspected counterfeit under the prohibited items policy.";
 		const short = await asAdmin(staff, `/api/admin/reports/${queued?.id}/takedown`, {
@@ -225,6 +229,10 @@ describe("reports and takedowns", () => {
 		expect(again.status).toBe(409);
 		expect(await reportsAbout(seller.listingId)).toMatchObject([
 			{ status: ReportStatus.ActionTaken, resolutionNote: statement },
+		]);
+		expect(await staffQueueEntriesAbout(seller.listingId, ReportStatus.Open)).toEqual([]);
+		expect(await staffQueueEntriesAbout(seller.listingId, ReportStatus.ActionTaken)).toMatchObject([
+			{ report: { id: queued?.id }, listingTitle: pedal.title, listingStatus: ListingStatus.Removed },
 		]);
 	});
 
