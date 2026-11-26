@@ -179,6 +179,8 @@ describe("listings", () => {
 		const browse = await anonymous(`/api/listings?q=${encodeURIComponent(mug.title)}`);
 		const shown = (await browse.json<{ listings: { id: string }[] }>()).listings.map((listing) => listing.id);
 		expect(shown).not.toContain(draft.id);
+		const stock = await env.LISTING.get(env.LISTING.idFromName(draft.id)).status();
+		expect(stock.available).toBe(0);
 
 		const again = await client.request(`/api/listings/${draft.id}/withdraw`, { method: "POST" });
 		expect(again.status).toBe(409);

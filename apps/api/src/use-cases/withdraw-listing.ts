@@ -3,6 +3,7 @@ import { UseCaseError, UseCaseErrorCode } from "./errors";
 
 export async function withdrawListing(
 	db: Database,
+	stock: Env["LISTING"],
 	input: { readonly userId: string; readonly listingId: string },
 ): Promise<void> {
 	const seller = await findSellerByUserId(db, input.userId);
@@ -16,4 +17,5 @@ export async function withdrawListing(
 	if (!(await removeListing(db, listing.id))) {
 		throw new UseCaseError(UseCaseErrorCode.ListingNotOnSale);
 	}
+	await stock.get(stock.idFromName(listing.id)).setQuantity(0);
 }

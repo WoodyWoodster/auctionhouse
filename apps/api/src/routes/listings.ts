@@ -152,6 +152,6 @@ export const listingRoutes = new Hono<AppEnv>()
 		return c.json({ published: true });
 	})
 	.post("/:id/withdraw", primaryDatabase, requireUser, zValidator("param", listingParam), async (c) => {
-		await withdrawListing(c.var.db, { userId: c.var.user.id, listingId: c.req.valid("param").id });
+		await withdrawListing(c.var.db, c.env.LISTING, { userId: c.var.user.id, listingId: c.req.valid("param").id });
 		return c.json({ withdrawn: true });
 	});
