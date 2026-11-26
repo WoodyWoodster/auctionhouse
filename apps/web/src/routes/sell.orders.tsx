@@ -3,6 +3,7 @@ import { Link, createFileRoute } from '@tanstack/react-router'
 import { PackageIcon, StoreIcon } from 'lucide-react'
 import { SaleCard } from '#/components/sell/SaleCard'
 import { awaitsShipping } from '#/components/sell/sale-summary'
+import { SellerDebtNotice } from '#/components/sell/SellerDebtNotice'
 import { SellerPageHeader } from '#/components/sell/SellerPageHeader'
 import { SellerShell } from '#/components/sell/SellerShell'
 import { EmptyState } from '#/components/site/EmptyState'
@@ -58,7 +59,7 @@ function SaleGroup({ headingId, heading, sales }: SaleGroupProps) {
 }
 
 function SalesPage() {
-  const { isSeller, sales } = Route.useLoaderData()
+  const { isSeller, debts, sales } = Route.useLoaderData()
 
   if (!isSeller) {
     return (
@@ -91,6 +92,7 @@ function SalesPage() {
           sales.length === 0 ? undefined : toShipSummary(toShip.length)
         }
       />
+      <SellerDebtNotice debts={debts} />
       {sales.length === 0 ? (
         <EmptyState
           icon={PackageIcon}

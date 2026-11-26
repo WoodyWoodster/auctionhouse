@@ -55,6 +55,8 @@ import type {
   ReviewSummary,
   Sale,
   Seller,
+  SellerDebt,
+  SellerInDebt,
   SellerListing,
   ShippingProfile,
   Shop,
@@ -265,7 +267,15 @@ function readCartGroup(value: unknown): CartGroup {
   }
 }
 
-function readSeller(value: unknown): Seller {
+function readSellerDebt(value: unknown): SellerDebt {
+  const source = fields(value, 'debt')
+  return {
+    currency: oneOf(Currency, source, 'currency'),
+    owedMinorUnits: integer(source, 'owedMinorUnits'),
+  }
+}
+
+function readSeller(value: unknown, debts: SellerDebt[]): Seller {
   const source = fields(value, 'seller')
   return {
     id: text(source, 'id'),
@@ -273,6 +283,7 @@ function readSeller(value: unknown): Seller {
     traderStatus: oneOf(TraderStatus, source, 'traderStatus'),
     hasStartedPayoutSetup: optionalText(source, 'stripeAccountId') !== null,
     payoutsActive: flag(source, 'transfersActive'),
+    debts,
   }
 }
 
@@ -675,6 +686,20 @@ export function readTaxJurisdictionsBody(body: unknown): TaxJurisdiction[] {
   return list(fields(body, 'body'), 'jurisdictions', readTaxJurisdiction)
 }
 
+function readSellerInDebt(value: unknown): SellerInDebt {
+  const source = fields(value, 'debt')
+  return {
+    ...readSellerDebt(value),
+    sellerId: text(source, 'sellerId'),
+    sellerName: text(source, 'sellerName'),
+    lastChangedAt: optionalText(source, 'lastChangedAt'),
+  }
+}
+
+export function readSellersInDebtBody(body: unknown): SellerInDebt[] {
+  return list(fields(body, 'body'), 'debts', readSellerInDebt)
+}
+
 function readLedgerDrift(value: unknown): LedgerDrift {
   const source = fields(value, 'drift')
   return {
@@ -724,8 +749,10 @@ export function readListingImageBody(body: unknown): ListingImage {
 }
 
 export function readSellerBody(body: unknown): Seller | null {
-  const { seller } = fields(body, 'body')
-  return seller === null ? null : readSeller(seller)
+  const source = fields(body, 'body')
+  return source.seller === null
+    ? null
+    : readSeller(source.seller, list(source, 'debts', readSellerDebt))
 }
 
 export function readOrdersBody(body: unknown): Order[] {

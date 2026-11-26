@@ -45,7 +45,11 @@ export const getSellerSales = createServerFn({ method: 'GET' }).handler(
     }
     return {
       signedIn: true,
-      value: { isSeller: seller.value !== null, sales: sales.value },
+      value: {
+        isSeller: seller.value !== null,
+        debts: seller.value?.debts ?? [],
+        sales: sales.value,
+      },
     }
   },
 )

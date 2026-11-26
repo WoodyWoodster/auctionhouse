@@ -254,12 +254,18 @@ export interface CartMerge {
   droppedListingIds: string[]
 }
 
+export interface SellerDebt {
+  currency: Currency
+  owedMinorUnits: number
+}
+
 export interface Seller {
   id: string
   displayName: string
   traderStatus: TraderStatus
   hasStartedPayoutSetup: boolean
   payoutsActive: boolean
+  debts: SellerDebt[]
 }
 
 export interface ShippingProfile {
@@ -344,6 +350,7 @@ export interface SellerDashboard {
 
 export interface SellerSales {
   isSeller: boolean
+  debts: SellerDebt[]
   sales: Sale[]
 }
 
@@ -429,6 +436,12 @@ export interface HeldPayout {
   problemReportedAt: string | null
 }
 
+export interface SellerInDebt extends SellerDebt {
+  sellerId: string
+  sellerName: string
+  lastChangedAt: string | null
+}
+
 export interface TaxJurisdiction {
   country: string
   state: string | null
@@ -474,6 +487,7 @@ export interface AdminConsole {
   flaggedMessages: FlaggedMessage[]
   accountsToReview: AccountToReview[]
   taxJurisdictions: TaxJurisdiction[]
+  sellerDebts: SellerInDebt[]
   reconciliationRuns: ReconciliationRun[]
   funnel: Funnel
 }

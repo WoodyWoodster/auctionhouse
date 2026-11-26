@@ -12,6 +12,7 @@ import { ROUTES } from '#/lib/site'
 import { NewListingForm } from './NewListingForm'
 import { PayoutStatus } from './PayoutStatus'
 import { summariseSelling } from './sale-summary'
+import { SellerDebtNotice } from './SellerDebtNotice'
 import { SellerListings } from './SellerListings'
 import { SellerNextStep } from './SellerNextStep'
 import { SellerPageHeader } from './SellerPageHeader'
@@ -46,6 +47,7 @@ export function SellerDashboard({ page }: { page: SellDashboardPage }) {
           </>
         }
       />
+      <SellerDebtNotice debts={seller.debts} />
       {setup.next === SELLER_NEXT_STEP.none ? null : (
         <SellerNextStep seller={seller} setup={setup} next={setup.next} />
       )}

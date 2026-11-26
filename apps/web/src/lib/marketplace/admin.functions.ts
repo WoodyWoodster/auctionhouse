@@ -10,6 +10,7 @@ import {
   readHeldPayoutsBody,
   readListingReportsBody,
   readReconciliationRunsBody,
+  readSellersInDebtBody,
   readTaxJurisdictionsBody,
 } from '@auctionhouse/api-client'
 import type { AdminConsole } from '@auctionhouse/api-client'
@@ -41,6 +42,7 @@ export const getAdminConsole = createServerFn({ method: 'GET' }).handler(
       funnel,
       flaggedMessages,
       accountsToReview,
+      sellerDebts,
     ] = await Promise.all([
         loadSection(API_PATH.adminReports(openReports), readListingReportsBody),
         loadSection(API_PATH.heldSubOrders, readHeldPayoutsBody),
@@ -49,6 +51,7 @@ export const getAdminConsole = createServerFn({ method: 'GET' }).handler(
         loadSection(API_PATH.funnel, readFunnelBody),
         loadSection(API_PATH.flaggedMessages, readFlaggedMessagesBody),
         loadSection(API_PATH.accountsToReview, readAccountsToReviewBody),
+        loadSection(API_PATH.sellerDebts, readSellersInDebtBody),
       ])
     if (
       reports === null ||
@@ -57,7 +60,8 @@ export const getAdminConsole = createServerFn({ method: 'GET' }).handler(
       reconciliationRuns === null ||
       funnel === null ||
       flaggedMessages === null ||
-      accountsToReview === null
+      accountsToReview === null ||
+      sellerDebts === null
     ) {
       return null
     }
@@ -69,6 +73,7 @@ export const getAdminConsole = createServerFn({ method: 'GET' }).handler(
       funnel,
       flaggedMessages,
       accountsToReview,
+      sellerDebts,
     }
   },
 )
