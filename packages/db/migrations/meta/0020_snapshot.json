@@ -1,6 +1,6 @@
 {
   "id": "ad3a0ed3-5553-49b5-96f6-e206b8703383",
-  "prevId": "fd14e95c-1983-49b7-9e3a-33c2b58be4a4",
+  "prevId": "97238908-4ff2-4e82-8024-12f95ebc7ac6",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1136,7 +1136,7 @@
       "checkConstraints": {
         "ledger_entry_type_valid": {
           "name": "ledger_entry_type_valid",
-          "value": "\"type\" in ('charge', 'commission', 'transfer', 'refund', 'transfer_reversal', 'processing_fee', 'dispute')"
+          "value": "\"type\" in ('charge', 'commission', 'transfer', 'refund', 'transfer_reversal', 'processing_fee', 'dispute', 'seller_debt', 'seller_debt_recovery')"
         }
       },
       "isRLSEnabled": false
