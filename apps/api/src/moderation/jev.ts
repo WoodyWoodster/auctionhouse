@@ -5,7 +5,7 @@ const MODEL = "jev-latest";
 const GATEWAY_PROVIDER = "custom-typesafe";
 const SYSTEM_ONE_ENDPOINT = "v1/systemone";
 const QUESTION_TYPE = "noul";
-const FLAG_THRESHOLD = 0.8;
+const FLAG_THRESHOLD = 0.6;
 
 interface Judgment {
 	readonly instructions: string;

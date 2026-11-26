@@ -272,7 +272,7 @@ describe("automated message screening", () => {
 
 	it("flags only the concerns the model is confident about", () => {
 		expect(readConcerns(answers(0.93))).toEqual({ flagged: true, categories: [MessageConcern.OffSitePayment] });
-		expect(readConcerns(answers(0.5))).toEqual({ flagged: false, categories: [] });
+		expect(readConcerns(answers(0.45))).toEqual({ flagged: false, categories: [] });
 		expect(readConcerns({ unexpected: true })).toEqual({ flagged: false, categories: [] });
 	});
 
