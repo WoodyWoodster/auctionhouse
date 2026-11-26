@@ -3,6 +3,8 @@ import { zValidator } from "@hono/zod-validator";
 import { Hono } from "hono";
 import { z } from "zod";
 import type { AppEnv } from "../context";
+import { inBackground } from "../middleware/database";
+import { recordMissingImageDimensions } from "../use-cases/add-listing-image";
 import { imageStorageKey } from "../use-cases/image-storage";
 import { loadImageVariant, negotiateVariantFormat } from "../use-cases/image-variants";
 
@@ -58,6 +60,10 @@ export const imageRoutes = new Hono<AppEnv>()
 			width,
 			format: negotiateVariantFormat(c.req.header(NEGOTIATED_BY)),
 		});
+		const dimensions = variant.measuredOriginal;
+		if (dimensions) {
+			inBackground(c, (db) => recordMissingImageDimensions(db, { listingId, fileName: file, dimensions }));
+		}
 		return new Response(variant.body, {
 			headers: {
 				...imageHeaders(variant, variant.resized ? IMMUTABLE_CACHE : UNRESIZED_CACHE),

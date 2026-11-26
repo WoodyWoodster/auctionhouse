@@ -5,7 +5,7 @@ import {
 	type ListingCondition,
 	ListingStatus,
 } from "@auctionhouse/domain";
-import { and, asc, count, desc, eq, gte, inArray, like, lte, or, type SQL, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, isNull, like, lte, or, type SQL, sql } from "drizzle-orm";
 import type { Database } from "../client";
 import { listing, listingImage } from "../schema";
 
@@ -278,6 +278,22 @@ export async function insertListingImage(
 			.returning();
 		return rows[0];
 	});
+}
+
+export async function fillMissingListingImageDimensions(
+	db: Database,
+	input: { readonly listingId: string; readonly storageKey: string; readonly width: number; readonly height: number },
+): Promise<void> {
+	await db
+		.update(listingImage)
+		.set({ width: input.width, height: input.height })
+		.where(
+			and(
+				eq(listingImage.listingId, input.listingId),
+				eq(listingImage.storageKey, input.storageKey),
+				or(isNull(listingImage.width), isNull(listingImage.height)),
+			),
+		);
 }
 
 export async function deleteListingImage(db: Database, listingId: string, storageKey: string): Promise<boolean> {

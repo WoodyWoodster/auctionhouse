@@ -1,4 +1,9 @@
-import type { ImageVariantWidth } from "@auctionhouse/domain";
+import {
+	detectImageFormat,
+	type ImageDimensions,
+	type ImageVariantWidth,
+	readImageDimensions,
+} from "@auctionhouse/domain";
 import { UseCaseError, UseCaseErrorCode } from "./errors";
 import { imageStorageKey, VariantFormat, variantStorageKey } from "./image-storage";
 
@@ -19,6 +24,7 @@ export interface ImageVariant {
 	readonly contentType: string;
 	readonly etag: string;
 	readonly resized: boolean;
+	readonly measuredOriginal: ImageDimensions | null;
 }
 
 export function negotiateVariantFormat(acceptHeader: string | undefined): VariantFormat {
@@ -55,6 +61,12 @@ async function resize(
 	}
 }
 
+function measure(source: ArrayBuffer): ImageDimensions | null {
+	const bytes = new Uint8Array(source);
+	const format = detectImageFormat(bytes);
+	return (format && readImageDimensions(bytes, format)) ?? null;
+}
+
 export async function loadImageVariant(
 	bucket: R2Bucket,
 	resizer: ImagesBinding,
@@ -69,6 +81,7 @@ export async function loadImageVariant(
 			contentType: stored.httpMetadata?.contentType ?? request.format.contentType,
 			etag: stored.httpEtag,
 			resized: true,
+			measuredOriginal: null,
 		};
 	}
 	await stored?.body.cancel();
@@ -81,12 +94,18 @@ export async function loadImageVariant(
 	const originalType = original.httpMetadata?.contentType ?? FALLBACK_CONTENT_TYPE;
 	const resized = await resize(resizer, source, request);
 	if (!resized) {
-		return { body: source, contentType: originalType, etag: original.httpEtag, resized: false };
+		return { body: source, contentType: originalType, etag: original.httpEtag, resized: false, measuredOriginal: null };
 	}
 	const smallest =
 		resized.bytes.byteLength < source.byteLength ? resized : { bytes: source, contentType: originalType };
 	const saved = await bucket.put(variantKey, smallest.bytes, {
 		httpMetadata: { contentType: smallest.contentType },
 	});
-	return { body: smallest.bytes, contentType: smallest.contentType, etag: saved.httpEtag, resized: true };
+	return {
+		body: smallest.bytes,
+		contentType: smallest.contentType,
+		etag: saved.httpEtag,
+		resized: true,
+		measuredOriginal: measure(source),
+	};
 }
