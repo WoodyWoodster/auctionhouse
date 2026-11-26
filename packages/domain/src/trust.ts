@@ -28,6 +28,18 @@ export const MessageConcern = {
 } as const;
 export type MessageConcern = (typeof MessageConcern)[keyof typeof MessageConcern];
 
+export const ListingConcern = {
+	Weapons: "weapons",
+	Drugs: "drugs",
+	Counterfeit: "counterfeit",
+	IllicitSource: "illicit_source",
+	Wildlife: "wildlife",
+	Sexual: "sexual",
+	Hate: "hate",
+	Unsafe: "unsafe",
+} as const;
+export type ListingConcern = (typeof ListingConcern)[keyof typeof ListingConcern];
+
 export const MIN_RATING = 1;
 export const MAX_RATING = 5;
 export const MAX_MESSAGE_LENGTH = 2000;

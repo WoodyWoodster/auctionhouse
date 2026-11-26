@@ -3,7 +3,7 @@ import { Currency, MessageConcern, OrderStatus, ReportReason, SubOrderStatus, Tr
 import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { png } from "./fixtures";
-import { createJevModerator, readConcerns } from "../src/moderation/jev";
+import { createJevModerator, readScores } from "../src/moderation/jev";
 import { ScreeningOutcome } from "../src/use-cases/screen-listing";
 import { screenMessage } from "../src/use-cases/screen-message";
 import { anonymous, signUp, type TestClient } from "./helpers";
@@ -270,10 +270,15 @@ describe("automated message screening", () => {
 		},
 	});
 
-	it("flags only the concerns the model is confident about", () => {
-		expect(readConcerns(answers(0.93))).toEqual({ flagged: true, categories: [MessageConcern.OffSitePayment] });
-		expect(readConcerns(answers(0.45))).toEqual({ flagged: false, categories: [] });
-		expect(readConcerns({ unexpected: true })).toEqual({ flagged: false, categories: [] });
+	it("reads a score for every concern, treating a missing answer as zero", () => {
+		const concerns = Object.values(MessageConcern);
+		expect(readScores(concerns, answers(0.93))).toEqual({
+			[MessageConcern.OffSitePayment]: 0.93,
+			[MessageConcern.Scam]: 0.4,
+			[MessageConcern.Abuse]: 0.02,
+			[MessageConcern.Sexual]: 0,
+		});
+		expect(readScores(concerns, { unexpected: true })[MessageConcern.Scam]).toBe(0);
 	});
 
 	it("is off without a key, and otherwise asks through the AI gateway", async () => {
@@ -289,7 +294,10 @@ describe("automated message screening", () => {
 		};
 		const moderator = createJevModerator({ ...config, TYPESAFE_API_KEY: "test-key" }, send);
 
-		expect(await moderator?.review("Send it by bank transfer instead")).toMatchObject({ flagged: true });
+		expect(await moderator?.review("Send it by bank transfer instead")).toEqual({
+			flagged: true,
+			categories: [MessageConcern.OffSitePayment],
+		});
 		expect(asked[0]?.url).toBe("https://gateway.test/acct/gw/custom-typesafe/v1/systemone");
 		expect(asked[0]?.headers.get("cf-aig-authorization")).toBe("Bearer gateway-token");
 		expect(asked[0]?.body.state).toEqual({ message: "Send it by bank transfer instead" });

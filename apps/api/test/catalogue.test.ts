@@ -1,8 +1,9 @@
 import { attachStripeAccount, schema, setTransfersActive, withDatabase } from "@auctionhouse/db";
-import { AttributeIssue, AttributeType, ListingCondition, ReportStatus, TraderStatus } from "@auctionhouse/domain";
+import { AttributeIssue, AttributeType, ListingConcern, ListingCondition, ReportStatus, TraderStatus } from "@auctionhouse/domain";
 import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
-import { readVerdict } from "../src/moderation/llama-guard";
+import { screenWith } from "../src/moderation/listing-screener";
+import { readSecondOpinion } from "../src/moderation/luna";
 import { viewReportQueue } from "../src/use-cases/reports";
 import { ScreeningOutcome, screenListing } from "../src/use-cases/screen-listing";
 import { png } from "./fixtures";
@@ -301,10 +302,36 @@ describe("automated listing screening", () => {
 		expect((await anonymous(`/api/listings/${flaggedId}`)).status).toBe(200);
 	});
 
-	it("reads the screening model's verdict", () => {
-		expect(readVerdict({ response: "safe" })).toEqual({ flagged: false, categories: [] });
-		expect(readVerdict({ response: "\n\nunsafe\nS9, S2" })).toEqual({ flagged: true, categories: ["S9", "S2"] });
-		expect(readVerdict({})).toEqual({ flagged: false, categories: [] });
+	it("asks for a second opinion only when the first model is unsure", async () => {
+		const quiet = Object.fromEntries(Object.values(ListingConcern).map((concern) => [concern, 0.03])) as Record<ListingConcern, number>;
+		const asked: string[] = [];
+		const screener = (weapons: number, opinion: () => Promise<{ prohibited: boolean; rule: ListingConcern | null }>) =>
+			screenWith({
+				score: async () => ({ ...quiet, [ListingConcern.Weapons]: weapons }),
+				secondOpinion: async (listing) => {
+					asked.push(listing);
+					return opinion();
+				},
+			});
+		const allows = async () => ({ prohibited: false, rule: null });
+		const forbids = async () => ({ prohibited: true, rule: ListingConcern.Unsafe });
+		const fails = async () => Promise.reject(new Error("model unavailable"));
+
+		expect(await screener(0.05, forbids).review("mug")).toEqual({ flagged: false, categories: [] });
+		expect(await screener(0.95, allows).review("pistol")).toEqual({ flagged: true, categories: [ListingConcern.Weapons] });
+		expect(asked).toEqual([]);
+
+		expect(await screener(0.47, allows).review("ammo can, empty")).toEqual({ flagged: false, categories: [] });
+		expect(await screener(0.47, forbids).review("drop-side crib")).toEqual({ flagged: true, categories: [ListingConcern.Unsafe] });
+		expect(await screener(0.47, fails).review("solvent kit")).toEqual({ flagged: true, categories: [ListingConcern.Weapons] });
+		expect(asked).toEqual(["ammo can, empty", "drop-side crib", "solvent kit"]);
+	});
+
+	it("reads the second model's verdict however it is wrapped", () => {
+		expect(readSecondOpinion({ response: '{"prohibited": true, "rule": "wildlife"}' })).toEqual({ prohibited: true, rule: "wildlife" });
+		expect(readSecondOpinion({ choices: [{ message: { content: '```json\n{"prohibited": false, "rule": null}\n```' } }] })).toEqual({ prohibited: false, rule: null });
+		expect(readSecondOpinion({ response: '{"prohibited": true, "rule": "made up"}' })).toEqual({ prohibited: true, rule: null });
+		expect(() => readSecondOpinion({ response: "I cannot say" })).toThrow();
 	});
 });
 

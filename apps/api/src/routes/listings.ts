@@ -1,11 +1,11 @@
 import { connectDatabase, findListingById, ListingSort } from "@auctionhouse/db";
 import { FunnelEvent, ListingStatus, MAX_IMAGE_BYTES } from "@auctionhouse/domain";
 import { zValidator } from "@hono/zod-validator";
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import { z } from "zod";
 import type { AppEnv } from "../context";
 import { primaryDatabase, readDatabase } from "../middleware/database";
-import { createLlamaGuardModerator } from "../moderation/llama-guard";
+import { createListingScreener } from "../moderation/listing-screener";
 import { requireUser } from "../middleware/session";
 import { addListingImage, imagePath, removeListingImage } from "../use-cases/add-listing-image";
 import { browseListings } from "../use-cases/browse-listings";
@@ -95,6 +95,18 @@ async function readLimited(request: Request, maxBytes: number): Promise<Uint8Arr
 	return bytes;
 }
 
+function screenInBackground(c: Context<AppEnv>, listingId: string): void {
+	const screener = createListingScreener(c.env);
+	if (screener === null) {
+		return;
+	}
+	c.executionCtx.waitUntil(
+		screenListing(c.var.db, screener, listingId).catch((error: unknown) => {
+			console.error(JSON.stringify({ message: "listing_screening_failed", listingId, error: String(error) }));
+		}),
+	);
+}
+
 export const listingRoutes = new Hono<AppEnv>()
 	.get("/", readDatabase, zValidator("query", browseQuery), async (c) => {
 		const query = c.req.valid("query");
@@ -152,11 +164,7 @@ export const listingRoutes = new Hono<AppEnv>()
 	.post("/:id/publish", primaryDatabase, requireUser, zValidator("param", listingParam), async (c) => {
 		const listingId = c.req.valid("param").id;
 		await publishListing(c.var.db, c.env.LISTING, { userId: c.var.user.id, listingId });
-		c.executionCtx.waitUntil(
-			screenListing(c.var.db, createLlamaGuardModerator(c.env), listingId).catch((error: unknown) => {
-				console.error(JSON.stringify({ message: "listing_screening_failed", listingId, error: String(error) }));
-			}),
-		);
+		screenInBackground(c, listingId);
 		return c.json({ published: true });
 	})
 	.patch("/:id", primaryDatabase, requireUser, zValidator("param", listingParam), zValidator("json", editBody), async (c) => {
@@ -167,11 +175,7 @@ export const listingRoutes = new Hono<AppEnv>()
 			...c.req.valid("json"),
 		});
 		if (edit.needsScreening) {
-			c.executionCtx.waitUntil(
-				screenListing(c.var.db, createLlamaGuardModerator(c.env), listingId).catch((error: unknown) => {
-					console.error(JSON.stringify({ message: "listing_screening_failed", listingId, error: String(error) }));
-				}),
-			);
+			screenInBackground(c, listingId);
 		}
 		return c.json({ saved: true });
 	})
