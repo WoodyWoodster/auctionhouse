@@ -1,5 +1,6 @@
 import { photoAlt } from '#/lib/marketplace/photos'
-import type { Listing } from '@auctionhouse/api-client'
+import { type Listing, responsiveImage } from '@auctionhouse/api-client'
+import { PHOTO_LAYOUT } from '#/lib/marketplace/photo-display'
 import { PHOTO_GRID_CLASS, PhotoThumbnail } from './PhotoThumbnail'
 
 export function ListingPhotos({ listing }: { listing: Listing }) {
@@ -12,7 +13,7 @@ export function ListingPhotos({ listing }: { listing: Listing }) {
         {listing.images.map((photo, index) => (
           <PhotoThumbnail
             key={photo.url}
-            src={photo.url}
+            image={responsiveImage(photo, PHOTO_LAYOUT.sellerPhotoGrid)}
             alt={photoAlt(listing.title, index)}
             isCover={index === 0}
           />

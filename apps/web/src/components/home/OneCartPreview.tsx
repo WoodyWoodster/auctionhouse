@@ -3,6 +3,7 @@ import { formatMoney } from '@auctionhouse/api-client'
 import type { GradedListing } from '@auctionhouse/api-client'
 import { Thumbnail } from '#/components/common/Thumbnail'
 import { ShippingCost } from '#/components/marketplace/ShippingCost'
+import { displayImage, PHOTO_LAYOUT } from '#/lib/marketplace/photo-display'
 import { ROUTES } from '#/lib/site'
 import { cn } from '#/lib/utils'
 
@@ -59,7 +60,10 @@ export function OneCartPreview({ listings, className }: OneCartPreviewProps) {
               className="group/row flex items-center gap-3 rounded-sm py-1.5"
             >
               <Thumbnail
-                src={listing.images[0]?.url}
+                image={displayImage(
+                  listing.images[0],
+                  PHOTO_LAYOUT.cartPreview,
+                )}
                 className="w-10 shrink-0 rounded-md"
               />
               <span className="min-w-0 flex-1">

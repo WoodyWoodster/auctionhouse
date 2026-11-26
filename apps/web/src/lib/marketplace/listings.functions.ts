@@ -1,3 +1,4 @@
+import { type ImageVariantWidth, imageVariantPath } from '@auctionhouse/domain'
 import { createServerFn } from '@tanstack/react-start'
 import { listingPath } from '#/lib/site'
 import { loadOwnSellerId } from './account.server'
@@ -17,6 +18,8 @@ import { readListingBody, readShopBody } from '@auctionhouse/api-client'
 import { productStructuredData } from './structured-data'
 import type { ListingPage } from '@auctionhouse/api-client'
 
+const SHARE_IMAGE_WIDTH: ImageVariantWidth = 1280
+
 export const getListingPage = createServerFn({ method: 'GET' })
   .validator((id: string) => id)
   .handler(async ({ data }): Promise<ListingPage | null> => {
@@ -32,10 +35,14 @@ export const getListingPage = createServerFn({ method: 'GET' })
     const listing = gradeListing(catalogue, found)
     const category = findCategory(catalogue, listing.categoryId)
     const imageUrls = listing.images.map((image) => absoluteUrl(image.url))
+    const [cover] = listing.images
     const brand = listing.attributes[BRAND_ATTRIBUTE_KEY]
     return {
       listing,
-      shareImageUrl: imageUrls[0] ?? null,
+      shareImageUrl:
+        cover === undefined
+          ? null
+          : absoluteUrl(imageVariantPath(cover.url, SHARE_IMAGE_WIDTH)),
       vertical: findVertical(catalogue, listing.verticalId),
       trail: category === null ? [] : categoryTrail(catalogue, category),
       conditionDescription:

@@ -28,7 +28,7 @@ export async function loadThreadListing(
       priceMinorUnits: listing.priceMinorUnits,
       currency: listing.currency,
       status: listing.status,
-      imageUrl: listing.images[0]?.url ?? null,
+      image: listing.images[0] ?? null,
     }
   } catch {
     return null

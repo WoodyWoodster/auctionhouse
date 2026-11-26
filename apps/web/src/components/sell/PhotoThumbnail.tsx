@@ -1,5 +1,6 @@
 import { XIcon } from 'lucide-react'
 import { Thumbnail } from '#/components/common/Thumbnail'
+import type { DisplayImage } from '#/lib/marketplace/photo-display'
 import { Badge } from '#/components/ui/badge'
 import { Button } from '#/components/ui/button'
 import { cn } from '#/lib/utils'
@@ -8,7 +9,7 @@ export const PHOTO_GRID_CLASS =
   'grid grid-cols-3 gap-2 @sm:grid-cols-4 @2xl:grid-cols-6 @4xl:grid-cols-8'
 
 interface PhotoThumbnailProps {
-  src: string
+  image: DisplayImage
   alt: string
   isCover: boolean
   removal?: {
@@ -19,7 +20,7 @@ interface PhotoThumbnailProps {
 }
 
 export function PhotoThumbnail({
-  src,
+  image,
   alt,
   isCover,
   removal,
@@ -27,7 +28,7 @@ export function PhotoThumbnail({
   return (
     <li className="relative">
       <Thumbnail
-        src={src}
+        image={image}
         alt={alt}
         className={cn(
           'rounded-md',

@@ -17,7 +17,7 @@ import {
   readCartMergeBody,
   readRedirectUrlBody,
 } from '@auctionhouse/api-client'
-import type { Cart, CartItem } from '@auctionhouse/api-client'
+import type { Cart, CartItem, ImageSource } from '@auctionhouse/api-client'
 
 const MS_PER_MINUTE = 60_000
 const HOLD_MINUTES = Math.ceil(CHECKOUT_HOLD_TTL_MS / MS_PER_MINUTE)
@@ -107,6 +107,12 @@ export function describeCartCheckoutFailure(
     CART_CHECKOUT_MESSAGES,
     CART_CHECKOUT_FALLBACK,
   )
+}
+
+export function cartItemPhoto(item: CartItem): ImageSource | null {
+  return item.imageUrl === null
+    ? null
+    : { url: item.imageUrl, width: item.imageWidth, height: item.imageHeight }
 }
 
 export function unavailableLabel(item: CartItem): string | null {

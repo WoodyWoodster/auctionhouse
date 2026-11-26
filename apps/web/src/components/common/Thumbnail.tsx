@@ -1,5 +1,11 @@
 import { ImageIcon } from 'lucide-react'
 import { type SyntheticEvent, useCallback, useState } from 'react'
+import {
+  type DisplayImage,
+  IMAGE_PRIORITY,
+  type ImagePriority,
+  LOADING_ATTRIBUTES,
+} from '#/lib/marketplace/photo-display'
 import { cn } from '#/lib/utils'
 
 const IMAGE_FIT = { cover: 'cover', contain: 'contain' } as const
@@ -12,38 +18,44 @@ const FIT_CLASS: Record<ImageFit, string> = {
 
 const COVER_RATIO = { min: 0.62, max: 1.6 } as const
 
-const IMAGE_LOADING = { lazy: 'lazy', eager: 'eager' } as const
-
-function fitFor(image: HTMLImageElement): ImageFit {
-  if (image.naturalWidth === 0 || image.naturalHeight === 0) {
+function fitFor(width: number, height: number): ImageFit {
+  if (width === 0 || height === 0) {
     return IMAGE_FIT.cover
   }
-  const ratio = image.naturalWidth / image.naturalHeight
+  const ratio = width / height
   return ratio >= COVER_RATIO.min && ratio <= COVER_RATIO.max
     ? IMAGE_FIT.cover
     : IMAGE_FIT.contain
 }
 
+function recordedFit(image: DisplayImage | undefined): ImageFit | null {
+  return image?.width === undefined || image.height === undefined
+    ? null
+    : fitFor(image.width, image.height)
+}
+
 interface ThumbnailProps {
-  src: string | undefined
+  image: DisplayImage | undefined
   alt?: string
-  loading?: keyof typeof IMAGE_LOADING
+  priority?: ImagePriority
   className?: string
 }
 
 export function Thumbnail({
-  src,
+  image,
   alt = '',
-  loading = IMAGE_LOADING.lazy,
+  priority = IMAGE_PRIORITY.lazy,
   className,
 }: ThumbnailProps) {
-  const [fit, setFit] = useState<ImageFit>(IMAGE_FIT.cover)
+  const fromDimensions = recordedFit(image)
+  const [measuredFit, setMeasuredFit] = useState<ImageFit>(IMAGE_FIT.cover)
   const [failedSrc, setFailedSrc] = useState<string | null>(null)
-  const measure = useCallback((image: HTMLImageElement | null) => {
-    if (image !== null && image.complete) {
-      setFit(fitFor(image))
+  const measure = useCallback((element: HTMLImageElement | null) => {
+    if (element !== null && element.complete) {
+      setMeasuredFit(fitFor(element.naturalWidth, element.naturalHeight))
     }
   }, [])
+  const measuresOnLoad = fromDimensions === null
 
   return (
     <div
@@ -52,7 +64,7 @@ export function Thumbnail({
         className,
       )}
     >
-      {src === undefined || src === failedSrc ? (
+      {image === undefined || image.src === failedSrc ? (
         <ImageIcon
           aria-hidden="true"
           strokeWidth={1.5}
@@ -60,16 +72,23 @@ export function Thumbnail({
         />
       ) : (
         <img
-          ref={measure}
-          src={src}
+          ref={measuresOnLoad ? measure : undefined}
+          {...LOADING_ATTRIBUTES[priority]}
+          sizes={image.sizes}
+          srcSet={image.srcSet}
+          src={image.src}
+          width={image.width}
+          height={image.height}
           alt={alt}
-          loading={loading}
           decoding="async"
-          onLoad={(event: SyntheticEvent<HTMLImageElement>) =>
-            measure(event.currentTarget)
+          onLoad={
+            measuresOnLoad
+              ? (event: SyntheticEvent<HTMLImageElement>) =>
+                  measure(event.currentTarget)
+              : undefined
           }
-          onError={() => setFailedSrc(src)}
-          className={cn('size-full', FIT_CLASS[fit])}
+          onError={() => setFailedSrc(image.src)}
+          className={cn('size-full', FIT_CLASS[fromDimensions ?? measuredFit])}
         />
       )}
     </div>

@@ -1,7 +1,7 @@
 import { useId } from 'react'
 import { BrowsePagination } from '#/components/browse/BrowsePagination'
 import { SortControl } from '#/components/browse/SortControl'
-import { ListingGrid } from '#/components/listings/ListingGrid'
+import { GRID_PLACE, ListingGrid } from '#/components/listings/ListingGrid'
 import { EmptyState } from '#/components/site/EmptyState'
 import {
   type BrowseFilters,
@@ -48,7 +48,11 @@ export function ShopListings({
           {shopName} has no listings at the moment.
         </EmptyState>
       ) : (
-        <ListingGrid listings={page.listings} columns="wide" />
+        <ListingGrid
+          listings={page.listings}
+          columns="wide"
+          place={GRID_PLACE.top}
+        />
       )}
       <BrowsePagination filters={filters} page={page} />
     </section>

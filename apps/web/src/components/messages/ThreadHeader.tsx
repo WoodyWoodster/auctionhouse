@@ -11,6 +11,7 @@ import { Thumbnail } from '#/components/common/Thumbnail'
 import { StatusBadge } from '#/components/marketplace/StatusBadge'
 import { Button } from '#/components/ui/button'
 import { TEXT_LINK_CLASS } from '#/lib/layout'
+import { displayImage, PHOTO_LAYOUT } from '#/lib/marketplace/photo-display'
 import { ROUTES } from '#/lib/site'
 import { cn } from '#/lib/utils'
 import type { ThreadListing } from './thread-listing'
@@ -46,7 +47,7 @@ export function ThreadHeader({
         </Link>
       </Button>
       <Thumbnail
-        src={listing?.imageUrl ?? undefined}
+        image={displayImage(listing?.image, PHOTO_LAYOUT.threadHeader)}
         className="w-10 shrink-0 rounded-md"
       />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5 pr-2">

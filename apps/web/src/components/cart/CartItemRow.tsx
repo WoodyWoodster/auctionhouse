@@ -6,11 +6,13 @@ import { FormAlert } from '#/components/forms/FormAlert'
 import { STATUS_TONE, StatusBadge } from '#/components/marketplace/StatusBadge'
 import { Button } from '#/components/ui/button'
 import {
+  cartItemPhoto,
   describeRemoveFromCartFailure,
   removeFromCart,
   unavailableLabel,
   unavailableNote,
 } from '#/lib/marketplace/cart'
+import { displayImage, PHOTO_LAYOUT } from '#/lib/marketplace/photo-display'
 import { useApiAction } from '#/lib/marketplace/use-api-action'
 import { CONDITION_LABEL, formatMoney } from '@auctionhouse/api-client'
 import type { CartItem } from '@auctionhouse/api-client'
@@ -53,7 +55,7 @@ export function CartItemRow({
     <li className="flex flex-col gap-3 px-4 py-3 sm:px-6">
       <div className="flex items-start gap-3 sm:gap-4">
         <Thumbnail
-          src={item.imageUrl ?? undefined}
+          image={displayImage(cartItemPhoto(item), PHOTO_LAYOUT.cartRow)}
           className={cn(
             'w-16 shrink-0 rounded-sm',
             unavailable !== null && 'opacity-60',

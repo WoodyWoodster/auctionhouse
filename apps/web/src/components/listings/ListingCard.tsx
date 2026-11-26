@@ -1,11 +1,25 @@
 import { Link } from '@tanstack/react-router'
 import { PriceTag } from '#/components/marketplace/PriceTag'
 import { ShippingCost } from '#/components/marketplace/ShippingCost'
-import type { GradedListing } from '@auctionhouse/api-client'
+import type { GradedListing, ImageLayout } from '@auctionhouse/api-client'
+import {
+  IMAGE_PRIORITY,
+  type ImagePriority,
+} from '#/lib/marketplace/photo-display'
 import { ROUTES } from '#/lib/site'
 import { ListingCardPhoto } from './ListingCardPhoto'
 
-export function ListingCard({ listing }: { listing: GradedListing }) {
+interface ListingCardProps {
+  listing: GradedListing
+  photoLayout: ImageLayout
+  photoPriority?: ImagePriority
+}
+
+export function ListingCard({
+  listing,
+  photoLayout,
+  photoPriority = IMAGE_PRIORITY.lazy,
+}: ListingCardProps) {
   return (
     <li className="min-w-0">
       <Link
@@ -13,7 +27,11 @@ export function ListingCard({ listing }: { listing: GradedListing }) {
         params={{ id: listing.id }}
         className="group/card flex flex-col rounded-lg"
       >
-        <ListingCardPhoto photo={listing.images[0]} />
+        <ListingCardPhoto
+          photo={listing.images[0]}
+          layout={photoLayout}
+          priority={photoPriority}
+        />
         <div className="mt-2.5 flex flex-col">
           <h3 className="order-2 mt-1 line-clamp-2 type-ui font-normal break-words underline-offset-2 group-hover/card:underline">
             {listing.title}

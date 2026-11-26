@@ -1,5 +1,5 @@
 import type { ComponentProps } from 'react'
-import { ListingGrid } from '#/components/listings/ListingGrid'
+import { GRID_PLACE, ListingGrid } from '#/components/listings/ListingGrid'
 import type { BrowseFilters, BrowsePage } from '@auctionhouse/api-client'
 import type { AppliedFilter } from './applied-filters'
 import { AppliedFilters } from './AppliedFilters'
@@ -29,7 +29,11 @@ export function BrowseResults({
       {page.listings.length === 0 ? (
         <BrowseEmptyState filters={filters} scopeName={scopeName} />
       ) : (
-        <ListingGrid listings={page.listings} columns={columns} />
+        <ListingGrid
+          listings={page.listings}
+          columns={columns}
+          place={GRID_PLACE.top}
+        />
       )}
       <BrowsePagination filters={filters} page={page} />
     </section>

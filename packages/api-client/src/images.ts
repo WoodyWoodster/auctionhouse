@@ -12,7 +12,10 @@ export interface ImageSource {
   height: number | null
 }
 
-export type ImageSlotWidth = `${number}px` | `${number}vw`
+export type ImageSlotWidth =
+  | `${number}px`
+  | `${number}vw`
+  | `calc(${string})`
 
 export interface ImageSlot {
   minViewportWidth: number
@@ -100,4 +103,41 @@ export function responsiveImage(
     width: image.width ?? undefined,
     height: image.height ?? undefined,
   }
+}
+
+const SQUARE = 1
+
+export interface AspectRatioLimits {
+  tallest: number
+  widest: number
+}
+
+function recordedAspectRatios(
+  images: readonly Pick<ImageSource, 'width' | 'height'>[],
+): number[] | null {
+  const ratios: number[] = []
+  for (const { width, height } of images) {
+    if (width === null || height === null || width <= 0 || height <= 0) {
+      return null
+    }
+    ratios.push(width / height)
+  }
+  return ratios
+}
+
+export function galleryAspectRatio(
+  images: readonly Pick<ImageSource, 'width' | 'height'>[],
+  limits: AspectRatioLimits,
+): number {
+  const ratios = recordedAspectRatios(images)
+  if (ratios === null || ratios.length === 0) {
+    return SQUARE
+  }
+  if (ratios.every((ratio) => ratio >= SQUARE)) {
+    return Math.min(...ratios, limits.widest)
+  }
+  if (ratios.every((ratio) => ratio <= SQUARE)) {
+    return Math.max(...ratios, limits.tallest)
+  }
+  return SQUARE
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  galleryAspectRatio,
   imageSizes,
   imageSrcSet,
   imageVariantWidthFor,
@@ -52,6 +53,16 @@ describe('imageSizes', () => {
 
   it('is just the fallback for an image drawn at one size everywhere', () => {
     expect(imageSizes({ fallback: '56px' })).toBe('56px')
+  })
+
+  it('passes a calculated width through for a column that is a share of the viewport less its gutters', () => {
+    const sizes = imageSizes({
+      slots: [{ minViewportWidth: 640, width: 'calc((100vw - 88px) / 3)' }],
+      fallback: 'calc((100vw - 44px) / 2)',
+    })
+    expect(sizes).toBe(
+      '(min-width: 640px) calc((100vw - 88px) / 3), calc((100vw - 44px) / 2)',
+    )
   })
 })
 
@@ -118,5 +129,38 @@ describe('reading photos from API responses', () => {
       image: { url: PHOTO_URL, position: 0, width: '1600', height: 1200 },
     }
     expect(() => readListingImageBody(body)).toThrow()
+  })
+})
+
+describe('galleryAspectRatio', () => {
+  const limits = { tallest: 4 / 5, widest: 3 / 2 }
+  const landscape = { width: 1200, height: 900 }
+  const panorama = { width: 3000, height: 1000 }
+  const portrait = { width: 900, height: 1000 }
+  const tower = { width: 1000, height: 3000 }
+  const unmeasured = { width: null, height: null }
+
+  it('takes the shape of a single photo', () => {
+    expect(galleryAspectRatio([landscape], limits)).toBeCloseTo(4 / 3)
+    expect(galleryAspectRatio([portrait], limits)).toBeCloseTo(9 / 10)
+  })
+
+  it('stops at the limits for very wide and very tall photos', () => {
+    expect(galleryAspectRatio([panorama], limits)).toBe(limits.widest)
+    expect(galleryAspectRatio([tower], limits)).toBe(limits.tallest)
+  })
+
+  it('takes the shape nearest to square when every photo leans the same way', () => {
+    expect(galleryAspectRatio([panorama, landscape], limits)).toBeCloseTo(4 / 3)
+    expect(galleryAspectRatio([tower, portrait], limits)).toBeCloseTo(9 / 10)
+  })
+
+  it('stays square when photos lean different ways', () => {
+    expect(galleryAspectRatio([landscape, portrait], limits)).toBe(1)
+  })
+
+  it('stays square when any photo was stored before sizes were recorded', () => {
+    expect(galleryAspectRatio([landscape, unmeasured], limits)).toBe(1)
+    expect(galleryAspectRatio([], limits)).toBe(1)
   })
 })

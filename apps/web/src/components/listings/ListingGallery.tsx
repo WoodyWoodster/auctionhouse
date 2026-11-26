@@ -1,11 +1,58 @@
 import { ImageIcon } from 'lucide-react'
 import { useRef, useState } from 'react'
+import {
+  galleryAspectRatio,
+  type ImageLayout,
+  type ListingImage,
+  responsiveImage,
+} from '@auctionhouse/api-client'
+import {
+  IMAGE_PRIORITY,
+  type ImagePriority,
+  LOADING_ATTRIBUTES,
+  PHOTO_LAYOUT,
+} from '#/lib/marketplace/photo-display'
 import { photoAlt } from '#/lib/marketplace/photos'
-import type { ListingImage } from '@auctionhouse/api-client'
 import { cn } from '#/lib/utils'
 
 const STAGE_CLASS =
   'relative -mx-4 overflow-hidden bg-surface sm:-mx-6 md:mx-0 md:rounded-xl'
+
+const STAGE_SLIDE_CLASS =
+  'w-full shrink-0 snap-center md:max-h-[max(24rem,calc(100svh-10rem))]'
+
+const STAGE_RATIO_LIMITS = { tallest: 4 / 5, widest: 3 / 2 } as const
+
+interface GalleryImageProps {
+  image: ListingImage
+  layout: ImageLayout
+  priority: ImagePriority
+  alt: string
+  className: string
+}
+
+function GalleryImage({
+  image,
+  layout,
+  priority,
+  alt,
+  className,
+}: GalleryImageProps) {
+  const photo = responsiveImage(image, layout)
+  return (
+    <img
+      {...LOADING_ATTRIBUTES[priority]}
+      sizes={photo.sizes}
+      srcSet={photo.srcSet}
+      src={photo.src}
+      width={photo.width}
+      height={photo.height}
+      alt={alt}
+      decoding="async"
+      className={className}
+    />
+  )
+}
 
 interface ListingGalleryProps {
   title: string
@@ -16,6 +63,12 @@ export function ListingGallery({ title, images }: ListingGalleryProps) {
   const trackRef = useRef<HTMLDivElement>(null)
   const [selectedIndex, setSelectedIndex] = useState(0)
   const hasSeveral = images.length > 1
+  const stageStyle = {
+    aspectRatio: String(galleryAspectRatio(images, STAGE_RATIO_LIMITS)),
+  }
+  const stageLayout = hasSeveral
+    ? PHOTO_LAYOUT.galleryStageBesideThumbnails
+    : PHOTO_LAYOUT.galleryStage
 
   function show(index: number) {
     const track = trackRef.current
@@ -65,14 +118,16 @@ export function ListingGallery({ title, images }: ListingGalleryProps) {
           {images.map((image, index) => (
             <div
               key={image.url}
-              className="aspect-square w-full shrink-0 snap-center"
+              style={stageStyle}
+              className={STAGE_SLIDE_CLASS}
             >
-              <img
-                src={image.url}
+              <GalleryImage
+                image={image}
+                layout={stageLayout}
+                priority={
+                  index === 0 ? IMAGE_PRIORITY.high : IMAGE_PRIORITY.lazy
+                }
                 alt={photoAlt(title, index)}
-                loading={index === 0 ? 'eager' : 'lazy'}
-                fetchPriority={index === 0 ? 'high' : 'auto'}
-                decoding="async"
                 className="size-full object-contain"
               />
             </div>
@@ -107,11 +162,11 @@ export function ListingGallery({ title, images }: ListingGalleryProps) {
                       : 'border-transparent hover:border-border-strong',
                   )}
                 >
-                  <img
-                    src={image.url}
+                  <GalleryImage
+                    image={image}
+                    layout={PHOTO_LAYOUT.galleryThumbnail}
+                    priority={IMAGE_PRIORITY.lazy}
                     alt=""
-                    loading="lazy"
-                    decoding="async"
                     className="size-full object-cover"
                   />
                 </button>

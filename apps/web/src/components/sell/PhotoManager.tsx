@@ -2,7 +2,12 @@ import { useId } from 'react'
 import { FormAlert } from '#/components/forms/FormAlert'
 import { useFocusRequest } from '#/lib/forms/use-focus-request'
 import { isPhotoLimitReached, photoAlt } from '#/lib/marketplace/photos'
-import type { Listing, ListingImage } from '@auctionhouse/api-client'
+import {
+  type Listing,
+  type ListingImage,
+  responsiveImage,
+} from '@auctionhouse/api-client'
+import { PHOTO_LAYOUT } from '#/lib/marketplace/photo-display'
 import { usePhotoManager } from '#/lib/marketplace/use-photo-manager'
 import { AddPhotosControl } from './AddPhotosControl'
 import { PHOTO_GRID_CLASS, PhotoThumbnail } from './PhotoThumbnail'
@@ -33,7 +38,7 @@ export function PhotoManager({ listing }: { listing: Listing }) {
           {manager.photos.map((photo, index) => (
             <PhotoThumbnail
               key={photo.url}
-              src={photo.url}
+              image={responsiveImage(photo, PHOTO_LAYOUT.sellerPhotoGrid)}
               alt={photoAlt(listing.title, index)}
               isCover={index === 0}
               removal={{

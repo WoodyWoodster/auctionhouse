@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { useId } from 'react'
-import { ListingGrid } from '#/components/listings/ListingGrid'
+import { GRID_PLACE, ListingGrid } from '#/components/listings/ListingGrid'
 import type { GradedListing } from '@auctionhouse/api-client'
 import { SECTION_TITLE_CLASS, TEXT_LINK_CLASS } from '#/lib/layout'
 import { ROUTES } from '#/lib/site'
@@ -28,7 +28,11 @@ export function BrowseSuggestions({ listings }: BrowseSuggestionsProps) {
         </Link>
       </div>
       <div className="max-sm:[&_li:nth-child(n+7)]:hidden xl:[&_li:nth-child(n+11)]:hidden">
-        <ListingGrid listings={listings} columns="wide" />
+        <ListingGrid
+          listings={listings}
+          columns="wide"
+          place={GRID_PLACE.top}
+        />
       </div>
     </section>
   )

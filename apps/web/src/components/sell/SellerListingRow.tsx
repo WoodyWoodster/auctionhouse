@@ -12,6 +12,7 @@ import {
 import { Button } from '#/components/ui/button'
 import { LISTING_STATUS_LABEL, formatMoney } from '@auctionhouse/api-client'
 import type { GradedSellerListing } from '@auctionhouse/api-client'
+import { displayImage, PHOTO_LAYOUT } from '#/lib/marketplace/photo-display'
 import { canEditPhotos, photoAlt } from '#/lib/marketplace/photos'
 import {
   describePublishFailure,
@@ -77,7 +78,7 @@ export function SellerListingRow({
           )}
         >
           <Thumbnail
-            src={listing.images.at(0)?.url}
+            image={displayImage(listing.images.at(0), PHOTO_LAYOUT.sellerRow)}
             alt={hasPhotos ? photoAlt(listing.title, 0) : ''}
             className="rounded-md"
           />

@@ -59,7 +59,7 @@ export function NewListingPhotos({
           {picker.chosen.map((photo, index) => (
             <PhotoThumbnail
               key={photo.id}
-              src={photo.previewUrl}
+              image={{ src: photo.previewUrl }}
               alt={chosenPhotoAlt(photo.file.name, index)}
               isCover={index === 0}
               removal={{ isRemoving: false, disabled, onRemove: () => remove(photo) }}
