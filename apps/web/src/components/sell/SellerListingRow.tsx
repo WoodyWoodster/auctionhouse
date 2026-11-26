@@ -35,6 +35,7 @@ const TONE_BY_STATUS: Record<ListingStatus, StatusTone> = {
   [ListingStatus.Active]: STATUS_TONE.success,
   [ListingStatus.Sold]: STATUS_TONE.solid,
   [ListingStatus.Removed]: STATUS_TONE.danger,
+  [ListingStatus.Suspended]: STATUS_TONE.danger,
 }
 
 const FULL_ROW_CLASS = cn(

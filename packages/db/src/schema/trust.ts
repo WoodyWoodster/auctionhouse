@@ -124,3 +124,29 @@ export const listingRestriction = pgTable(
 	},
 	(table) => [index("listing_restriction_listing_idx").on(table.listingId)],
 );
+
+export const accountSuspension = pgTable(
+	"account_suspension",
+	{
+		id: id(),
+		userId: text("user_id")
+			.notNull()
+			.references(() => user.id, { onDelete: "restrict" }),
+		statementOfReasons: text("statement_of_reasons").notNull(),
+		suspendedBy: text("suspended_by")
+			.notNull()
+			.references(() => user.id, { onDelete: "restrict" }),
+		createdAt: createdAt(),
+		liftedBy: text("lifted_by").references(() => user.id, { onDelete: "restrict" }),
+		liftNote: text("lift_note"),
+		liftedAt: timestamp("lifted_at", { withTimezone: true }),
+	},
+	(table) => [
+		uniqueIndex("account_suspension_active_idx").on(table.userId).where(sql`${table.liftedAt} is null`),
+		index("account_suspension_user_idx").on(table.userId, table.createdAt),
+		check(
+			"account_suspension_lift_recorded",
+			sql`(${table.liftedAt} is null) = (${table.liftedBy} is null) and (${table.liftedAt} is null) = (${table.liftNote} is null)`,
+		),
+	],
+);
