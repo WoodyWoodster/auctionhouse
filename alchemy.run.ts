@@ -109,6 +109,10 @@ export default Alchemy.Stack(
 					namespaceId: 1003,
 					simple: { limit: 30, period: 60 },
 				}),
+				GUEST_CART_RATE_LIMIT: Cloudflare.RateLimit("GUEST_CART_RATE_LIMIT", {
+					namespaceId: 1004,
+					simple: { limit: 60, period: 60 },
+				}),
 				BETTER_AUTH_URL: yield* Config.String("BETTER_AUTH_URL").pipe(
 					Config.withDefault(stack.stage === DEVELOPMENT_STAGE ? DEVELOPMENT_URL : LOCAL_URL),
 				),

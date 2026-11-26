@@ -1,4 +1,5 @@
 import type { Database } from "@auctionhouse/db";
+import type { CartOwner } from "./use-cases/cart-owner";
 
 export interface SessionUser {
 	readonly id: string;
@@ -11,5 +12,6 @@ export interface AppEnv {
 	Variables: {
 		db: Database;
 		user: SessionUser;
+		cartOwner: CartOwner | null;
 	};
 }

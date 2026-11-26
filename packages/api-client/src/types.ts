@@ -244,6 +244,12 @@ export interface CartSnapshot {
   listingIds: string[]
 }
 
+export interface CartMerge {
+  cart: Cart
+  addedListingIds: string[]
+  droppedListingIds: string[]
+}
+
 export interface Seller {
   id: string
   displayName: string

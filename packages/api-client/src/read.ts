@@ -28,6 +28,7 @@ import type {
   Cart,
   CartGroup,
   CartItem,
+  CartMerge,
   Catalogue,
   CatalogueAttribute,
   Category,
@@ -747,6 +748,15 @@ export function readCartBody(body: unknown): Cart {
     itemCount: integer(source, 'itemCount'),
     purchasableCount: integer(source, 'purchasableCount'),
     totalMinorUnits: integer(source, 'totalMinorUnits'),
+  }
+}
+
+export function readCartMergeBody(body: unknown): CartMerge {
+  const merged = fields(fields(body, 'body').merged, 'merged')
+  return {
+    cart: readCartBody(body),
+    addedListingIds: list(merged, 'addedListingIds', textItem),
+    droppedListingIds: list(merged, 'droppedListingIds', textItem),
   }
 }
 

@@ -1,25 +1,39 @@
 import { CheckoutReturn, Currency, FunnelEvent } from "@auctionhouse/domain";
 import { zValidator } from "@hono/zod-validator";
 import { Hono } from "hono";
+import { createMiddleware } from "hono/factory";
 import { z } from "zod";
 import type { AppEnv } from "../context";
+import { forgetGuest, identifyCartOwner, readGuestId, rememberGuest } from "../middleware/cart-owner";
 import { primaryDatabase } from "../middleware/database";
+import { limitGuestCartAdds } from "../middleware/rate-limit";
 import { requireUser } from "../middleware/session";
 import { createStripe } from "../stripe/client";
 import { createStripeGateway } from "../stripe/gateway";
-import { recordListingEvent } from "../use-cases/funnel";
-import { orderReturnUrl } from "./checkout";
 import { imagePath } from "../use-cases/add-listing-image";
-import { addToCart, checkOutCart, removeFromCart, viewCart } from "../use-cases/cart";
+import { addToCart, checkOutCart, EMPTY_CART, removeFromCart, viewCart } from "../use-cases/cart";
+import { type CartOwner, CartOwnerKind, cartOf, newGuestCart, userCart } from "../use-cases/cart-owner";
+import { UseCaseError, UseCaseErrorCode } from "../use-cases/errors";
+import { recordListingEvent } from "../use-cases/funnel";
+import { mergeGuestCart, NOTHING_MERGED } from "../use-cases/merge-guest-cart";
+import { orderReturnUrl } from "./checkout";
 
 const itemBody = z.object({ listingId: z.uuid() });
 const cartCheckoutBody = z
 	.object({ returnTo: z.enum(CheckoutReturn).default(CheckoutReturn.Web), currency: z.enum(Currency).optional() })
 	.default({ returnTo: CheckoutReturn.Web });
 const itemParam = z.object({ listingId: z.uuid() });
+const COOKIE_HEADER = "cookie";
 
-async function cartResponse(c: { var: AppEnv["Variables"]; env: Env }) {
-	const view = await viewCart(c.var.db, c.env.CART, c.env.LISTING, c.var.user.id);
+const answerVisitorsWithoutCookies = createMiddleware<AppEnv>(async (c, next) => {
+	if (!c.req.header(COOKIE_HEADER)) {
+		return c.json({ cart: EMPTY_CART });
+	}
+	return next();
+});
+
+async function cartResponse(c: { var: AppEnv["Variables"]; env: Env }, owner: CartOwner | null) {
+	const view = owner ? await viewCart(c.var.db, c.env.CART, c.env.LISTING, owner) : EMPTY_CART;
 	return {
 		...view,
 		groups: view.groups.map((group) => ({
@@ -33,20 +47,43 @@ async function cartResponse(c: { var: AppEnv["Variables"]; env: Env }) {
 }
 
 export const cartRoutes = new Hono<AppEnv>()
-	.get("/", primaryDatabase, requireUser, async (c) => c.json({ cart: await cartResponse(c) }))
-	.get("/live", primaryDatabase, requireUser, (c) =>
-		c.env.CART.get(c.env.CART.idFromName(c.var.user.id)).fetch(c.req.raw),
+	.get("/", answerVisitorsWithoutCookies, primaryDatabase, identifyCartOwner, async (c) =>
+		c.json({ cart: await cartResponse(c, c.var.cartOwner) }),
 	)
-	.post("/items", primaryDatabase, requireUser, zValidator("json", itemBody), async (c) => {
-		await addToCart(c.var.db, c.env.CART, c.env.LISTING, c.var.user.id, c.req.valid("json").listingId);
+	.get("/live", primaryDatabase, identifyCartOwner, (c) => {
+		if (!c.var.cartOwner) {
+			throw new UseCaseError(UseCaseErrorCode.CartNotStarted);
+		}
+		return cartOf(c.env.CART, c.var.cartOwner).fetch(c.req.raw);
+	})
+	.post("/items", primaryDatabase, identifyCartOwner, limitGuestCartAdds, zValidator("json", itemBody), async (c) => {
+		const owner = c.var.cartOwner ?? newGuestCart();
+		await addToCart(c.var.db, c.env.CART, c.env.LISTING, owner, c.req.valid("json").listingId);
+		if (owner.kind === CartOwnerKind.Guest) {
+			await rememberGuest(c, owner.guestId);
+		}
 		c.executionCtx.waitUntil(
 			recordListingEvent(c.var.db, FunnelEvent.AddToCart, c.req.valid("json").listingId, new Date()),
 		);
-		return c.json({ cart: await cartResponse(c) }, 201);
+		return c.json({ cart: await cartResponse(c, owner) }, 201);
 	})
-	.delete("/items/:listingId", primaryDatabase, requireUser, zValidator("param", itemParam), async (c) => {
-		await removeFromCart(c.env.CART, c.env.LISTING, c.var.user.id, c.req.valid("param").listingId);
-		return c.json({ cart: await cartResponse(c) });
+	.delete("/items/:listingId", primaryDatabase, identifyCartOwner, zValidator("param", itemParam), async (c) => {
+		const owner = c.var.cartOwner;
+		if (owner) {
+			await removeFromCart(c.env.CART, c.env.LISTING, owner, c.req.valid("param").listingId);
+		}
+		return c.json({ cart: await cartResponse(c, owner) });
+	})
+	.post("/merge", primaryDatabase, requireUser, async (c) => {
+		const guestId = await readGuestId(c);
+		const merged =
+			guestId === null
+				? NOTHING_MERGED
+				: await mergeGuestCart(c.var.db, c.env.CART, c.env.LISTING, c.var.user.id, guestId);
+		if (guestId !== null) {
+			forgetGuest(c);
+		}
+		return c.json({ cart: await cartResponse(c, userCart(c.var.user.id)), merged });
 	})
 	.post("/checkout", primaryDatabase, requireUser, zValidator("json", cartCheckoutBody), async (c) => {
 		const returnUrl = orderReturnUrl(c.env.BETTER_AUTH_URL, c.req.valid("json").returnTo);

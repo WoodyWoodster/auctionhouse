@@ -35,6 +35,7 @@ export const API_PATH = {
   cartItems: path('cart', 'items'),
   cartItem: (listingId: string) => path('cart', 'items', listingId),
   cartCheckout: path('cart', 'checkout'),
+  cartMerge: path('cart', 'merge'),
   cartLive: path('cart', 'live'),
   orders: path('orders'),
   order: (id: string) => path('orders', id),

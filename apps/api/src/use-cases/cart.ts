@@ -6,9 +6,11 @@ import {
 	findSellersByIds,
 	type Listing,
 	listListingImages,
+	type Seller,
 } from "@auctionhouse/db";
-import { Currency, ListingStatus } from "@auctionhouse/domain";
+import { Currency, GUEST_CART_TTL_MS, ListingStatus } from "@auctionhouse/domain";
 import { CartAddOutcome } from "../durable-objects/cart-do";
+import { type CartOwner, CartOwnerKind, cartKeyOf, cartOf, userCart } from "./cart-owner";
 import { UseCaseError, UseCaseErrorCode } from "./errors";
 import type { PaymentsGateway } from "./ports";
 import { type StartedCheckout, startCheckout } from "./start-checkout";
@@ -47,15 +49,24 @@ export interface CartView {
 	readonly payments: readonly CartPayment[];
 }
 
-function cartOf(carts: Carts, userId: string) {
-	return carts.get(carts.idFromName(userId));
+export const EMPTY_CART: CartView = {
+	groups: [],
+	itemCount: 0,
+	currency: null,
+	purchasableCount: 0,
+	totalMinorUnits: 0,
+	payments: [],
+};
+
+function sellsAs(owner: CartOwner, seller: Seller | undefined): boolean {
+	return owner.kind === CartOwnerKind.User && seller?.userId === owner.userId;
 }
 
 export async function addToCart(
 	db: Database,
 	carts: Carts,
 	stock: Listings,
-	userId: string,
+	owner: CartOwner,
 	listingId: string,
 ): Promise<void> {
 	const listing = await findListingById(db, listingId);
@@ -63,32 +74,38 @@ export async function addToCart(
 		throw new UseCaseError(UseCaseErrorCode.ListingNotFound);
 	}
 	const seller = await findSellerById(db, listing.sellerId);
-	if (seller?.userId === userId) {
+	if (sellsAs(owner, seller)) {
 		throw new UseCaseError(UseCaseErrorCode.OwnListing);
 	}
-	if ((await cartOf(carts, userId).add(listingId)) === CartAddOutcome.Full) {
+	const discardAfterMs = owner.kind === CartOwnerKind.Guest ? GUEST_CART_TTL_MS : undefined;
+	if ((await cartOf(carts, owner).add(listingId, discardAfterMs)) === CartAddOutcome.Full) {
 		throw new UseCaseError(UseCaseErrorCode.CartFull);
 	}
-	await stock.get(stock.idFromName(listingId)).watch(userId);
+	await stock.get(stock.idFromName(listingId)).watch(cartKeyOf(owner));
 }
 
-export async function removeFromCart(carts: Carts, stock: Listings, userId: string, listingId: string): Promise<void> {
-	await cartOf(carts, userId).remove([listingId]);
-	await stock.get(stock.idFromName(listingId)).unwatch(userId);
+export async function removeFromCart(
+	carts: Carts,
+	stock: Listings,
+	owner: CartOwner,
+	listingId: string,
+): Promise<void> {
+	await cartOf(carts, owner).remove([listingId]);
+	await stock.get(stock.idFromName(listingId)).unwatch(cartKeyOf(owner));
 }
 
-async function reservedByOthers(stock: Listings, listings: readonly Listing[], userId: string): Promise<Set<string>> {
+async function reservedByOthers(stock: Listings, listings: readonly Listing[], cartKey: string): Promise<Set<string>> {
 	const active = listings.filter((listing) => listing.status === ListingStatus.Active);
 	const available = await Promise.all(
-		active.map((listing) => stock.get(stock.idFromName(listing.id)).availableTo(userId)),
+		active.map((listing) => stock.get(stock.idFromName(listing.id)).availableTo(cartKey)),
 	);
 	return new Set(active.filter((_, index) => (available[index] ?? 0) < 1).map((listing) => listing.id));
 }
 
-export async function viewCart(db: Database, carts: Carts, stock: Listings, userId: string): Promise<CartView> {
-	const listingIds = await cartOf(carts, userId).list();
+export async function viewCart(db: Database, carts: Carts, stock: Listings, owner: CartOwner): Promise<CartView> {
+	const listingIds = await cartOf(carts, owner).list();
 	const listings = await findListingsByIds(db, listingIds);
-	const reserved = await reservedByOthers(stock, listings, userId);
+	const reserved = await reservedByOthers(stock, listings, cartKeyOf(owner));
 	const sellers = await findSellersByIds(db, [...new Set(listings.map((listing) => listing.sellerId))]);
 	const images = await listListingImages(db, listingIds);
 
@@ -102,7 +119,7 @@ export async function viewCart(db: Database, carts: Carts, stock: Listings, user
 				imageStorageKey: images.find((image) => image.listingId === listing.id)?.storageKey ?? null,
 				reserved: reserved.has(listing.id),
 				purchasable:
-					listing.status === ListingStatus.Active && seller.userId !== userId && !reserved.has(listing.id),
+					listing.status === ListingStatus.Active && !sellsAs(owner, seller) && !reserved.has(listing.id),
 			}));
 		const purchasable = items.filter((item) => item.purchasable);
 		groups.push({
@@ -158,7 +175,7 @@ export async function checkOutCart(
 		readonly cancelUrl: (orderId: string) => string;
 	},
 ): Promise<StartedCheckout> {
-	const view = await viewCart(db, carts, listings, input.buyerId);
+	const view = await viewCart(db, carts, listings, userCart(input.buyerId));
 	const currency = input.currency ?? view.currency;
 	const listingIds = view.groups
 		.filter((group) => group.currency === currency)

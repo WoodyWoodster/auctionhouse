@@ -29,6 +29,7 @@ export const API_ERROR = {
   tooManyPendingCheckouts: 'too_many_pending_checkouts',
   cartEmpty: 'cart_empty',
   cartFull: 'cart_full',
+  cartNotStarted: 'cart_not_started',
   conversationNotFound: 'conversation_not_found',
   ownListingConversation: 'own_listing_conversation',
   reviewNotAllowed: 'review_not_allowed',

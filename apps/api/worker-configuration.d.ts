@@ -8,6 +8,7 @@ interface __BaseEnv_Env {
 	AUTH_RATE_LIMIT: RateLimit;
 	AGENT_RATE_LIMIT: RateLimit;
 	MESSAGE_RATE_LIMIT: RateLimit;
+	GUEST_CART_RATE_LIMIT: RateLimit;
 	ADMIN_USER_IDS: "";
 	EASYPOST_API_KEY: "";
 	EASYPOST_WEBHOOK_SECRET: "";

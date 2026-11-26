@@ -23,14 +23,14 @@ type LineRow = { listing_id: string };
 type CountRow = { total: number };
 
 export class CartDO extends DurableObject<Env> {
+	private hasLinesTable: boolean;
+
 	constructor(ctx: DurableObjectState, env: Env) {
 		super(ctx, env);
-		this.ctx.storage.sql.exec(`
-			CREATE TABLE IF NOT EXISTS lines (
-				listing_id TEXT PRIMARY KEY,
-				added_at INTEGER NOT NULL
-			);
-		`);
+		const { total } = this.ctx.storage.sql
+			.exec<CountRow>("SELECT COUNT(*) AS total FROM sqlite_master WHERE type = 'table' AND name = 'lines'")
+			.one();
+		this.hasLinesTable = total > 0;
 	}
 
 	override async fetch(request: Request): Promise<Response> {
@@ -49,6 +49,10 @@ export class CartDO extends DurableObject<Env> {
 		socket.close(NORMAL_CLOSURE);
 	}
 
+	override async alarm(): Promise<void> {
+		await this.discard();
+	}
+
 	async notifyChanged(): Promise<void> {
 		const message = JSON.stringify({ type: CartMessage.Changed });
 		for (const socket of this.ctx.getWebSockets()) {
@@ -60,32 +64,31 @@ export class CartDO extends DurableObject<Env> {
 		}
 	}
 
-	async add(listingId: string): Promise<CartAddOutcome> {
-		const outcome = this.insertLine(listingId);
+	async add(listingId: string, discardAfterMs?: number): Promise<CartAddOutcome> {
+		this.createLinesTable();
+		const outcome = this.ctx.storage.transactionSync(() => this.insertLine(listingId));
+		if (discardAfterMs !== undefined) {
+			await this.ctx.storage.setAlarm(Date.now() + discardAfterMs);
+		}
 		if (outcome === CartAddOutcome.Added) {
 			await this.notifyChanged();
 		}
 		return outcome;
 	}
 
-	private insertLine(listingId: string): CartAddOutcome {
-		return this.ctx.storage.transactionSync((): CartAddOutcome => {
-			const existing = this.ctx.storage.sql
-				.exec<LineRow>("SELECT listing_id FROM lines WHERE listing_id = ?", listingId)
-				.toArray();
-			if (existing.length > 0) {
-				return CartAddOutcome.AlreadyInCart;
-			}
-			const { total } = this.ctx.storage.sql.exec<CountRow>("SELECT COUNT(*) AS total FROM lines").one();
-			if (total >= MAX_CART_LINES) {
-				return CartAddOutcome.Full;
-			}
-			this.ctx.storage.sql.exec("INSERT INTO lines (listing_id, added_at) VALUES (?, ?)", listingId, Date.now());
-			return CartAddOutcome.Added;
-		});
+	async addAll(listingIds: readonly string[]): Promise<CartAddOutcome[]> {
+		this.createLinesTable();
+		const outcomes = this.ctx.storage.transactionSync(() => listingIds.map((listingId) => this.insertLine(listingId)));
+		if (outcomes.includes(CartAddOutcome.Added)) {
+			await this.notifyChanged();
+		}
+		return outcomes;
 	}
 
 	async remove(listingIds: readonly string[]): Promise<void> {
+		if (!this.hasLinesTable) {
+			return;
+		}
 		this.ctx.storage.transactionSync(() => {
 			for (const listingId of listingIds) {
 				this.ctx.storage.sql.exec("DELETE FROM lines WHERE listing_id = ?", listingId);
@@ -95,9 +98,55 @@ export class CartDO extends DurableObject<Env> {
 	}
 
 	async list(): Promise<string[]> {
+		if (!this.hasLinesTable) {
+			return [];
+		}
 		return this.ctx.storage.sql
 			.exec<LineRow>("SELECT listing_id FROM lines ORDER BY added_at, listing_id")
 			.toArray()
 			.map((row) => row.listing_id);
+	}
+
+	async discard(): Promise<void> {
+		const cartKey = this.ctx.id.name;
+		if (cartKey !== undefined) {
+			const listingIds = await this.list();
+			await Promise.all(
+				listingIds.map((listingId) => this.env.LISTING.get(this.env.LISTING.idFromName(listingId)).unwatch(cartKey)),
+			);
+		}
+		await this.ctx.storage.deleteAll();
+		this.hasLinesTable = false;
+		for (const socket of this.ctx.getWebSockets()) {
+			socket.close(NORMAL_CLOSURE);
+		}
+	}
+
+	private createLinesTable(): void {
+		if (this.hasLinesTable) {
+			return;
+		}
+		this.ctx.storage.sql.exec(`
+			CREATE TABLE IF NOT EXISTS lines (
+				listing_id TEXT PRIMARY KEY,
+				added_at INTEGER NOT NULL
+			);
+		`);
+		this.hasLinesTable = true;
+	}
+
+	private insertLine(listingId: string): CartAddOutcome {
+		const existing = this.ctx.storage.sql
+			.exec<LineRow>("SELECT listing_id FROM lines WHERE listing_id = ?", listingId)
+			.toArray();
+		if (existing.length > 0) {
+			return CartAddOutcome.AlreadyInCart;
+		}
+		const { total } = this.ctx.storage.sql.exec<CountRow>("SELECT COUNT(*) AS total FROM lines").one();
+		if (total >= MAX_CART_LINES) {
+			return CartAddOutcome.Full;
+		}
+		this.ctx.storage.sql.exec("INSERT INTO lines (listing_id, added_at) VALUES (?, ?)", listingId, Date.now());
+		return CartAddOutcome.Added;
 	}
 }
