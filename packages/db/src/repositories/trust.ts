@@ -346,6 +346,10 @@ export async function listReports(db: Database, status: ReportStatus, limit: num
 		.limit(limit);
 }
 
+export async function listReportsForListing(db: Database, listingId: string): Promise<Report[]> {
+	return db.select().from(report).where(eq(report.listingId, listingId)).orderBy(asc(report.createdAt));
+}
+
 export async function findReport(db: Database, reportId: string): Promise<Report | undefined> {
 	const rows = await db.select().from(report).where(eq(report.id, reportId)).limit(1);
 	return rows[0];

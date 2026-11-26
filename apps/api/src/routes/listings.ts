@@ -1,10 +1,10 @@
-import { connectDatabase, findListingById, ListingSort } from "@auctionhouse/db";
+import { findListingById, ListingSort } from "@auctionhouse/db";
 import { FunnelEvent, ListingStatus, MAX_IMAGE_BYTES, MAX_REPORT_DETAILS_LENGTH, MIN_APPEAL_NOTE_LENGTH } from "@auctionhouse/domain";
 import { zValidator } from "@hono/zod-validator";
 import { type Context, Hono } from "hono";
 import { z } from "zod";
 import type { AppEnv } from "../context";
-import { primaryDatabase, readDatabase } from "../middleware/database";
+import { inBackground, primaryDatabase, readDatabase } from "../middleware/database";
 import { createListingScreener } from "../moderation/listing-screener";
 import { requireUser } from "../middleware/session";
 import { addListingImage, removeListingImage } from "../use-cases/add-listing-image";
@@ -103,8 +103,8 @@ function screenInBackground(c: Context<AppEnv>, listingId: string): void {
 	if (screener === null) {
 		return;
 	}
-	c.executionCtx.waitUntil(
-		screenListing(c.var.db, c.env.LISTING, screener, listingId).catch((error: unknown) => {
+	inBackground(c, (db) =>
+		screenListing(db, c.env.LISTING, screener, listingId).catch((error: unknown) => {
 			console.error(JSON.stringify({ message: "listing_screening_failed", listingId, error: String(error) }));
 		}),
 	);
@@ -138,11 +138,7 @@ export const listingRoutes = new Hono<AppEnv>()
 			return c.json({ error: "listing_not_found" }, 404);
 		}
 		const [withPhotos] = await withImages(c.var.db, [listing]);
-		c.executionCtx.waitUntil(
-			connectDatabase(c.env.DB.connectionString).then((db) =>
-				recordListingEvent(db, FunnelEvent.ListingView, listing.id, new Date()),
-			),
-		);
+		inBackground(c, (db) => recordListingEvent(db, FunnelEvent.ListingView, listing.id, new Date()));
 		return c.json({ listing: withPhotos });
 	})
 	.post("/:id/images", primaryDatabase, requireUser, zValidator("param", listingParam), async (c) => {

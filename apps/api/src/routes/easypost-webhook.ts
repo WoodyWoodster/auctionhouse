@@ -1,4 +1,4 @@
-import { connectDatabase } from "@auctionhouse/db";
+import { withDatabase } from "@auctionhouse/db";
 import { Hono } from "hono";
 import {
 	EASYPOST_SIGNATURE_HEADER,
@@ -23,10 +23,9 @@ export const easyPostWebhook = new Hono<{ Bindings: Env }>().post("/", async (c)
 		event.status === EasyPostTrackerStatus.Delivered &&
 		event.trackerId !== null;
 	if (delivered && event.trackerId) {
-		await recordCarrierDelivery(
-			await connectDatabase(c.env.DB.connectionString),
-			createPayoutScheduler(c.env.PAYOUT_WORKFLOW),
-			{ trackerId: event.trackerId, deliveredAt: event.deliveredAt, postalCode: event.deliveryPostalCode },
+		const delivery = { trackerId: event.trackerId, deliveredAt: event.deliveredAt, postalCode: event.deliveryPostalCode };
+		await withDatabase(c.env.DB.connectionString, (db) =>
+			recordCarrierDelivery(db, createPayoutScheduler(c.env.PAYOUT_WORKFLOW), delivery),
 		);
 	}
 	return c.json({ received: true });

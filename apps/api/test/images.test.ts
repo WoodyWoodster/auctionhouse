@@ -1,5 +1,6 @@
 import { schema, setListingStatus, withDatabase } from "@auctionhouse/db";
 import {
+	IMAGE_VARIANT_WIDTHS,
 	ImageFormat,
 	imageVariantPath,
 	ListingStatus,
@@ -70,6 +71,30 @@ async function uploadPhoto(client: TestClient, listingId: string, bytes = png())
 
 async function bytesOf(response: Response): Promise<Uint8Array> {
 	return new Uint8Array(await response.arrayBuffer());
+}
+
+async function photoStoredBeforeSizes(
+	listingId: string,
+	recorded: { width?: number; height?: number } = {},
+): Promise<string> {
+	const file = `${crypto.randomUUID()}.png`;
+	const storageKey = `listings/${listingId}/${file}`;
+	await env.IMAGES.put(storageKey, png(), { httpMetadata: { contentType: "image/png" } });
+	await withDatabase(env.DB.connectionString, (db) =>
+		db.insert(schema.listingImage).values({ listingId, storageKey, position: 0, ...recorded }),
+	);
+	return `/api/images/${listingId}/${file}`;
+}
+
+async function listedPhotos(client: TestClient, listingId: string): Promise<PhotoBody[]> {
+	const mine = await (await client.request("/api/sellers/me/listings")).json<ListingsBody>();
+	return mine.listings.find((listing) => listing.id === listingId)?.images ?? [];
+}
+
+function databaseOutOfReach(): { DB: { connectionString: string } } {
+	const url = new URL(env.DB.connectionString);
+	url.pathname = `/missing_${crypto.randomUUID().replaceAll("-", "")}`;
+	return { DB: { connectionString: url.toString() } };
 }
 
 describe("listing photos", () => {
@@ -216,21 +241,69 @@ describe("photo sizes", () => {
 
 	it("keeps showing and serving photos stored before sizes were recorded", async () => {
 		const { client, listingId } = await sellerWithDraft("Vic");
-		const file = `${crypto.randomUUID()}.png`;
-		const storageKey = `listings/${listingId}/${file}`;
-		await env.IMAGES.put(storageKey, png(), { httpMetadata: { contentType: "image/png" } });
-		await withDatabase(env.DB.connectionString, (db) =>
-			db.insert(schema.listingImage).values({ listingId, storageKey, position: 0 }),
-		);
-		const url = `/api/images/${listingId}/${file}`;
+		const url = await photoStoredBeforeSizes(listingId);
 
-		const mine = await (await client.request("/api/sellers/me/listings")).json<ListingsBody>();
-		expect(mine.listings.find((listing) => listing.id === listingId)?.images).toEqual([
-			{ url, position: 0, width: null, height: null },
-		]);
+		expect(await listedPhotos(client, listingId)).toEqual([{ url, position: 0, width: null, height: null }]);
 		expect((await anonymous(url)).status).toBe(200);
 		const resized = await anonymous(imageVariantPath(url, 160), { headers: ACCEPTS_WEBP });
 		expect(readImageDimensions(await bytesOf(resized), ImageFormat.Webp)?.width).toBe(160);
+	});
+
+	it("fills in an older photo's size the first time a resized copy of it is made", async () => {
+		const { client, listingId } = await sellerWithDraft("Flo");
+		const url = await photoStoredBeforeSizes(listingId);
+
+		const resized = await anonymous(imageVariantPath(url, 320), { headers: ACCEPTS_WEBP });
+
+		expect(resized.status).toBe(200);
+		await resized.body?.cancel();
+		expect(await listedPhotos(client, listingId)).toEqual([{ url, position: 0, ...LISTING_PHOTO_SIZE }]);
+	});
+
+	it("fills in the size when several resized copies are made at the same moment", async () => {
+		const { client, listingId } = await sellerWithDraft("Gia");
+		const url = await photoStoredBeforeSizes(listingId);
+
+		const copies = await Promise.all(
+			IMAGE_VARIANT_WIDTHS.flatMap((width) =>
+				[ACCEPTS_WEBP, ACCEPTS_AVIF].map((headers) => anonymous(imageVariantPath(url, width), { headers })),
+			),
+		);
+
+		expect(copies.map((copy) => copy.status)).toEqual(copies.map(() => 200));
+		await Promise.all(copies.map((copy) => copy.body?.cancel()));
+		expect(await listedPhotos(client, listingId)).toEqual([{ url, position: 0, ...LISTING_PHOTO_SIZE }]);
+	});
+
+	it("leaves a size that is already recorded alone", async () => {
+		const { client, listingId } = await sellerWithDraft("Hal");
+		const recorded = { width: 2400, height: 1800 };
+		const url = await photoStoredBeforeSizes(listingId, recorded);
+
+		const resized = await anonymous(imageVariantPath(url, 320), { headers: ACCEPTS_WEBP });
+
+		expect(resized.status).toBe(200);
+		await resized.body?.cancel();
+		expect(await listedPhotos(client, listingId)).toEqual([{ url, position: 0, ...recorded }]);
+	});
+
+	it("still serves the resized copy when the size cannot be saved, and saves it with a later copy", async () => {
+		const { client, listingId } = await sellerWithDraft("Ike");
+		const url = await photoStoredBeforeSizes(listingId);
+
+		const unsaved = await anonymous(imageVariantPath(url, 320), {
+			headers: ACCEPTS_WEBP,
+			bindings: databaseOutOfReach(),
+		});
+
+		expect(unsaved.status).toBe(200);
+		expect(unsaved.headers.get("cache-control")).toBe(IMMUTABLE);
+		expect(readImageDimensions(await bytesOf(unsaved), ImageFormat.Webp)?.width).toBe(320);
+		expect(await listedPhotos(client, listingId)).toEqual([{ url, position: 0, width: null, height: null }]);
+
+		const later = await anonymous(imageVariantPath(url, 640), { headers: ACCEPTS_WEBP });
+		await later.body?.cancel();
+		expect(await listedPhotos(client, listingId)).toEqual([{ url, position: 0, ...LISTING_PHOTO_SIZE }]);
 	});
 
 	it("rejects a photo whose longer edge is under the minimum, and says what the minimum is", async () => {

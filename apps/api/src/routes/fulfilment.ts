@@ -5,7 +5,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import type { AppEnv } from "../context";
 import { requireAdmin } from "../middleware/admin";
-import { primaryDatabase } from "../middleware/database";
+import { inBackground, primaryDatabase } from "../middleware/database";
 import { requireUser } from "../middleware/session";
 import { createCloudflareMailer } from "../email/cloudflare-mailer";
 import { createEasyPostTracking } from "../shipping/easypost";
@@ -32,14 +32,15 @@ const shipBody = z.object({ trackingNumber: z.string().trim().min(3).max(64) });
 
 export const fulfilmentRoutes = new Hono<AppEnv>()
 	.post("/sub-orders/:id/ship", primaryDatabase, requireUser, zValidator("param", subOrderParam), zValidator("json", shipBody), async (c) => {
+		const subOrderId = c.req.valid("param").id;
 		await markShipped(c.var.db, createPayoutScheduler(c.env.PAYOUT_WORKFLOW), createEasyPostTracking(c.env.EASYPOST_API_KEY), {
 			sellerUserId: c.var.user.id,
-			subOrderId: c.req.valid("param").id,
+			subOrderId,
 			trackingNumber: c.req.valid("json").trackingNumber,
 		});
 		const mailer = createCloudflareMailer(c.env);
 		if (mailer) {
-			c.executionCtx.waitUntil(notifyShipped(c.var.db, mailer, c.req.valid("param").id, c.env.BETTER_AUTH_URL));
+			inBackground(c, (db) => notifyShipped(db, mailer, subOrderId, c.env.BETTER_AUTH_URL));
 		}
 		return c.json({ shipped: true });
 	})
@@ -57,16 +58,15 @@ export const fulfilmentRoutes = new Hono<AppEnv>()
 		zValidator("param", subOrderParam),
 		zValidator("json", problemBody),
 		async (c) => {
+			const subOrderId = c.req.valid("param").id;
 			await reportProblem(c.var.db, {
 				buyerId: c.var.user.id,
-				subOrderId: c.req.valid("param").id,
+				subOrderId,
 				description: c.req.valid("json").description,
 			});
 			const mailer = createCloudflareMailer(c.env);
 			if (mailer) {
-				c.executionCtx.waitUntil(
-					notifyProblemReported(c.var.db, mailer, c.req.valid("param").id, c.env.BETTER_AUTH_URL),
-				);
+				inBackground(c, (db) => notifyProblemReported(db, mailer, subOrderId, c.env.BETTER_AUTH_URL));
 			}
 			return c.json({ reported: true });
 		},

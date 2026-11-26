@@ -1,4 +1,4 @@
-import { connectDatabase } from "@auctionhouse/db";
+import { withDatabase } from "@auctionhouse/db";
 import { AUTO_DELIVERY_DAYS, DeliverySource, PROBLEM_WINDOW_DAYS } from "@auctionhouse/domain";
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from "cloudflare:workers";
 import { createStripe } from "../stripe/client";
@@ -30,17 +30,15 @@ export class PayoutWorkflow extends WorkflowEntrypoint<Env, PayoutParams> {
 		const source = await this.awaitDelivery(step);
 
 		if (source !== DeliverySource.Buyer) {
-			await step.do(PayoutStep.RecordDelivery, async () => {
-				await recordDelivery(await connectDatabase(this.env.DB.connectionString), subOrderId, source);
-			});
+			await step.do(PayoutStep.RecordDelivery, () =>
+				withDatabase(this.env.DB.connectionString, (db) => recordDelivery(db, subOrderId, source)),
+			);
 			await step.sleep(PayoutStep.ProblemWindow, `${PROBLEM_WINDOW_DAYS} days`);
 		}
 
-		return step.do(PayoutStep.PayOut, { retries: PAYOUT_RETRIES }, async () =>
-			payOutIfDue(
-				await connectDatabase(this.env.DB.connectionString),
-				createStripeGateway(createStripe(this.env)),
-				subOrderId,
+		return step.do(PayoutStep.PayOut, { retries: PAYOUT_RETRIES }, () =>
+			withDatabase(this.env.DB.connectionString, (db) =>
+				payOutIfDue(db, createStripeGateway(createStripe(this.env)), subOrderId),
 			),
 		);
 	}

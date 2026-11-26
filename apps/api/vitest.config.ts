@@ -1,14 +1,14 @@
 import { cloudflareTest } from "@cloudflare/vitest-plugin";
 import { defineConfig } from "vitest/config";
-
-const PARALLEL_TEST_FILES = 2;
+import { TEST_DATABASE_URL } from "./test/test-database.ts";
 
 export default defineConfig({
-	test: { maxWorkers: PARALLEL_TEST_FILES },
+	test: { globalSetup: ["./test/global-setup.ts"] },
 	plugins: [
 		cloudflareTest({
 			wrangler: { configPath: "./wrangler.jsonc" },
 			miniflare: {
+				hyperdrives: { DB: TEST_DATABASE_URL, DB_READ: TEST_DATABASE_URL },
 				bindings: {
 					BETTER_AUTH_SECRET: "test-only-secret-not-used-anywhere-real",
 					BETTER_AUTH_URL: "http://localhost:3000",

@@ -1,6 +1,7 @@
 import {
 	type Database,
 	deleteListingImage,
+	fillMissingListingImageDimensions,
 	findListingById,
 	findSellerByUserId,
 	insertListingImage,
@@ -8,6 +9,7 @@ import {
 } from "@auctionhouse/db";
 import {
 	detectImageFormat,
+	type ImageDimensions,
 	ListingStatus,
 	MAX_IMAGE_BYTES,
 	MAX_IMAGES_PER_LISTING,
@@ -62,6 +64,17 @@ export async function addListingImage(
 		throw new UseCaseError(UseCaseErrorCode.TooManyImages);
 	}
 	return image;
+}
+
+export async function recordMissingImageDimensions(
+	db: Database,
+	input: { readonly listingId: string; readonly fileName: string; readonly dimensions: ImageDimensions },
+): Promise<void> {
+	await fillMissingListingImageDimensions(db, {
+		listingId: input.listingId,
+		storageKey: imageStorageKey(input.listingId, input.fileName),
+		...input.dimensions,
+	});
 }
 
 export async function removeListingImage(

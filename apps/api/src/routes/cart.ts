@@ -5,7 +5,7 @@ import { createMiddleware } from "hono/factory";
 import { z } from "zod";
 import type { AppEnv } from "../context";
 import { forgetGuest, identifyCartOwner, readGuestId, rememberGuest } from "../middleware/cart-owner";
-import { primaryDatabase } from "../middleware/database";
+import { inBackground, primaryDatabase } from "../middleware/database";
 import { limitGuestCartAdds } from "../middleware/rate-limit";
 import { requireUser } from "../middleware/session";
 import { createStripe } from "../stripe/client";
@@ -60,13 +60,12 @@ export const cartRoutes = new Hono<AppEnv>()
 	})
 	.post("/items", primaryDatabase, identifyCartOwner, limitGuestCartAdds, zValidator("json", itemBody), async (c) => {
 		const owner = c.var.cartOwner ?? newGuestCart();
-		await addToCart(c.var.db, c.env.CART, c.env.LISTING, owner, c.req.valid("json").listingId);
+		const { listingId } = c.req.valid("json");
+		await addToCart(c.var.db, c.env.CART, c.env.LISTING, owner, listingId);
 		if (owner.kind === CartOwnerKind.Guest) {
 			await rememberGuest(c, owner.guestId);
 		}
-		c.executionCtx.waitUntil(
-			recordListingEvent(c.var.db, FunnelEvent.AddToCart, c.req.valid("json").listingId, new Date()),
-		);
+		inBackground(c, (db) => recordListingEvent(db, FunnelEvent.AddToCart, listingId, new Date()));
 		return c.json({ cart: await cartResponse(c, owner) }, 201);
 	})
 	.delete("/items/:listingId", primaryDatabase, identifyCartOwner, zValidator("param", itemParam), async (c) => {
