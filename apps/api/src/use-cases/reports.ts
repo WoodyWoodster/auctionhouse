@@ -65,11 +65,16 @@ export async function dismissReport(
 	}
 }
 
+export interface Takedown {
+	readonly listingId: string;
+	readonly wasAlreadyRemoved: boolean;
+}
+
 export async function takeDownListing(
 	db: Database,
 	stock: Env["LISTING"],
 	input: { readonly adminId: string; readonly reportId: string; readonly statementOfReasons: string },
-): Promise<void> {
+): Promise<Takedown> {
 	const report = await findReport(db, input.reportId);
 	if (!report) {
 		throw new UseCaseError(UseCaseErrorCode.ReportNotFound);
@@ -77,7 +82,8 @@ export async function takeDownListing(
 	if (report.status !== ReportStatus.Open) {
 		throw new UseCaseError(UseCaseErrorCode.ReportAlreadyResolved);
 	}
-	if (await removeListing(db, report.listingId)) {
+	const removedNow = await removeListing(db, report.listingId);
+	if (removedNow) {
 		await stock.get(stock.idFromName(report.listingId)).setQuantity(0);
 	}
 	await insertListingRestriction(db, {
@@ -91,13 +97,19 @@ export async function takeDownListing(
 		note: input.statementOfReasons,
 		resolvedBy: input.adminId,
 	});
+	return { listingId: report.listingId, wasAlreadyRemoved: !removedNow };
+}
+
+export interface Restoration {
+	readonly listingId: string;
+	readonly isOnSale: boolean;
 }
 
 export async function putBackOnSale(
 	db: Database,
 	stock: Env["LISTING"],
 	input: { readonly adminId: string; readonly reportId: string; readonly note: string },
-): Promise<void> {
+): Promise<Restoration> {
 	const report = await findReport(db, input.reportId);
 	if (!report) {
 		throw new UseCaseError(UseCaseErrorCode.ReportNotFound);
@@ -111,6 +123,7 @@ export async function putBackOnSale(
 	}
 	await stock.get(stock.idFromName(restored.id)).setQuantity(restored.quantity);
 	await dismissOpenReportsForListing(db, { listingId: restored.id, note: input.note, resolvedBy: input.adminId });
+	return { listingId: restored.id, isOnSale: restored.status === ListingStatus.Active };
 }
 
 export async function appealRemoval(

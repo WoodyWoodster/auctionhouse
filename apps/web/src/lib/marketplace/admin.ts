@@ -10,7 +10,12 @@ import {
   type ApiMessages,
   describeApiFailure,
 } from '@auctionhouse/api-client'
-import { API_PATH } from '@auctionhouse/api-client'
+import {
+  API_PATH,
+  readAccountToReviewBody,
+  readSuspensionLiftResultBody,
+  readSuspensionResultBody,
+} from '@auctionhouse/api-client'
 import type {
   FunnelStepCount,
   TaxJurisdiction,
@@ -52,6 +57,30 @@ const PAYOUT_MESSAGES: ApiMessages = {
   [API_ERROR.subOrderNotFound]: 'This sale could not be found.',
 }
 
+const ACCOUNT_GONE_MESSAGE =
+  'This account no longer exists. The list has been refreshed.'
+
+const ACCOUNT_MESSAGES: ApiMessages = {
+  [API_ERROR.accountAlreadySuspended]:
+    'This account is already suspended, possibly by another member of staff. The list has been refreshed.',
+  [API_ERROR.accountNotSuspended]:
+    'This account is not suspended any more, possibly lifted by another member of staff. The list has been refreshed.',
+  [API_ERROR.accountNotFound]: ACCOUNT_GONE_MESSAGE,
+  [API_ERROR.staffAccount]:
+    'This is a staff account. Staff accounts cannot be suspended.',
+}
+
+const FIND_ACCOUNT_MESSAGES: ApiMessages = {
+  [API_ERROR.accountNotFound]:
+    'No account uses that email address. Check the spelling and try again.',
+}
+
+const ACCOUNT_FALLBACK =
+  'The account could not be updated right now. Nothing was changed. Try again in a moment.'
+
+const FIND_ACCOUNT_FALLBACK =
+  'The account could not be looked up right now. Try again in a moment.'
+
 const RESOLVE_FALLBACK =
   'The report could not be updated right now. Nothing was changed. Try again in a moment.'
 
@@ -88,6 +117,38 @@ export function refundHeldPayout(subOrderId: string) {
 
 export function releaseHeldPayout(subOrderId: string) {
   return postApi(API_PATH.releaseSubOrder(subOrderId), undefined, ignoreBody)
+}
+
+export function findAccountByEmail(email: string) {
+  return postApi(API_PATH.findAccount, { email }, readAccountToReviewBody)
+}
+
+export function suspendAccount(userId: string, statementOfReasons: string) {
+  return postApi(
+    API_PATH.suspendAccount(userId),
+    { statementOfReasons },
+    readSuspensionResultBody,
+  )
+}
+
+export function liftSuspension(userId: string, note: string) {
+  return postApi(
+    API_PATH.liftSuspension(userId),
+    { note },
+    readSuspensionLiftResultBody,
+  )
+}
+
+export function describeAccountFailure(failure: ApiFailure): string {
+  return describeApiFailure(failure, ACCOUNT_MESSAGES, ACCOUNT_FALLBACK)
+}
+
+export function describeFindAccountFailure(failure: ApiFailure): string {
+  return describeApiFailure(
+    failure,
+    FIND_ACCOUNT_MESSAGES,
+    FIND_ACCOUNT_FALLBACK,
+  )
 }
 
 export function describeResolveReportFailure(failure: ApiFailure): string {

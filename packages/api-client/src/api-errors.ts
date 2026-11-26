@@ -40,6 +40,11 @@ export const API_ERROR = {
   reportAlreadyResolved: 'report_already_resolved',
   orderDisputed: 'order_disputed',
   tooManyAttempts: 'too_many_attempts',
+  accountSuspended: 'account_suspended',
+  accountNotFound: 'account_not_found',
+  accountAlreadySuspended: 'account_already_suspended',
+  accountNotSuspended: 'account_not_suspended',
+  staffAccount: 'staff_account',
 } as const
 export type ApiErrorCode = (typeof API_ERROR)[keyof typeof API_ERROR]
 

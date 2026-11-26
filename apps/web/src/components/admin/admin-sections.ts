@@ -43,7 +43,9 @@ export function adminCounts(admin: AdminConsole): AdminCounts {
     [ADMIN_SECTION.flaggedMessages]: admin.flaggedMessages.filter(
       (message) => message.held,
     ).length,
-    [ADMIN_SECTION.accounts]: admin.accountsToReview.length,
+    [ADMIN_SECTION.accounts]: admin.accountsToReview.filter(
+      (account) => account.suspension === null,
+    ).length,
     [ADMIN_SECTION.tax]: admin.taxJurisdictions.filter(
       (jurisdiction) => jurisdiction.nearingThreshold,
     ).length,

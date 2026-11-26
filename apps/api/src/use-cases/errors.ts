@@ -41,6 +41,11 @@ export const UseCaseErrorCode = {
 	OrderDisputed: "order_disputed",
 	CheckoutInProgress: "checkout_in_progress",
 	TooManyPendingCheckouts: "too_many_pending_checkouts",
+	AccountSuspended: "account_suspended",
+	AccountNotFound: "account_not_found",
+	AccountAlreadySuspended: "account_already_suspended",
+	AccountNotSuspended: "account_not_suspended",
+	StaffAccount: "staff_account",
 } as const;
 export type UseCaseErrorCode = (typeof UseCaseErrorCode)[keyof typeof UseCaseErrorCode];
 
@@ -87,6 +92,11 @@ const STATUS_BY_CODE = {
 	[UseCaseErrorCode.OrderDisputed]: 409,
 	[UseCaseErrorCode.CheckoutInProgress]: 409,
 	[UseCaseErrorCode.TooManyPendingCheckouts]: 429,
+	[UseCaseErrorCode.AccountSuspended]: 403,
+	[UseCaseErrorCode.AccountNotFound]: 404,
+	[UseCaseErrorCode.AccountAlreadySuspended]: 409,
+	[UseCaseErrorCode.AccountNotSuspended]: 409,
+	[UseCaseErrorCode.StaffAccount]: 403,
 } as const satisfies Record<UseCaseErrorCode, number>;
 
 export class UseCaseError extends Error {

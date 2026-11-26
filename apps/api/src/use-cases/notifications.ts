@@ -15,11 +15,11 @@ function itemList(part: OrderContacts["parts"][number]): string {
 	return part.lines.map((line) => `- ${line.titleSnapshot}`).join("\n");
 }
 
-function link(baseUrl: string, path: string): string {
+export function link(baseUrl: string, path: string): string {
 	return new URL(path, baseUrl).toString();
 }
 
-async function deliver(mailer: Mailer, messages: readonly EmailMessage[]): Promise<void> {
+export async function deliver(mailer: Mailer, messages: readonly EmailMessage[]): Promise<void> {
 	for (const message of messages) {
 		try {
 			await mailer.send(message);
@@ -117,6 +117,34 @@ export async function notifyProblemReported(
 			]
 				.filter((paragraph) => paragraph !== "")
 				.join("\n\n"),
+		},
+	]);
+}
+
+export async function notifyUnshippedOrderRefunded(
+	db: Database,
+	mailer: Mailer,
+	subOrderId: string,
+	baseUrl: string,
+): Promise<void> {
+	const context = await findSubOrderContext(db, subOrderId);
+	const contacts = context ? await findOrderContacts(db, context.order.id) : undefined;
+	const part = contacts?.parts.find((candidate) => candidate.subOrder.id === subOrderId);
+	if (!contacts || !part || part.subOrder.status !== SubOrderStatus.Refunded) {
+		return;
+	}
+	const refunded = part.subOrder.itemsMinorUnits + part.subOrder.shippingMinorUnits;
+	await deliver(mailer, [
+		{
+			to: contacts.buyer.email,
+			subject: `Your order from ${part.sellerName} was refunded`,
+			text: [
+				`Hi ${contacts.buyer.name},`,
+				`${part.sellerName} can no longer send this part of your order, so we cancelled it:\n${itemList(part)}`,
+				`We refunded ${money(refunded, contacts.order.currency)} to the payment method you used. Your bank decides how soon it shows on your statement.`,
+				"You do not need to do anything. Anything else in the same order is not affected.",
+				`View your order: ${link(baseUrl, `/orders/${contacts.order.id}`)}`,
+			].join("\n\n"),
 		},
 	]);
 }

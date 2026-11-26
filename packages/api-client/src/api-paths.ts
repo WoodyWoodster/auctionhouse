@@ -58,6 +58,11 @@ export const API_PATH = {
   heldSubOrders: path('admin', 'held-sub-orders'),
   flaggedMessages: path('admin', 'flagged-messages'),
   accountsToReview: path('admin', 'accounts-to-review'),
+  findAccount: path('admin', 'accounts', 'find'),
+  suspendAccount: (userId: string) =>
+    path('admin', 'accounts', userId, 'suspend'),
+  liftSuspension: (userId: string) =>
+    path('admin', 'accounts', userId, 'lift-suspension'),
   releaseMessage: (id: string) => path('admin', 'messages', id, 'release'),
   restoreReport: (id: string) => path('admin', 'reports', id, 'restore'),
   refundSubOrder: (id: string) => path('admin', 'sub-orders', id, 'refund'),

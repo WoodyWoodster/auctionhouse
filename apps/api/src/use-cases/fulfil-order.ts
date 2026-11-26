@@ -7,6 +7,7 @@ import {
 	findSubOrderContext,
 	findSubOrderIdByTracker,
 	insertLedgerEntries,
+	isSellerSuspended,
 	type NewLedgerEntry,
 	type SubOrderContext,
 	transitionSubOrder,
@@ -137,8 +138,15 @@ export async function confirmDelivery(
 	) {
 		throw new UseCaseError(UseCaseErrorCode.SubOrderWrongState);
 	}
+	if (!(await isSellerSuspended(db, context.subOrder.sellerId))) {
+		await payOutOrDefer(db, payments, input.subOrderId);
+	}
+	await scheduler.notifyDelivered(input.subOrderId, DeliverySource.Buyer);
+}
+
+async function payOutOrDefer(db: Database, payments: PaymentsGateway, subOrderId: string): Promise<void> {
 	try {
-		await payOutSubOrder(db, payments, input.subOrderId);
+		await payOutSubOrder(db, payments, subOrderId);
 	} catch (error) {
 		const payoutDeferred =
 			error instanceof UseCaseError &&
@@ -147,7 +155,6 @@ export async function confirmDelivery(
 			throw error;
 		}
 	}
-	await scheduler.notifyDelivered(input.subOrderId, DeliverySource.Buyer);
 }
 
 export async function recordDelivery(
@@ -168,6 +175,7 @@ export async function recordDelivery(
 export const DuePayoutOutcome = {
 	PaidOut: "paid_out",
 	NotDue: "not_due",
+	HeldForStaff: "held_for_staff",
 } as const;
 export type DuePayoutOutcome = (typeof DuePayoutOutcome)[keyof typeof DuePayoutOutcome];
 
@@ -181,6 +189,9 @@ export async function payOutIfDue(
 	const due = subOrder.status === SubOrderStatus.Delivered && payoutBlockOf(order) === null;
 	if (!resuming && !due) {
 		return DuePayoutOutcome.NotDue;
+	}
+	if (!resuming && (await isSellerSuspended(db, subOrder.sellerId))) {
+		return DuePayoutOutcome.HeldForStaff;
 	}
 	await payOutSubOrder(db, payments, subOrderId);
 	return DuePayoutOutcome.PaidOut;

@@ -7,6 +7,7 @@ import {
   DeliverySource,
   DriftReason,
   FunnelStage,
+  HeldPayoutReason,
   ListingCondition,
   ListingStatus,
   MessageConcern,
@@ -21,6 +22,7 @@ import { API_PATH } from './api-paths'
 import { LISTING_SORT } from './browse'
 import { CONVERSATION_SIDE } from './conversations'
 import type {
+  AccountSuspension,
   AccountToReview,
   Account,
   AttributeProblem,
@@ -62,6 +64,8 @@ import type {
   Shop,
   ShopReview,
   SubOrder,
+  SuspensionLiftResult,
+  SuspensionResult,
   TaxJurisdiction,
   Vertical,
   Visitor,
@@ -635,18 +639,59 @@ function readFlaggedMessage(value: unknown): FlaggedMessage {
   }
 }
 
+function readAccountSuspension(value: unknown): AccountSuspension {
+  const source = fields(value, 'suspension')
+  return {
+    id: text(source, 'id'),
+    statementOfReasons: text(source, 'statementOfReasons'),
+    suspendedByName: text(source, 'suspendedByName'),
+    suspendedAt: text(source, 'suspendedAt'),
+    liftedByName: optionalText(source, 'liftedByName'),
+    liftNote: optionalText(source, 'liftNote'),
+    liftedAt: optionalText(source, 'liftedAt'),
+  }
+}
+
 function readAccountToReview(value: unknown): AccountToReview {
   const source = fields(value, 'account')
   return {
     userId: text(source, 'userId'),
     name: text(source, 'name'),
+    email: text(source, 'email'),
+    staff: flag(source, 'staff'),
     heldMessages: integer(source, 'heldMessages'),
     removedListings: integer(source, 'removedListings'),
+    suspension:
+      source.suspension === null
+        ? null
+        : readAccountSuspension(source.suspension),
+    pastSuspensions: list(source, 'pastSuspensions', readAccountSuspension),
   }
 }
 
 export function readAccountsToReviewBody(body: unknown): AccountToReview[] {
   return list(fields(body, 'body'), 'accounts', readAccountToReview)
+}
+
+export function readAccountToReviewBody(body: unknown): AccountToReview {
+  return readAccountToReview(fields(body, 'body').account)
+}
+
+export function readSuspensionResultBody(body: unknown): SuspensionResult {
+  const source = fields(body, 'body')
+  return {
+    hiddenListings: integer(source, 'hiddenListings'),
+    refundedOrders: integer(source, 'refundedOrders'),
+    refundsPending: integer(source, 'refundsPending'),
+  }
+}
+
+export function readSuspensionLiftResultBody(
+  body: unknown,
+): SuspensionLiftResult {
+  return {
+    restoredListings: integer(fields(body, 'body'), 'restoredListings'),
+  }
 }
 
 export function readFlaggedMessagesBody(body: unknown): FlaggedMessage[] {
@@ -661,8 +706,10 @@ function readHeldPayout(value: unknown): HeldPayout {
     buyerName: text(source, 'buyerName'),
     amountMinorUnits: integer(source, 'amountMinorUnits'),
     currency: oneOf(Currency, source, 'currency'),
+    reason: oneOf(HeldPayoutReason, source, 'reason'),
     problemDescription: optionalText(source, 'problemDescription'),
     problemReportedAt: optionalText(source, 'problemReportedAt'),
+    deliveredAt: optionalText(source, 'deliveredAt'),
   }
 }
 

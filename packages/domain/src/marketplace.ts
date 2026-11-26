@@ -30,6 +30,7 @@ export const ListingStatus = {
 	Active: "active",
 	Sold: "sold",
 	Removed: "removed",
+	Suspended: "suspended",
 } as const;
 export type ListingStatus = (typeof ListingStatus)[keyof typeof ListingStatus];
 

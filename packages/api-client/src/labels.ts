@@ -1,5 +1,6 @@
 import {
   DriftReason,
+  HeldPayoutReason,
   ListingCondition,
   ListingStatus,
   MessageConcern,
@@ -33,6 +34,7 @@ export const LISTING_STATUS_LABEL: Record<ListingStatus, string> = {
   [ListingStatus.Active]: 'Published',
   [ListingStatus.Sold]: 'Sold',
   [ListingStatus.Removed]: 'Removed',
+  [ListingStatus.Suspended]: 'Hidden, account suspended',
 }
 
 export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = {
@@ -91,4 +93,9 @@ export const REPORT_SOURCE_LABEL: Record<ReportSource, string> = {
 export const DRIFT_REASON_LABEL: Record<DriftReason, string> = {
   [DriftReason.MissingFromLedger]: 'Missing from ledger',
   [DriftReason.AmountMismatch]: 'Amounts differ',
+}
+
+export const HELD_PAYOUT_REASON_LABEL: Record<HeldPayoutReason, string> = {
+  [HeldPayoutReason.ProblemReported]: 'Buyer reported a problem',
+  [HeldPayoutReason.SellerSuspended]: 'Seller is suspended',
 }

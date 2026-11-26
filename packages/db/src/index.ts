@@ -6,5 +6,6 @@ export * from "./repositories/orders";
 export * from "./repositories/seller-debts";
 export * from "./repositories/sellers";
 export * from "./repositories/shipping-profiles";
+export * from "./repositories/suspensions";
 export * from "./repositories/trust";
 export * as schema from "./schema";

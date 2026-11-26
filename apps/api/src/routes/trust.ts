@@ -1,4 +1,4 @@
-import { findSellerById, listHeldSubOrders, listReviewedSubOrderIds } from "@auctionhouse/db";
+import { findSellerById, listReviewedSubOrderIds } from "@auctionhouse/db";
 import {
 	MAX_MESSAGE_LENGTH,
 	MAX_RATING,
@@ -13,6 +13,7 @@ import { zValidator } from "@hono/zod-validator";
 import { Hono } from "hono";
 import { z } from "zod";
 import type { AppEnv } from "../context";
+import { notifyInBackground } from "../email/notify-in-background";
 import { isAdmin, requireAdmin } from "../middleware/admin";
 import { primaryDatabase, readDatabase } from "../middleware/database";
 import { limitMessages } from "../middleware/rate-limit";
@@ -29,7 +30,14 @@ import {
 } from "../use-cases/messaging";
 import { dismissReport, putBackOnSale, reportListing, takeDownListing, viewReportQueue } from "../use-cases/reports";
 import { leaveReview, viewShopReviews } from "../use-cases/reviews";
-import { viewAccountsToReview, viewFlaggedMessages } from "../use-cases/screen-message";
+import { viewHeldPayouts } from "../use-cases/held-payouts";
+import {
+	notifyListingRemoved,
+	notifyListingRestored,
+	notifyMessageDelivered,
+	notifyMessageHeld,
+} from "../use-cases/moderation-notifications";
+import { viewFlaggedMessages } from "../use-cases/screen-message";
 import { createMessageScreener } from "../moderation/jev";
 
 const idParam = z.object({ id: z.uuid() });
@@ -84,6 +92,9 @@ export const trustRoutes = new Hono<AppEnv>()
 				conversationId: c.req.valid("param").id,
 				body: c.req.valid("json").body,
 			});
+			if (message.held) {
+				notifyInBackground(c, (db, mailer) => notifyMessageHeld(db, mailer, message.id, c.env.BETTER_AUTH_URL));
+			}
 			return c.json({ message }, 201);
 		},
 	)
@@ -157,11 +168,12 @@ export const trustRoutes = new Hono<AppEnv>()
 		zValidator("param", idParam),
 		zValidator("json", takedownBody),
 		async (c) => {
-			await takeDownListing(c.var.db, c.env.LISTING, {
+			const takedown = await takeDownListing(c.var.db, c.env.LISTING, {
 				adminId: c.var.user.id,
 				reportId: c.req.valid("param").id,
 				statementOfReasons: c.req.valid("json").statementOfReasons,
 			});
+			notifyInBackground(c, (db, mailer) => notifyListingRemoved(db, mailer, takedown, c.env.BETTER_AUTH_URL));
 			return c.json({ removed: true });
 		},
 	)
@@ -173,24 +185,28 @@ export const trustRoutes = new Hono<AppEnv>()
 		zValidator("param", idParam),
 		zValidator("json", dismissBody),
 		async (c) => {
-			await putBackOnSale(c.var.db, c.env.LISTING, {
+			const restoration = await putBackOnSale(c.var.db, c.env.LISTING, {
 				adminId: c.var.user.id,
 				reportId: c.req.valid("param").id,
 				note: c.req.valid("json").note,
 			});
+			if (restoration.isOnSale) {
+				notifyInBackground(c, (db, mailer) =>
+					notifyListingRestored(db, mailer, restoration.listingId, c.env.BETTER_AUTH_URL),
+				);
+			}
 			return c.json({ restored: true });
 		},
 	)
 	.post("/admin/messages/:id/release", primaryDatabase, requireUser, requireAdmin, zValidator("param", idParam), async (c) => {
-		await releaseHeldMessage(c.var.db, userNotifier(c.env), c.req.valid("param").id);
+		const messageId = c.req.valid("param").id;
+		await releaseHeldMessage(c.var.db, userNotifier(c.env), messageId);
+		notifyInBackground(c, (db, mailer) => notifyMessageDelivered(db, mailer, messageId, c.env.BETTER_AUTH_URL));
 		return c.json({ released: true });
 	})
-	.get("/admin/accounts-to-review", primaryDatabase, requireUser, requireAdmin, async (c) =>
-		c.json({ accounts: await viewAccountsToReview(c.var.db, new Date()) }),
-	)
 	.get("/admin/flagged-messages", primaryDatabase, requireUser, requireAdmin, async (c) =>
 		c.json({ messages: await viewFlaggedMessages(c.var.db) }),
 	)
 	.get("/admin/held-sub-orders", primaryDatabase, requireUser, requireAdmin, async (c) =>
-		c.json({ subOrders: await listHeldSubOrders(c.var.db) }),
+		c.json({ subOrders: await viewHeldPayouts(c.var.db, new Date()) }),
 	);

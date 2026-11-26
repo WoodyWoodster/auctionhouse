@@ -41,6 +41,12 @@ export const ListingConcern = {
 } as const;
 export type ListingConcern = (typeof ListingConcern)[keyof typeof ListingConcern];
 
+export const HeldPayoutReason = {
+	ProblemReported: "problem_reported",
+	SellerSuspended: "seller_suspended",
+} as const;
+export type HeldPayoutReason = (typeof HeldPayoutReason)[keyof typeof HeldPayoutReason];
+
 export const STRIKE_WINDOW_DAYS = 30;
 export const STRIKES_BEFORE_REVIEW = 3;
 export const MIN_RATING = 1;
@@ -50,4 +56,5 @@ export const MAX_REVIEW_LENGTH = 2000;
 export const MAX_REPORT_DETAILS_LENGTH = 2000;
 export const MIN_STATEMENT_OF_REASONS_LENGTH = 20;
 export const MIN_APPEAL_NOTE_LENGTH = 10;
+export const MAX_EMAIL_LENGTH = 320;
 export const PROBLEM_REPORT_LIMITS = { min: 10, max: 2000 } as const;

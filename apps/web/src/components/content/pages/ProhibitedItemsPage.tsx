@@ -78,7 +78,8 @@ function Removal() {
       <p>
         The listing is taken off sale and can no longer be bought. In your
         listings it is marked as removed, with the reason: the rule the
-        screening matched, or the explanation staff wrote.
+        screening matched, or the explanation staff wrote. The same reason is
+        emailed to you.
       </p>
       <p>
         An automatic removal is a hold while staff review the listing. It is
@@ -87,7 +88,9 @@ function Removal() {
       <p>
         An account with {POLICY.strikesBeforeReview} or more automatically
         removed listings or held messages in {POLICY.strikeWindow} is put in
-        front of staff for review.
+        front of staff for review. Staff can then suspend the account. While
+        it is suspended the account cannot sign in and its listings are
+        hidden, and the reason is emailed to the account holder.
       </p>
     </>
   )

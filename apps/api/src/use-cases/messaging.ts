@@ -20,6 +20,7 @@ import { UseCaseError, UseCaseErrorCode } from "./errors";
 import type { MessageScreener, MessageVerdict } from "./ports";
 
 const CONCERN_SEPARATOR = ",";
+const OPEN_TO_QUESTIONS: readonly ListingStatus[] = [ListingStatus.Active, ListingStatus.Sold];
 const NOT_SCREENED: MessageVerdict = { concerns: [], hold: false };
 
 export interface MessageView {
@@ -76,7 +77,7 @@ export async function startConversation(
 	input: { readonly buyerId: string; readonly listingId: string },
 ): Promise<Conversation> {
 	const listing = await findListingById(db, input.listingId);
-	if (!listing || listing.status === ListingStatus.Draft || listing.status === ListingStatus.Removed) {
+	if (!listing || !OPEN_TO_QUESTIONS.includes(listing.status)) {
 		throw new UseCaseError(UseCaseErrorCode.ListingNotFound);
 	}
 	const seller = await findSellerById(db, listing.sellerId);

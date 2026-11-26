@@ -11,6 +11,7 @@ import { imageRoutes } from "./routes/images";
 import { listingRoutes } from "./routes/listings";
 import { sellerRoutes } from "./routes/sellers";
 import { stripeWebhook } from "./routes/stripe-webhook";
+import { suspensionRoutes } from "./routes/suspensions";
 import { trustRoutes } from "./routes/trust";
 import { UseCaseError } from "./use-cases/errors";
 
@@ -33,6 +34,7 @@ export const app = new Hono<AppEnv>()
 	.route("/api", agentRoutes)
 	.route("/api", catalogueRoutes)
 	.route("/api", trustRoutes)
+	.route("/api", suspensionRoutes)
 	.route("/api", checkoutRoutes)
 	.route("/api", fulfilmentRoutes);
 

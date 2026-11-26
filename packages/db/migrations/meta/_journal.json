@@ -141,6 +141,13 @@
       "when": 1795726457098,
       "tag": "0019_seller_debt",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1795728598153,
+      "tag": "0020_account_suspension",
+      "breakpoints": true
     }
   ]
 }
