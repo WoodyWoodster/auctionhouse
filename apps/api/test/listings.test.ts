@@ -2,6 +2,7 @@ import { attachStripeAccount, setTransfersActive, withDatabase } from "@auctionh
 import { ListingStatus, TraderStatus } from "@auctionhouse/domain";
 import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
+import { app } from "../src/app";
 import { CERAMICS_BODY, png } from "./fixtures";
 import { anonymous, signUp, type TestClient } from "./helpers";
 
@@ -39,9 +40,18 @@ async function createDraft(client: TestClient): Promise<ListingBody["listing"]> 
 describe("regions", () => {
 	it("lists only the regions that are open, and refuses a shop in one that is not", async () => {
 		const response = await anonymous("/api/regions");
-		const { regions } = await response.json<{ regions: { region: string; currency: string }[] }>();
+		const { regions } = await response.clone().json<{ regions: { region: string; currency: string }[] }>();
 		expect(regions).toContainEqual({ region: "US", currency: "usd", shipToCountries: ["US"] });
 		expect(regions.some((region) => region.region === "EU")).toBe(false);
+
+		const visitor = async (country: string) => {
+			const reply = await app.request("/api/regions", { headers: { "cf-ipcountry": country } }, env);
+			return reply.json<{ visitor: { country: string | null; region: string | null } }>();
+		};
+		expect((await visitor("US")).visitor).toEqual({ country: "US", region: "US" });
+		expect((await visitor("GB")).visitor).toEqual({ country: "GB", region: null });
+		expect((await visitor("XX")).visitor).toEqual({ country: null, region: null });
+		expect((await response.clone().json<{ visitor: object }>()).visitor).toEqual({ country: null, region: null });
 
 		const client = await signUp("Eu");
 		const refused = await client.request("/api/sellers", {

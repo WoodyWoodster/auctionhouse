@@ -444,3 +444,9 @@ export interface AdminConsole {
   reconciliationRuns: ReconciliationRun[]
   funnel: Funnel
 }
+
+export interface Visitor {
+  country: string | null
+  servedByRegion: boolean
+  shipToCountries: string[]
+}

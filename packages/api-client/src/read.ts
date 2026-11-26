@@ -58,6 +58,7 @@ import type {
   SubOrder,
   TaxJurisdiction,
   Vertical,
+  Visitor,
 } from './types'
 
 const SECURE_PROTOCOL = 'https:'
@@ -758,5 +759,22 @@ export function readFunnelBody(body: unknown): Funnel {
     days: integer(source, 'days'),
     buyer: list(source, 'buyer', readFunnelStep),
     seller: list(source, 'seller', readFunnelStep),
+  }
+}
+
+export function readVisitorBody(body: unknown): Visitor {
+  const source = fields(body, 'body')
+  const visitor = fields(source.visitor, 'visitor')
+  const regions = list(source, 'regions', (value) =>
+    list(fields(value, 'region'), 'shipToCountries', (country) =>
+      typeof country === 'string' ? country : '',
+    ),
+  )
+  return {
+    country: optionalText(visitor, 'country'),
+    servedByRegion: optionalText(visitor, 'region') !== null,
+    shipToCountries: [...new Set(regions.flat())].filter(
+      (country) => country !== '',
+    ),
   }
 }

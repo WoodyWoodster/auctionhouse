@@ -10,6 +10,7 @@ import type { ReactNode } from 'react'
 import { NavigationProgress } from '#/components/site/NavigationProgress'
 import { ErrorPage, NotFoundPage } from '#/components/site/PageMessage'
 import { SiteFooter } from '#/components/site/SiteFooter'
+import { RegionNotice } from '#/components/site/RegionNotice'
 import { SiteHeader } from '#/components/site/SiteHeader'
 import { useLiveCart } from '#/lib/marketplace/use-live-cart'
 import { keepOnFailedRefresh, useLastLoaded } from '#/lib/refresh'
@@ -80,6 +81,7 @@ function RootLayout() {
         cartItemCount={shell.cart?.itemCount ?? null}
         verticals={shell.verticals}
       />
+      <RegionNotice visitor={shell.visitor} />
       <Outlet />
       <SiteFooter />
     </ShellProvider>

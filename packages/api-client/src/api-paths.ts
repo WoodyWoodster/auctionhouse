@@ -58,4 +58,5 @@ export const API_PATH = {
   taxExposure: path('admin', 'tax-exposure'),
   reconciliation: path('admin', 'reconciliation'),
   funnel: path('admin', 'funnel'),
+  regions: path('regions'),
 } as const

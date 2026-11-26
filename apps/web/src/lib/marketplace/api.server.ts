@@ -4,6 +4,8 @@ import { HTTP_STATUS } from '@auctionhouse/api-client'
 import type { Authed } from '@auctionhouse/api-client'
 
 const COOKIE_HEADER = 'cookie'
+const VISITOR_COUNTRY_HEADER = 'cf-ipcountry'
+const FORWARDED_HEADERS = [COOKIE_HEADER, VISITOR_COUNTRY_HEADER] as const
 const JSON_CONTENT_TYPE = { 'content-type': 'application/json' } as const
 const POST_METHOD = 'POST'
 
@@ -13,11 +15,21 @@ export class ApiRequestError extends Error {
   }
 }
 
+function forwardedHeaders(request: Request): Record<string, string> {
+  const headers: Record<string, string> = {}
+  for (const name of FORWARDED_HEADERS) {
+    const value = request.headers.get(name)
+    if (value !== null) {
+      headers[name] = value
+    }
+  }
+  return headers
+}
+
 function fetchApi(path: string): Promise<Response> {
   const request = getRequest()
-  const cookie = request.headers.get(COOKIE_HEADER)
   return env.API.fetch(new URL(path, request.url), {
-    headers: cookie === null ? {} : { [COOKIE_HEADER]: cookie },
+    headers: forwardedHeaders(request),
   })
 }
 
