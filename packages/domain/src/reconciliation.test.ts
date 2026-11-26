@@ -48,6 +48,26 @@ describe("reconcile", () => {
 		expect(reconcile([transfer], ledger).drift).toEqual([]);
 	});
 
+	it("never counts what a seller owes or repays as a provider movement", () => {
+		const reduced = { id: "txn_8", sourceId: "tr_2", amountMinorUnits: -2534, feeMinorUnits: 0 };
+		const ledger = [
+			{ type: LedgerEntryType.SellerDebt, stripeObjectId: "seller-debt:tr_1", amountMinorUnits: 1000 },
+			{ type: LedgerEntryType.SellerDebt, stripeObjectId: "tr_2", amountMinorUnits: 1000 },
+			{ type: LedgerEntryType.Transfer, stripeObjectId: "tr_2", amountMinorUnits: -2534 },
+			{ type: LedgerEntryType.SellerDebtRecovery, stripeObjectId: "tr_2:kept", amountMinorUnits: -1000 },
+		];
+
+		expect(reconcile([reduced], ledger).drift).toEqual([]);
+		expect(reconcile([{ ...reduced, sourceId: "seller-debt:tr_1" }], ledger).drift).toEqual([
+			{
+				sourceId: "seller-debt:tr_1",
+				reason: DriftReason.MissingFromLedger,
+				providerMinorUnits: -2534,
+				ledgerMinorUnits: 0,
+			},
+		]);
+	});
+
 	it("nets a dispute that was withdrawn and later won, and totals fees with no order behind them", () => {
 		const result = reconcile(
 			[

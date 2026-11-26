@@ -6,6 +6,7 @@ export const ADMIN_SECTION = {
   flaggedMessages: 'flagged-messages',
   accounts: 'accounts',
   tax: 'tax',
+  sellerDebts: 'seller-debts',
   reconciliation: 'reconciliation',
   conversion: 'conversion',
 } as const
@@ -17,6 +18,7 @@ export const ADMIN_SECTION_ORDER: readonly AdminSectionId[] = [
   ADMIN_SECTION.flaggedMessages,
   ADMIN_SECTION.accounts,
   ADMIN_SECTION.tax,
+  ADMIN_SECTION.sellerDebts,
   ADMIN_SECTION.reconciliation,
   ADMIN_SECTION.conversion,
 ]
@@ -27,6 +29,7 @@ export const ADMIN_SECTION_LABEL: Record<AdminSectionId, string> = {
   [ADMIN_SECTION.flaggedMessages]: 'Flagged messages',
   [ADMIN_SECTION.accounts]: 'Accounts to review',
   [ADMIN_SECTION.tax]: 'Tax exposure',
+  [ADMIN_SECTION.sellerDebts]: 'Seller debts',
   [ADMIN_SECTION.reconciliation]: 'Reconciliation',
   [ADMIN_SECTION.conversion]: 'Conversion',
 }
@@ -44,6 +47,7 @@ export function adminCounts(admin: AdminConsole): AdminCounts {
     [ADMIN_SECTION.tax]: admin.taxJurisdictions.filter(
       (jurisdiction) => jurisdiction.nearingThreshold,
     ).length,
+    [ADMIN_SECTION.sellerDebts]: admin.sellerDebts.length,
     [ADMIN_SECTION.reconciliation]: admin.reconciliationRuns.filter(
       (run) => run.driftCount > 0,
     ).length,

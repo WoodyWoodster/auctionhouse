@@ -77,6 +77,11 @@ export interface ProviderRefund {
 	readonly amountMinorUnits: number;
 }
 
+export interface ProviderReversal {
+	readonly id: string;
+	readonly amountMinorUnits: number;
+}
+
 export interface PaymentsGateway {
 	createSellerAccount(request: SellerAccountRequest): Promise<string>;
 	createOnboardingLink(request: OnboardingLinkRequest): Promise<string>;
@@ -88,7 +93,7 @@ export interface PaymentsGateway {
 	listRefunds(chargeId: string): Promise<ProviderRefund[]>;
 	findTransfer(request: { readonly orderId: string; readonly stripeAccountId: string }): Promise<string | null>;
 	transfer(request: TransferRequest): Promise<string>;
-	reverseTransfer(request: TransferReversalRequest): Promise<string>;
+	reverseTransfer(request: TransferReversalRequest): Promise<ProviderReversal[]>;
 	listBalanceTransactions(window: { readonly from: Date; readonly to: Date }): Promise<ProviderTransaction[]>;
 	findOrderIdForCharge(chargeId: string): Promise<string | null>;
 }

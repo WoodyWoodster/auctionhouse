@@ -11,6 +11,7 @@ import { FunnelTable } from '#/components/admin/FunnelTable'
 import { HeldPayouts } from '#/components/admin/HeldPayouts'
 import { ReconciliationRuns } from '#/components/admin/ReconciliationRuns'
 import { ReportQueue } from '#/components/admin/ReportQueue'
+import { SellerDebts } from '#/components/admin/SellerDebts'
 import { TaxExposureTable } from '#/components/admin/TaxExposureTable'
 import { ErrorPage } from '#/components/site/PageMessage'
 import { StaleNotice } from '#/components/site/StaleNotice'
@@ -77,6 +78,10 @@ function AdminPage() {
           <TaxExposureTable
             jurisdictions={admin.value.taxJurisdictions}
             count={counts[ADMIN_SECTION.tax] ?? 0}
+          />
+          <SellerDebts
+            debts={admin.value.sellerDebts}
+            count={counts[ADMIN_SECTION.sellerDebts] ?? 0}
           />
           <ReconciliationRuns
             runs={admin.value.reconciliationRuns}

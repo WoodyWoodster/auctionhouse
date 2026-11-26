@@ -2,6 +2,7 @@ import {
 	findSellerByUserId,
 	listListingsBySeller,
 	listRestrictionsForListings,
+	listSellerDebts,
 	listSubOrdersForSeller,
 } from "@auctionhouse/db";
 import { ListingStatus, Region, TraderStatus } from "@auctionhouse/domain";
@@ -37,7 +38,7 @@ export const sellerRoutes = new Hono<AppEnv>()
 	.use("/*", primaryDatabase, requireUser)
 	.get("/me", async (c) => {
 		const seller = await findSellerByUserId(c.var.db, c.var.user.id);
-		return c.json({ seller: seller ?? null });
+		return c.json({ seller: seller ?? null, debts: seller ? await listSellerDebts(c.var.db, seller.id) : [] });
 	})
 	.get("/me/listings", async (c) => {
 		const seller = await findSellerByUserId(c.var.db, c.var.user.id);
