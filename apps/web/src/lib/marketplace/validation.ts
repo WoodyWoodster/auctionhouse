@@ -6,6 +6,7 @@ import {
   MIN_APPEAL_NOTE_LENGTH,
   MIN_STATEMENT_OF_REASONS_LENGTH,
 } from '@auctionhouse/domain'
+import { validateEmail } from '#/lib/auth/validation'
 import type { FieldValidator } from '#/lib/forms/use-form'
 import { formatMoney, parseDollars } from '@auctionhouse/api-client'
 import {
@@ -132,6 +133,23 @@ export const validateStatementOfReasons = lengthBetween(
   MAX_REPORT_DETAILS_LENGTH,
   'Enter the statement of reasons the seller will see.',
 )
+
+export const validateSuspensionReasons = lengthBetween(
+  MIN_STATEMENT_OF_REASONS_LENGTH,
+  MAX_REPORT_DETAILS_LENGTH,
+  'Enter the statement of reasons the account holder will be emailed.',
+)
+
+export const validateLiftNote = lengthBetween(
+  1,
+  MAX_REPORT_DETAILS_LENGTH,
+  'Enter a note saying why the suspension is being lifted.',
+)
+
+export const validateAccountEmail: FieldValidator = (value) =>
+  value.trim() === ''
+    ? 'Enter the email address the account signs in with.'
+    : validateEmail(value)
 
 export const validateShippingProfileName = lengthBetween(
   SHIPPING_PROFILE_LIMITS.nameMinLength,

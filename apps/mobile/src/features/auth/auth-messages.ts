@@ -7,6 +7,7 @@ const AUTH_ERROR_CODE = {
   passwordTooLong: 'PASSWORD_TOO_LONG',
   userExists: 'USER_ALREADY_EXISTS',
   userExistsUseAnotherEmail: 'USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL',
+  accountSuspended: 'ACCOUNT_SUSPENDED',
 } as const
 
 const TOO_MANY_REQUESTS = 429
@@ -23,6 +24,8 @@ const AUTH_MESSAGE = {
   passwordTooLong: `That password is too long. Use ${PASSWORD_LENGTH.max} characters or fewer.`,
   userExists:
     'An account with this email address already exists. Sign in instead, or use a different address.',
+  accountSuspended:
+    'This account is suspended, so you cannot sign in. We emailed the reason to this email address when the account was suspended. If you think it is a mistake, reply to that email.',
   tooManyAttempts: 'Too many attempts. Wait a minute, then try again.',
 } as const
 
@@ -33,6 +36,7 @@ const MESSAGE_BY_CODE: Record<string, string> = {
   [AUTH_ERROR_CODE.passwordTooLong]: AUTH_MESSAGE.passwordTooLong,
   [AUTH_ERROR_CODE.userExists]: AUTH_MESSAGE.userExists,
   [AUTH_ERROR_CODE.userExistsUseAnotherEmail]: AUTH_MESSAGE.userExists,
+  [AUTH_ERROR_CODE.accountSuspended]: AUTH_MESSAGE.accountSuspended,
 }
 
 export interface AuthFailure {

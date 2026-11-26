@@ -7,6 +7,7 @@ import type {
   DeliverySource,
   DriftReason,
   FunnelStage,
+  HeldPayoutReason,
   ListingCondition,
   ListingStatus,
   MessageConcern,
@@ -412,11 +413,35 @@ export interface FlaggedMessage {
   sentAt: string
 }
 
+export interface AccountSuspension {
+  id: string
+  statementOfReasons: string
+  suspendedByName: string
+  suspendedAt: string
+  liftedByName: string | null
+  liftNote: string | null
+  liftedAt: string | null
+}
+
 export interface AccountToReview {
   userId: string
   name: string
+  email: string
+  staff: boolean
   heldMessages: number
   removedListings: number
+  suspension: AccountSuspension | null
+  pastSuspensions: AccountSuspension[]
+}
+
+export interface SuspensionResult {
+  hiddenListings: number
+  refundedOrders: number
+  refundsPending: number
+}
+
+export interface SuspensionLiftResult {
+  restoredListings: number
 }
 
 export interface HeldPayout {
@@ -425,8 +450,10 @@ export interface HeldPayout {
   buyerName: string
   amountMinorUnits: number
   currency: Currency
+  reason: HeldPayoutReason
   problemDescription: string | null
   problemReportedAt: string | null
+  deliveredAt: string | null
 }
 
 export interface TaxJurisdiction {

@@ -1,3 +1,4 @@
+import { HeldPayoutReason } from '@auctionhouse/domain'
 import { useState } from 'react'
 import { Button } from '#/components/ui/button'
 import { useFocusRequest } from '#/lib/forms/use-focus-request'
@@ -7,7 +8,10 @@ import {
   type PayoutAction,
 } from '#/lib/marketplace/admin-actions'
 import type { HeldPayout } from '@auctionhouse/api-client'
-import { formatMoney } from '@auctionhouse/api-client'
+import {
+  HELD_PAYOUT_REASON_LABEL,
+  formatMoney,
+} from '@auctionhouse/api-client'
 import { cn } from '#/lib/utils'
 import {
   CELL_CLASS,
@@ -22,8 +26,8 @@ import { ConfirmPayoutAction } from './ConfirmPayoutAction'
 export const HELD_PAYOUT_COLUMNS = [
   { label: 'Held', isNumber: true },
   { label: 'Sale' },
-  { label: 'Problem' },
-  { label: 'Reported' },
+  { label: 'Reason' },
+  { label: 'Since' },
   { label: 'Action' },
 ] as const
 
@@ -37,6 +41,10 @@ interface HeldPayoutRowProps {
 export function HeldPayoutRow({ payout, onResolved }: HeldPayoutRowProps) {
   const [action, setAction] = useState<PayoutAction | null>(null)
   const actions = useFocusRequest<HTMLDivElement>()
+  const heldSince =
+    payout.reason === HeldPayoutReason.SellerSuspended
+      ? payout.deliveredAt
+      : payout.problemReportedAt
 
   function cancel() {
     setAction(null)
@@ -60,21 +68,29 @@ export function HeldPayoutRow({ payout, onResolved }: HeldPayoutRowProps) {
           </span>
         </th>
         <td className={CELL_CLASS}>
-          {payout.problemDescription === null ? (
-            <p className={SECONDARY_TEXT_CLASS}>
+          <span className="font-medium">
+            {HELD_PAYOUT_REASON_LABEL[payout.reason]}
+          </span>
+          {payout.reason === HeldPayoutReason.SellerSuspended ? (
+            <p className={cn(SECONDARY_TEXT_CLASS, 'mt-1')}>
+              Delivered with no problem reported. It is paid automatically if
+              the suspension is lifted.
+            </p>
+          ) : payout.problemDescription === null ? (
+            <p className={cn(SECONDARY_TEXT_CLASS, 'mt-1')}>
               The buyer gave no description.
             </p>
           ) : (
-            <blockquote className={QUOTE_CLASS}>
+            <blockquote className={cn(QUOTE_CLASS, 'mt-2')}>
               {payout.problemDescription}
             </blockquote>
           )}
         </td>
         <td className={cn(CELL_CLASS, 'w-px')}>
-          {payout.problemReportedAt === null ? (
+          {heldSince === null ? (
             <span className={SECONDARY_TEXT_CLASS}>Not recorded</span>
           ) : (
-            <AdminTime value={payout.problemReportedAt} />
+            <AdminTime value={heldSince} />
           )}
         </td>
         <td className={cn(CELL_CLASS, 'w-px')}>

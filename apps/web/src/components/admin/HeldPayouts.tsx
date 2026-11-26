@@ -6,8 +6,9 @@ import { ADMIN_SECTION } from './admin-sections'
 import { HELD_PAYOUT_COLUMNS, HeldPayoutRow } from './HeldPayoutRow'
 
 const SUMMARY =
-  'Held because the buyer reported a problem. Refunding and releasing both move money and cannot be undone.'
-const EMPTY_SUMMARY = 'No payouts are held for a reported problem.'
+  'Held because the buyer reported a problem, or because the payout fell due while the seller was suspended. Refunding and releasing both move money and cannot be undone.'
+const EMPTY_SUMMARY =
+  'No payouts are held for a reported problem or a suspended seller.'
 
 interface HeldPayoutsProps {
   payouts: readonly HeldPayout[]
