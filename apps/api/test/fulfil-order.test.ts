@@ -400,9 +400,7 @@ describe("card disputes", () => {
 			await markShipped(p.db, p.scheduler, null, { sellerUserId: p.sellerUserId, subOrderId: p.subOrderId, trackingNumber: "1Z999" });
 			expect(await openDispute(p.db, p.payments, dispute(p))).toBe(DisputeOutcome.Recorded);
 
-			await expect(
-				confirmDelivery(p.db, p.payments, p.scheduler, { buyerId: p.buyerId, subOrderId: p.subOrderId }),
-			).rejects.toThrow("order_disputed");
+			await confirmDelivery(p.db, p.payments, p.scheduler, { buyerId: p.buyerId, subOrderId: p.subOrderId });
 			await expect(refundSubOrder(p.db, p.payments, p.subOrderId)).rejects.toThrow("order_disputed");
 			expect(await payOutIfDue(p.db, p.payments, p.subOrderId)).toBe(DuePayoutOutcome.NotDue);
 			expect(p.payments.transfers).toHaveLength(0);
@@ -557,6 +555,7 @@ describe("refunds made outside the app", () => {
 			await markShipped(p.db, p.scheduler, null, { sellerUserId: p.sellerUserId, subOrderId: p.subOrderId, trackingNumber: "1Z999" });
 			await confirmDelivery(p.db, p.payments, p.scheduler, { buyerId: p.buyerId, subOrderId: p.subOrderId });
 			const refund = { chargeId: `ch_fake_${p.orderId}`, amountRefundedMinorUnits: TOTAL, fullyRefunded: true };
+			p.payments.dashboardRefunds = [{ id: `re_dashboard_${p.orderId}`, amountMinorUnits: TOTAL }];
 
 			expect(await recordExternalRefund(p.db, p.payments, refund)).toBe(ExternalRefundOutcome.Recorded);
 			expect(await p.status()).toBe(SubOrderStatus.Refunded);

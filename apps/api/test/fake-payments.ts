@@ -3,6 +3,7 @@ import type {
 	CheckoutRequest,
 	CheckoutResult,
 	PaymentsGateway,
+	ProviderRefund,
 	RefundRequest,
 	TransferRequest,
 	TransferReversalRequest,
@@ -31,6 +32,7 @@ export interface FakePayments extends PaymentsGateway {
 	failNextTransfer: boolean;
 	loseNextTransferResponse: boolean;
 	balanceTransactions: ProviderTransaction[];
+	dashboardRefunds: ProviderRefund[];
 	pay(sessionId: string, override?: Partial<CheckoutResult>): void;
 }
 
@@ -56,6 +58,7 @@ export function fakePayments(): FakePayments {
 		failNextTransfer: false,
 		loseNextTransferResponse: false,
 		balanceTransactions: [],
+		dashboardRefunds: [],
 
 		async createSellerAccount({ sellerId }) {
 			const id = `acct_fake_${sellerId}`;
@@ -108,6 +111,12 @@ export function fakePayments(): FakePayments {
 				refunds.push(request);
 			}
 			return `re_fake_${request.idempotencyKey}`;
+		},
+		async listRefunds(chargeId) {
+			const madeByApp = refunds
+				.filter((made) => made.chargeId === chargeId)
+				.map((made) => ({ id: `re_fake_${made.idempotencyKey}`, amountMinorUnits: made.amountMinorUnits }));
+			return [...madeByApp, ...this.dashboardRefunds];
 		},
 		async findTransfer({ orderId, stripeAccountId }) {
 			const made = transfers.find(

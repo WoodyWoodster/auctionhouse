@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { LedgerEntryType } from "./marketplace";
-import { DriftReason, reconcile } from "./reconciliation";
+import { DriftReason, reconcile, transferReversalLedgerId, transferReversalSource } from "./reconciliation";
 
 const charge = { id: "txn_1", sourceId: "ch_1", amountMinorUnits: 8900, feeMinorUnits: 288 };
 const transfer = { id: "txn_2", sourceId: "tr_1", amountMinorUnits: -6882, feeMinorUnits: 0 };
@@ -30,6 +30,22 @@ describe("reconcile", () => {
 			{ sourceId: "tr_1", reason: DriftReason.AmountMismatch, providerMinorUnits: -6882, ledgerMinorUnits: -6800 },
 			{ sourceId: "re_1", reason: DriftReason.MissingFromLedger, providerMinorUnits: -1500, ledgerMinorUnits: 0 },
 		]);
+	});
+
+	it("matches a reversal to its own ledger entry, apart from the transfer it reverses", () => {
+		const reversal = { id: "txn_7", sourceId: transferReversalSource("tr_1"), amountMinorUnits: 6882, feeMinorUnits: 0 };
+		const ledger = [
+			{ type: LedgerEntryType.Transfer, stripeObjectId: "tr_1", amountMinorUnits: -6882 },
+			{
+				type: LedgerEntryType.TransferReversal,
+				stripeObjectId: transferReversalLedgerId("tr_1", "trr_1"),
+				amountMinorUnits: 6882,
+			},
+		];
+
+		expect(reconcile([transfer, reversal], ledger).drift).toEqual([]);
+		expect(reconcile([reversal], ledger).drift).toEqual([]);
+		expect(reconcile([transfer], ledger).drift).toEqual([]);
 	});
 
 	it("nets a dispute that was withdrawn and later won, and totals fees with no order behind them", () => {

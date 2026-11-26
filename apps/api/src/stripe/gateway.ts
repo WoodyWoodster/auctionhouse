@@ -1,6 +1,6 @@
-import type { ProviderTransaction, ShippingAddress } from "@auctionhouse/domain";
+import { type ProviderTransaction, type ShippingAddress, transferReversalSource } from "@auctionhouse/domain";
 import type Stripe from "stripe";
-import type { PaymentsGateway } from "../use-cases/ports";
+import type { PaymentsGateway, ProviderRefund } from "../use-cases/ports";
 
 const CAPABILITY_ACTIVE = "active";
 const RECIPIENT_CONFIGURATION = "configuration.recipient";
@@ -9,6 +9,9 @@ const PAYMENT_STATUS_PAID = "paid";
 const LATEST_CHARGE = "payment_intent.latest_charge";
 const MILLISECONDS_PER_SECOND = 1000;
 const BALANCE_PAGE_SIZE = 100;
+const REFUND_PAGE_SIZE = 100;
+const REFUND_SUCCEEDED = "succeeded";
+const TRANSFER_REVERSAL_TRANSACTION = "transfer_refund";
 
 type SellerCountry = NonNullable<NonNullable<Stripe.V2.Core.AccountCreateParams["identity"]>["country"]>;
 type ShipToCountry = Stripe.Checkout.SessionCreateParams.ShippingAddressCollection.AllowedCountry;
@@ -128,6 +131,16 @@ export function createStripeGateway(stripe: Stripe): PaymentsGateway {
 			return refund.id;
 		},
 
+		async listRefunds(chargeId) {
+			const refunds: ProviderRefund[] = [];
+			for await (const refund of stripe.refunds.list({ charge: chargeId, limit: REFUND_PAGE_SIZE })) {
+				if (refund.status === REFUND_SUCCEEDED) {
+					refunds.push({ id: refund.id, amountMinorUnits: refund.amount });
+				}
+			}
+			return refunds;
+		},
+
 		async findTransfer({ orderId, stripeAccountId }) {
 			const transfers = await stripe.transfers.list({ transfer_group: orderId, destination: stripeAccountId, limit: 1 });
 			return transfers.data[0]?.id ?? null;
@@ -179,9 +192,11 @@ export function createStripeGateway(stripe: Stripe): PaymentsGateway {
 			};
 			for await (const transaction of stripe.balanceTransactions.list({ created, limit: BALANCE_PAGE_SIZE })) {
 				const { source } = transaction;
+				const sourceId = typeof source === "string" ? source : (source?.id ?? null);
+				const reversesTransfer = transaction.type === TRANSFER_REVERSAL_TRANSACTION && sourceId !== null;
 				transactions.push({
 					id: transaction.id,
-					sourceId: typeof source === "string" ? source : (source?.id ?? null),
+					sourceId: reversesTransfer ? transferReversalSource(sourceId) : sourceId,
 					amountMinorUnits: transaction.amount,
 					feeMinorUnits: transaction.fee,
 				});

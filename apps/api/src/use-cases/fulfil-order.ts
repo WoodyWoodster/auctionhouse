@@ -10,7 +10,14 @@ import {
 	transitionSubOrder,
 	updateSubOrder,
 } from "@auctionhouse/db";
-import { canTransition, DeliverySource, DisputeStatus, LedgerEntryType, SubOrderStatus } from "@auctionhouse/domain";
+import {
+	canTransition,
+	DeliverySource,
+	DisputeStatus,
+	LedgerEntryType,
+	SubOrderStatus,
+	transferReversalLedgerId,
+} from "@auctionhouse/domain";
 import { UseCaseError, UseCaseErrorCode } from "./errors";
 import type { CarrierDelivery, CarrierTracking, PaymentsGateway, PayoutScheduler } from "./ports";
 
@@ -130,7 +137,9 @@ export async function confirmDelivery(
 	try {
 		await payOutSubOrder(db, payments, input.subOrderId);
 	} catch (error) {
-		const payoutDeferred = error instanceof UseCaseError && error.code === UseCaseErrorCode.SellerNotReady;
+		const payoutDeferred =
+			error instanceof UseCaseError &&
+			(error.code === UseCaseErrorCode.SellerNotReady || error.code === UseCaseErrorCode.OrderDisputed);
 		if (!payoutDeferred) {
 			throw error;
 		}
@@ -313,7 +322,7 @@ async function reversePayout(
 			type: LedgerEntryType.TransferReversal,
 			currency: order.currency,
 			amountMinorUnits: subOrder.sellerTransferMinorUnits,
-			stripeObjectId: reversalId,
+			stripeObjectId: transferReversalLedgerId(subOrder.stripeTransferId, reversalId),
 		},
 	]);
 }
@@ -350,16 +359,6 @@ export async function enforcePayoutBlock(db: Database, payments: PaymentsGateway
 		amountMinorUnits: -subOrder.commissionMinorUnits,
 		stripeObjectId: `void:${subOrder.id}:commission`,
 	});
-	if (order.fullyRefundedAt !== null) {
-		entries.push({
-			orderId: order.id,
-			subOrderId: subOrder.id,
-			type: LedgerEntryType.Refund,
-			currency: order.currency,
-			amountMinorUnits: -(subOrder.itemsMinorUnits + subOrder.shippingMinorUnits),
-			stripeObjectId: `external-refund:${subOrder.id}`,
-		});
-	}
 	await insertLedgerEntries(db, entries);
 }
 

@@ -66,6 +66,11 @@ export interface TransferReversalRequest {
 	readonly idempotencyKey: string;
 }
 
+export interface ProviderRefund {
+	readonly id: string;
+	readonly amountMinorUnits: number;
+}
+
 export interface PaymentsGateway {
 	createSellerAccount(request: SellerAccountRequest): Promise<string>;
 	createOnboardingLink(request: OnboardingLinkRequest): Promise<string>;
@@ -74,6 +79,7 @@ export interface PaymentsGateway {
 	getCheckout(sessionId: string): Promise<CheckoutResult>;
 	expireCheckout(sessionId: string): Promise<void>;
 	refund(request: RefundRequest): Promise<string>;
+	listRefunds(chargeId: string): Promise<ProviderRefund[]>;
 	findTransfer(request: { readonly orderId: string; readonly stripeAccountId: string }): Promise<string | null>;
 	transfer(request: TransferRequest): Promise<string>;
 	reverseTransfer(request: TransferReversalRequest): Promise<string>;

@@ -386,7 +386,9 @@ describe("checkout", () => {
 			const scheduler = fakeScheduler();
 			await markShipped(m.db, scheduler, null, { sellerUserId: m.sellerUserId, subOrderId, trackingNumber: "1Z999" });
 			const buyerId = details?.order.buyerId ?? "";
-			await expect(confirmDelivery(m.db, m.payments, scheduler, { buyerId, subOrderId })).rejects.toThrow("order_disputed");
+			await confirmDelivery(m.db, m.payments, scheduler, { buyerId, subOrderId });
+			const delivered = await findOrderDetails(m.db, orderId);
+			expect(delivered?.subOrders[0]?.status).toBe(SubOrderStatus.Delivered);
 			expect(m.payments.transfers).toHaveLength(0);
 		});
 	});

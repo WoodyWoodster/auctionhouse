@@ -39,6 +39,15 @@ const MOVEMENT_TYPES: readonly LedgerEntryType[] = [
 	LedgerEntryType.Dispute,
 ];
 const SUFFIX_SEPARATOR = ":";
+const REVERSAL_SOURCE_PREFIX = "reversal";
+
+export function transferReversalSource(transferId: string): string {
+	return `${REVERSAL_SOURCE_PREFIX}${SUFFIX_SEPARATOR}${transferId}`;
+}
+
+export function transferReversalLedgerId(transferId: string, reversalId: string): string {
+	return `${transferReversalSource(transferId)}${SUFFIX_SEPARATOR}${reversalId}`;
+}
 
 function belongsTo(record: LedgerRecord, sourceId: string): boolean {
 	return (

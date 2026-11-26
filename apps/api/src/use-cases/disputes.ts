@@ -194,5 +194,16 @@ export async function recordExternalRefund(
 	}
 	await markOrderFullyRefunded(db, order.id);
 	await enforceOnEverySubOrder(db, payments, order.id);
+	const refunds = await payments.listRefunds(input.chargeId);
+	await insertLedgerEntries(
+		db,
+		refunds.map((refund) => ({
+			orderId: order.id,
+			type: LedgerEntryType.Refund,
+			currency: order.currency,
+			amountMinorUnits: -refund.amountMinorUnits,
+			stripeObjectId: refund.id,
+		})),
+	);
 	return ExternalRefundOutcome.Recorded;
 }
