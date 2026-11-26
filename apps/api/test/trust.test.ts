@@ -1,11 +1,21 @@
 import { attachStripeAccount, schema, setTransfersActive, withDatabase } from "@auctionhouse/db";
-import { Currency, MessageConcern, OrderStatus, ReportReason, SubOrderStatus, TraderStatus } from "@auctionhouse/domain";
+import {
+	Currency,
+	MessageConcern,
+	OrderStatus,
+	ReportReason,
+	ReportSource,
+	ReportStatus,
+	SubOrderStatus,
+	TraderStatus,
+} from "@auctionhouse/domain";
 import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { png } from "./fixtures";
 import { createMessageScreener, judgeMessage, readScores } from "../src/moderation/jev";
 import { sendMessage } from "../src/use-cases/messaging";
 import { anonymous, signUp, type TestClient } from "./helpers";
+import { reportsAbout } from "./reports";
 
 const pedal = {
 	title: "Tape echo pedal",
@@ -180,18 +190,23 @@ describe("reports and takedowns", () => {
 		expect(duplicate.status).toBe(409);
 
 		expect((await reporter.request("/api/admin/reports")).status).toBe(404);
-		const queue = await asAdmin(staff, "/api/admin/reports");
-		const { reports } = await queue.json<{ reports: { report: { id: string; listingId: string }; listingTitle: string }[] }>();
-		const queued = reports.find((row) => row.report.listingId === seller.listingId);
-		expect(queued?.listingTitle).toBe("Tape echo pedal");
+		expect((await asAdmin(staff, "/api/admin/reports")).status).toBe(200);
+		const [queued, ...others] = await reportsAbout(seller.listingId);
+		expect(others).toEqual([]);
+		expect(queued).toMatchObject({
+			status: ReportStatus.Open,
+			source: ReportSource.User,
+			reason: ReportReason.Counterfeit,
+			details: "The logo is wrong for this year.",
+		});
 
 		const statement = "Removed as a suspected counterfeit under the prohibited items policy.";
-		const short = await asAdmin(staff, `/api/admin/reports/${queued?.report.id}/takedown`, {
+		const short = await asAdmin(staff, `/api/admin/reports/${queued?.id}/takedown`, {
 			method: "POST",
 			body: { statementOfReasons: "Fake." },
 		});
 		expect(short.status).toBe(400);
-		const removed = await asAdmin(staff, `/api/admin/reports/${queued?.report.id}/takedown`, {
+		const removed = await asAdmin(staff, `/api/admin/reports/${queued?.id}/takedown`, {
 			method: "POST",
 			body: { statementOfReasons: statement },
 		});
@@ -203,11 +218,14 @@ describe("reports and takedowns", () => {
 		const { listings } = await mine.json<{ listings: { id: string; status: string; removalReason: string | null }[] }>();
 		expect(listings.find((row) => row.id === seller.listingId)).toMatchObject({ status: "removed", removalReason: statement });
 
-		const again = await asAdmin(staff, `/api/admin/reports/${queued?.report.id}/takedown`, {
+		const again = await asAdmin(staff, `/api/admin/reports/${queued?.id}/takedown`, {
 			method: "POST",
 			body: { statementOfReasons: statement },
 		});
 		expect(again.status).toBe(409);
+		expect(await reportsAbout(seller.listingId)).toMatchObject([
+			{ status: ReportStatus.ActionTaken, resolutionNote: statement },
+		]);
 	});
 
 	it("lets staff dismiss a report and leaves the listing for sale", async () => {
@@ -218,15 +236,16 @@ describe("reports and takedowns", () => {
 			method: "POST",
 			body: { reason: ReportReason.Misleading, details: "Photos look stock." },
 		});
-		const queue = await asAdmin(staff, "/api/admin/reports");
-		const { reports } = await queue.json<{ reports: { report: { id: string; listingId: string } }[] }>();
-		const id = reports.find((row) => row.report.listingId === seller.listingId)?.report.id;
+		const [report] = await reportsAbout(seller.listingId);
 
-		const dismissed = await asAdmin(staff, `/api/admin/reports/${id}/dismiss`, {
+		const dismissed = await asAdmin(staff, `/api/admin/reports/${report?.id}/dismiss`, {
 			method: "POST",
 			body: { note: "Photos are the seller's own." },
 		});
 		expect(dismissed.status).toBe(200);
+		expect(await reportsAbout(seller.listingId)).toMatchObject([
+			{ status: ReportStatus.Dismissed, resolutionNote: "Photos are the seller's own." },
+		]);
 		expect((await anonymous(`/api/listings/${seller.listingId}`)).status).toBe(200);
 		expect((await asAdmin(staff, "/api/me")).status).toBe(200);
 		expect(await (await asAdmin(staff, "/api/me")).json()).toMatchObject({ admin: true });

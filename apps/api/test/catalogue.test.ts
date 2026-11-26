@@ -1,13 +1,22 @@
 import { attachStripeAccount, schema, setTransfersActive, withDatabase } from "@auctionhouse/db";
-import { AttributeIssue, AttributeType, ListingConcern, ListingCondition, ReportStatus, TraderStatus } from "@auctionhouse/domain";
+import {
+	AttributeIssue,
+	AttributeType,
+	ListingConcern,
+	ListingCondition,
+	ReportReason,
+	ReportSource,
+	ReportStatus,
+	TraderStatus,
+} from "@auctionhouse/domain";
 import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { screenWith } from "../src/moderation/listing-screener";
 import { readSecondOpinion } from "../src/moderation/luna";
-import { viewReportQueue } from "../src/use-cases/reports";
 import { ScreeningOutcome, screenListing } from "../src/use-cases/screen-listing";
 import { png } from "./fixtures";
 import { anonymous, signUp, type TestClient } from "./helpers";
+import { reportsAbout } from "./reports";
 
 interface CatalogueBody {
 	catalogue: {
@@ -293,13 +302,11 @@ describe("automated listing screening", () => {
 			expect(await screenListing(db, env.LISTING, moderator(true), flaggedId)).toBe(ScreeningOutcome.Removed);
 			expect(await screenListing(db, env.LISTING, moderator(true), flaggedId)).toBe(ScreeningOutcome.Skipped);
 			expect(await screenListing(db, env.LISTING, moderator(false), clearId)).toBe(ScreeningOutcome.Clear);
-
-			const queue = await viewReportQueue(db, ReportStatus.Open);
-			const flagged = queue.filter((row) => row.report.listingId === flaggedId);
-			expect(flagged).toHaveLength(1);
-			expect(flagged[0]?.report).toMatchObject({ source: "automated", reporterId: null, reason: "prohibited" });
-			expect(queue.some((row) => row.report.listingId === clearId)).toBe(false);
 		});
+		expect(await reportsAbout(flaggedId)).toMatchObject([
+			{ status: ReportStatus.Open, source: ReportSource.Automated, reporterId: null, reason: ReportReason.Prohibited },
+		]);
+		expect(await reportsAbout(clearId)).toEqual([]);
 		expect((await anonymous(`/api/listings/${flaggedId}`)).status).toBe(404);
 		expect((await stock(flaggedId)).available).toBe(0);
 		expect((await anonymous(`/api/listings/${clearId}`)).status).toBe(200);
@@ -326,18 +333,18 @@ describe("automated listing screening", () => {
 		const staffId = (await (await staff.request("/api/auth/get-session")).json<{ user: { id: string } }>()).user.id;
 		const asStaff = (path: string, options: { method?: string; body?: unknown } = {}) =>
 			staff.requestAs({ ADMIN_USER_IDS: staffId }, path, options);
-		const queue = await (await asStaff("/api/admin/reports")).json<{ reports: { report: { id: string; listingId: string; source: string } }[] }>();
-		const open = queue.reports.filter((row) => row.report.listingId === listingId);
-		expect(open.map((row) => row.report.source).sort()).toEqual(["appeal", "automated"]);
-		const appealId = open.find((row) => row.report.source === "appeal")?.report.id;
+		const openReports = async () =>
+			(await reportsAbout(listingId)).filter((report) => report.status === ReportStatus.Open);
+		const open = await openReports();
+		expect(open.map((report) => report.source).sort()).toEqual([ReportSource.Appeal, ReportSource.Automated]);
+		const appealId = open.find((report) => report.source === ReportSource.Appeal)?.id;
 
 		expect((await client.request(`/api/admin/reports/${appealId}/restore`, { method: "POST", body: { note: "Fine." } })).status).toBe(404);
 		const restored = await asStaff(`/api/admin/reports/${appealId}/restore`, { method: "POST", body: { note: "Ordinary pedal, allowed." } });
 		expect(restored.status).toBe(200);
 		expect((await anonymous(`/api/listings/${listingId}`)).status).toBe(200);
 		expect((await env.LISTING.get(env.LISTING.idFromName(listingId)).status()).available).toBe(pedal.quantity);
-		const after = await (await asStaff("/api/admin/reports")).json<{ reports: { report: { listingId: string } }[] }>();
-		expect(after.reports.some((row) => row.report.listingId === listingId)).toBe(false);
+		expect(await openReports()).toEqual([]);
 
 		await withDatabase(env.DB.connectionString, async (db) => {
 			expect(await screenListing(db, env.LISTING, moderator(true), listingId)).toBe(ScreeningOutcome.Flagged);

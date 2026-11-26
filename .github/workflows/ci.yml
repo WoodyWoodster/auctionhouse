@@ -13,8 +13,6 @@ jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    env:
-      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/auctionhouse
     steps:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
@@ -23,7 +21,6 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run typecheck
       - run: docker compose up -d --wait
-      - run: bun run --filter @auctionhouse/db db:migrate
       - run: bun run test
 
   deploy:

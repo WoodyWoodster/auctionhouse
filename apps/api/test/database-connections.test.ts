@@ -5,6 +5,7 @@ import { createStripe } from "../src/stripe/client";
 import { newListing, newSeller } from "./cart-fixtures";
 import { signEasyPostPayload } from "./easypost-signature";
 import { anonymous, type BindingOverrides, signUp, type TestClient } from "./helpers";
+import { TEST_DATABASE_NAME } from "./test-database";
 
 const ROUNDS = 20;
 const SETTLE_TIMEOUT_MS = 2_000;
@@ -103,6 +104,20 @@ async function everyKindOfRequest(member: TestClient, listingId: string): Promis
 	await Promise.all(responses.map((response) => response.body?.cancel()));
 	return responses.map((response) => response.status);
 }
+
+function databaseBehind(binding: Hyperdrive): Promise<string | undefined> {
+	return withDatabase(binding.connectionString, async (db) => {
+		const found = await db.execute<{ name: string }>("select current_database() as name");
+		return found.rows[0]?.name;
+	});
+}
+
+describe("test database", () => {
+	it("is the tests' own database, apart from the one local development uses", async () => {
+		expect(await databaseBehind(env.DB)).toBe(TEST_DATABASE_NAME);
+		expect(await databaseBehind(env.DB_READ)).toBe(TEST_DATABASE_NAME);
+	});
+});
 
 describe("database connections", () => {
 	it("holds a connection only while the work that opened it is running", async () => {
