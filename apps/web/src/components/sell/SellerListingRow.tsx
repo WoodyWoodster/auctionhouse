@@ -17,6 +17,7 @@ import { useApiAction } from '#/lib/marketplace/use-api-action'
 import { formatMoney } from '@auctionhouse/api-client'
 import { ROUTES } from '#/lib/site'
 import { cn } from '#/lib/utils'
+import { EditListing } from './EditListing'
 import { ListingPhotos } from './ListingPhotos'
 import { PhotoManager } from './PhotoManager'
 import { RemovalNotice } from './RemovalNotice'
@@ -137,7 +138,18 @@ export function SellerListingRow({
         </div>
       ) : null}
       {isDraft || listing.status === ListingStatus.Active ? (
-        <WithdrawListing listingId={listing.id} isDraft={isDraft} />
+        <>
+          <details className="-my-1.5">
+            <summary className={DISCLOSURE_CLASS}>Edit details</summary>
+            <div className="mt-3">
+              <EditListing
+                key={`${listing.title}:${listing.priceMinorUnits}:${listing.quantity}`}
+                listing={listing}
+              />
+            </div>
+          </details>
+          <WithdrawListing listingId={listing.id} isDraft={isDraft} />
+        </>
       ) : null}
     </li>
   )

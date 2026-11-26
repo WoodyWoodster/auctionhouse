@@ -157,6 +157,36 @@ describe("listings", () => {
 		expect(second.status).toBe(409);
 	});
 
+	it("lets the seller change the title, price and stock of a listing on sale, and nobody else", async () => {
+		const client = await signUp("Kit");
+		const seller = await becomeSeller(client);
+		const stripeAccountId = `acct_test_${crypto.randomUUID()}`;
+		await withDatabase(env.DB.connectionString, async (db) => {
+			await attachStripeAccount(db, seller.id, stripeAccountId);
+			await setTransfersActive(db, stripeAccountId, true);
+		});
+		const draft = await createDraft(client);
+		await client.upload(`/api/listings/${draft.id}/images`, png());
+		await client.request(`/api/listings/${draft.id}/publish`, { method: "POST" });
+		const changes = { title: "Stoneware mug, speckled", description: "Now with a wider handle.", priceMinorUnits: 2800, quantity: 4 };
+
+		const stranger = await signUp("Lou");
+		await becomeSeller(stranger);
+		expect((await stranger.request(`/api/listings/${draft.id}`, { method: "PATCH", body: changes })).status).toBe(404);
+		const invalid = await client.request(`/api/listings/${draft.id}`, { method: "PATCH", body: { ...changes, priceMinorUnits: 0 } });
+		expect(invalid.status).toBe(400);
+
+		expect((await client.request(`/api/listings/${draft.id}`, { method: "PATCH", body: changes })).status).toBe(200);
+		const shown = await anonymous(`/api/listings/${draft.id}`);
+		expect((await shown.json<{ listing: typeof changes }>()).listing).toMatchObject(changes);
+		const stock = await env.LISTING.get(env.LISTING.idFromName(draft.id)).status();
+		expect(stock.available).toBe(4);
+
+		await client.request(`/api/listings/${draft.id}/withdraw`, { method: "POST" });
+		const afterRemoval = await client.request(`/api/listings/${draft.id}`, { method: "PATCH", body: changes });
+		expect(afterRemoval.status).toBe(409);
+	});
+
 	it("lets the seller take a listing off sale, once, and nobody else", async () => {
 		const client = await signUp("Ida");
 		const seller = await becomeSeller(client);

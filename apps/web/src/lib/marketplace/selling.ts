@@ -95,6 +95,13 @@ const PUBLISH_MESSAGES: ApiMessages = {
   [API_ERROR.sellerRequired]: SELLER_REQUIRED_MESSAGE,
 }
 
+const EDIT_MESSAGES: ApiMessages = {
+  [API_ERROR.listingNotOnSale]:
+    'This listing has sold or been removed, so it can no longer be changed.',
+  [API_ERROR.listingNotFound]: 'This listing no longer exists.',
+  [API_ERROR.sellerRequired]: SELLER_REQUIRED_MESSAGE,
+}
+
 const WITHDRAW_MESSAGES: ApiMessages = {
   [API_ERROR.listingNotOnSale]:
     'This listing has already sold or been removed, so there is nothing to take down.',
@@ -126,6 +133,21 @@ export function createListing(listing: NewListing) {
 
 export function publishListing(listingId: string) {
   return postApi(API_PATH.publishListing(listingId), undefined, ignoreBody)
+}
+
+export interface ListingChanges {
+  title: string
+  description: string
+  priceMinorUnits: number
+  quantity: number
+}
+
+export function editListing(listingId: string, changes: ListingChanges) {
+  return patchApi(API_PATH.listing(listingId), changes, ignoreBody)
+}
+
+export function describeEditFailure(failure: ApiFailure): string {
+  return describeApiFailure(failure, EDIT_MESSAGES)
 }
 
 export function withdrawListing(listingId: string) {

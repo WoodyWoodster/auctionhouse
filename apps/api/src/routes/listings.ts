@@ -10,6 +10,7 @@ import { requireUser } from "../middleware/session";
 import { addListingImage, imagePath, removeListingImage } from "../use-cases/add-listing-image";
 import { browseListings } from "../use-cases/browse-listings";
 import { createListing } from "../use-cases/create-listing";
+import { editListing } from "../use-cases/edit-listing";
 import { UseCaseError, UseCaseErrorCode } from "../use-cases/errors";
 import { recordListingEvent } from "../use-cases/funnel";
 import { publishListing } from "../use-cases/publish-listing";
@@ -40,6 +41,13 @@ const createBody = z
 	.refine((body) => (body.shippingMinorUnits === undefined) !== (body.shippingProfileId === undefined), {
 		path: ["shippingMinorUnits"],
 	});
+
+const editBody = z.object({
+	title: z.string().trim().min(3).max(120),
+	description: z.string().trim().min(1).max(5000),
+	priceMinorUnits: z.number().int().positive().max(MAX_PRICE_MINOR_UNITS),
+	quantity: z.number().int().positive().max(999),
+});
 
 const browseQuery = z.object({
 	vertical: z.string().max(60).optional(),
@@ -150,6 +158,22 @@ export const listingRoutes = new Hono<AppEnv>()
 			}),
 		);
 		return c.json({ published: true });
+	})
+	.patch("/:id", primaryDatabase, requireUser, zValidator("param", listingParam), zValidator("json", editBody), async (c) => {
+		const listingId = c.req.valid("param").id;
+		const edit = await editListing(c.var.db, c.env.LISTING, {
+			userId: c.var.user.id,
+			listingId,
+			...c.req.valid("json"),
+		});
+		if (edit.needsScreening) {
+			c.executionCtx.waitUntil(
+				screenListing(c.var.db, createLlamaGuardModerator(c.env), listingId).catch((error: unknown) => {
+					console.error(JSON.stringify({ message: "listing_screening_failed", listingId, error: String(error) }));
+				}),
+			);
+		}
+		return c.json({ saved: true });
 	})
 	.post("/:id/withdraw", primaryDatabase, requireUser, zValidator("param", listingParam), async (c) => {
 		await withdrawListing(c.var.db, c.env.LISTING, { userId: c.var.user.id, listingId: c.req.valid("param").id });

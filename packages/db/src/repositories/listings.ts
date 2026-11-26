@@ -200,6 +200,31 @@ export async function setListingStatus(
 	return rows.length === 1;
 }
 
+export interface ListingDetails {
+	readonly title: string;
+	readonly description: string;
+	readonly priceMinorUnits: number;
+	readonly quantity: number;
+}
+
+export async function updateListingDetails(
+	db: Database,
+	listingId: string,
+	details: ListingDetails,
+): Promise<Listing | undefined> {
+	const rows = await db
+		.update(listing)
+		.set({
+			title: details.title,
+			description: details.description,
+			priceMinorUnits: details.priceMinorUnits,
+			quantity: details.quantity,
+		})
+		.where(and(eq(listing.id, listingId), inArray(listing.status, [ListingStatus.Draft, ListingStatus.Active])))
+		.returning();
+	return rows[0];
+}
+
 export async function setListingQuantity(db: Database, listingId: string, quantity: number): Promise<void> {
 	await db.update(listing).set({ quantity }).where(eq(listing.id, listingId));
 }
