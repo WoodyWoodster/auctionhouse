@@ -1,6 +1,7 @@
 import { SubOrderStatus } from '@auctionhouse/domain'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { PackageIcon, StoreIcon } from 'lucide-react'
+import { SellNav } from '#/components/sell/SellNav'
 import { SaleCard } from '#/components/sell/SaleCard'
 import { EmptyState } from '#/components/site/EmptyState'
 import { Button } from '#/components/ui/button'
@@ -65,6 +66,7 @@ function SalesPage() {
 
   return (
     <>
+      <SellNav />
       <header>
         <h1 className={PAGE_TITLE_CLASS}>Sales</h1>
         {sales.length === 0 ? null : (

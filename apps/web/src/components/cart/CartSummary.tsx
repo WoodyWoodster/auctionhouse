@@ -68,7 +68,7 @@ export function CartSummary({ cart, checkout }: CartSummaryProps) {
           disabled={!hasBuyableItems || checkout.isRunning}
           aria-busy={checkout.isRunning}
           aria-describedby={EXPLANATION_ID}
-          className="h-13 w-full text-base"
+          className="h-13 w-full text-base max-md:hidden"
         >
           <LockKeyholeIcon aria-hidden="true" />
           {checkout.isRunning ? 'Starting payment…' : 'Pay for everything'}
