@@ -95,6 +95,13 @@ const PUBLISH_MESSAGES: ApiMessages = {
   [API_ERROR.sellerRequired]: SELLER_REQUIRED_MESSAGE,
 }
 
+const WITHDRAW_MESSAGES: ApiMessages = {
+  [API_ERROR.listingNotOnSale]:
+    'This listing has already sold or been removed, so there is nothing to take down.',
+  [API_ERROR.listingNotFound]: 'This listing no longer exists.',
+  [API_ERROR.sellerRequired]: SELLER_REQUIRED_MESSAGE,
+}
+
 const SHIP_MESSAGES: ApiMessages = {
   [API_ERROR.subOrderWrongState]:
     'This sale is no longer waiting to be shipped. Its current status is shown above.',
@@ -119,6 +126,14 @@ export function createListing(listing: NewListing) {
 
 export function publishListing(listingId: string) {
   return postApi(API_PATH.publishListing(listingId), undefined, ignoreBody)
+}
+
+export function withdrawListing(listingId: string) {
+  return postApi(API_PATH.withdrawListing(listingId), undefined, ignoreBody)
+}
+
+export function describeWithdrawFailure(failure: ApiFailure): string {
+  return describeApiFailure(failure, WITHDRAW_MESSAGES)
 }
 
 export function createShippingProfile(profile: NewShippingProfile) {

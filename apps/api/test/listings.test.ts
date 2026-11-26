@@ -157,6 +157,34 @@ describe("listings", () => {
 		expect(second.status).toBe(409);
 	});
 
+	it("lets the seller take a listing off sale, once, and nobody else", async () => {
+		const client = await signUp("Ida");
+		const seller = await becomeSeller(client);
+		const stripeAccountId = `acct_test_${crypto.randomUUID()}`;
+		await withDatabase(env.DB.connectionString, async (db) => {
+			await attachStripeAccount(db, seller.id, stripeAccountId);
+			await setTransfersActive(db, stripeAccountId, true);
+		});
+		const draft = await createDraft(client);
+		await client.upload(`/api/listings/${draft.id}/images`, png());
+		await client.request(`/api/listings/${draft.id}/publish`, { method: "POST" });
+
+		const stranger = await signUp("Jon");
+		await becomeSeller(stranger);
+		expect((await stranger.request(`/api/listings/${draft.id}/withdraw`, { method: "POST" })).status).toBe(404);
+		expect((await anonymous(`/api/listings/${draft.id}`)).status).toBe(200);
+
+		expect((await client.request(`/api/listings/${draft.id}/withdraw`, { method: "POST" })).status).toBe(200);
+		expect((await anonymous(`/api/listings/${draft.id}`)).status).toBe(404);
+		const browse = await anonymous(`/api/listings?q=${encodeURIComponent(mug.title)}`);
+		const shown = (await browse.json<{ listings: { id: string }[] }>()).listings.map((listing) => listing.id);
+		expect(shown).not.toContain(draft.id);
+
+		const again = await client.request(`/api/listings/${draft.id}/withdraw`, { method: "POST" });
+		expect(again.status).toBe(409);
+		expect(await again.json()).toEqual({ error: "listing_not_on_sale" });
+	});
+
 	it("does not let one seller publish another seller's listing", async () => {
 		const owner = await signUp("Gus");
 		await becomeSeller(owner);

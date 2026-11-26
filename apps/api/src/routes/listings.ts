@@ -14,6 +14,7 @@ import { UseCaseError, UseCaseErrorCode } from "../use-cases/errors";
 import { recordListingEvent } from "../use-cases/funnel";
 import { publishListing } from "../use-cases/publish-listing";
 import { screenListing } from "../use-cases/screen-listing";
+import { withdrawListing } from "../use-cases/withdraw-listing";
 import { imageFileName } from "./images";
 import { withImages } from "./listing-view";
 
@@ -149,4 +150,8 @@ export const listingRoutes = new Hono<AppEnv>()
 			}),
 		);
 		return c.json({ published: true });
+	})
+	.post("/:id/withdraw", primaryDatabase, requireUser, zValidator("param", listingParam), async (c) => {
+		await withdrawListing(c.var.db, { userId: c.var.user.id, listingId: c.req.valid("param").id });
+		return c.json({ withdrawn: true });
 	});

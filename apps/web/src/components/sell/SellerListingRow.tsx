@@ -20,6 +20,7 @@ import { cn } from '#/lib/utils'
 import { ListingPhotos } from './ListingPhotos'
 import { PhotoManager } from './PhotoManager'
 import { RemovalNotice } from './RemovalNotice'
+import { WithdrawListing } from './WithdrawListing'
 
 const TITLE_LINK_CLASS =
   'rounded-sm underline decoration-border-strong underline-offset-4 outline-none hover:decoration-foreground focus-visible:ring-3 focus-visible:ring-ring/50'
@@ -134,6 +135,9 @@ export function SellerListingRow({
           </div>
           <FormAlert message={publish.error} />
         </div>
+      ) : null}
+      {isDraft || listing.status === ListingStatus.Active ? (
+        <WithdrawListing listingId={listing.id} isDraft={isDraft} />
       ) : null}
     </li>
   )

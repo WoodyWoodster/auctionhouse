@@ -15,6 +15,7 @@ export const API_PATH = {
   browse: (query: URLSearchParams) => withQuery(path('listings'), query),
   listing: (id: string) => path('listings', id),
   publishListing: (id: string) => path('listings', id, 'publish'),
+  withdrawListing: (id: string) => path('listings', id, 'withdraw'),
   listingImages: (id: string) => path('listings', id, 'images'),
   listingImage: (id: string, file: string) =>
     path('listings', id, 'images', file),
