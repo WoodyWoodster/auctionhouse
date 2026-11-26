@@ -1,0 +1,2 @@
+ALTER TABLE "ledger_entry" DROP CONSTRAINT "ledger_entry_type_valid";--> statement-breakpoint
+ALTER TABLE "ledger_entry" ADD CONSTRAINT "ledger_entry_type_valid" CHECK ("type" in ('charge', 'commission', 'transfer', 'refund', 'transfer_reversal', 'processing_fee', 'dispute', 'seller_debt', 'seller_debt_recovery'));

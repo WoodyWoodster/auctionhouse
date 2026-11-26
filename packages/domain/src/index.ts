@@ -9,5 +9,6 @@ export * from "./shipping";
 export * from "./tax-exposure";
 export * from "./fulfilment";
 export * from "./reconciliation";
+export * from "./seller-debt";
 export * from "./trust";
 export * from "./funnel";

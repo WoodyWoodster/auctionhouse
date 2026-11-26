@@ -62,6 +62,8 @@ export const LedgerEntryType = {
 	TransferReversal: "transfer_reversal",
 	ProcessingFee: "processing_fee",
 	Dispute: "dispute",
+	SellerDebt: "seller_debt",
+	SellerDebtRecovery: "seller_debt_recovery",
 } as const;
 export type LedgerEntryType = (typeof LedgerEntryType)[keyof typeof LedgerEntryType];
 

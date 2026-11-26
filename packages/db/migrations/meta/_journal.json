@@ -134,6 +134,13 @@
       "when": 1795672030414,
       "tag": "0018_listing_image_dimensions",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1795726457098,
+      "tag": "0019_seller_debt",
+      "breakpoints": true
     }
   ]
 }
