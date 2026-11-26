@@ -10,11 +10,11 @@ import { limitGuestCartAdds } from "../middleware/rate-limit";
 import { requireUser } from "../middleware/session";
 import { createStripe } from "../stripe/client";
 import { createStripeGateway } from "../stripe/gateway";
-import { imagePath } from "../use-cases/add-listing-image";
 import { addToCart, checkOutCart, EMPTY_CART, openLiveCart, removeFromCart, viewCart } from "../use-cases/cart";
 import { type CartOwner, CartOwnerKind, newGuestCart, userCart } from "../use-cases/cart-owner";
 import { UseCaseError, UseCaseErrorCode } from "../use-cases/errors";
 import { recordListingEvent } from "../use-cases/funnel";
+import { imagePath } from "../use-cases/image-storage";
 import { mergeGuestCart, NOTHING_MERGED } from "../use-cases/merge-guest-cart";
 import { orderReturnUrl } from "./checkout";
 
@@ -38,9 +38,11 @@ async function cartResponse(c: { var: AppEnv["Variables"]; env: Env }, owner: Ca
 		...view,
 		groups: view.groups.map((group) => ({
 			...group,
-			items: group.items.map(({ imageStorageKey, ...item }) => ({
+			items: group.items.map(({ image, ...item }) => ({
 				...item,
-				imageUrl: imageStorageKey ? imagePath(imageStorageKey) : null,
+				imageUrl: image ? imagePath(image.storageKey) : null,
+				imageWidth: image?.width ?? null,
+				imageHeight: image?.height ?? null,
 			})),
 		})),
 	};

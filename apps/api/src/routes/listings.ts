@@ -7,7 +7,7 @@ import type { AppEnv } from "../context";
 import { primaryDatabase, readDatabase } from "../middleware/database";
 import { createListingScreener } from "../moderation/listing-screener";
 import { requireUser } from "../middleware/session";
-import { addListingImage, imagePath, removeListingImage } from "../use-cases/add-listing-image";
+import { addListingImage, removeListingImage } from "../use-cases/add-listing-image";
 import { browseListings } from "../use-cases/browse-listings";
 import { createListing } from "../use-cases/create-listing";
 import { editListing } from "../use-cases/edit-listing";
@@ -18,7 +18,7 @@ import { appealRemoval } from "../use-cases/reports";
 import { screenListing } from "../use-cases/screen-listing";
 import { withdrawListing } from "../use-cases/withdraw-listing";
 import { imageFileName } from "./images";
-import { withImages } from "./listing-view";
+import { imageView, withImages } from "./listing-view";
 
 export const MAX_PRICE_MINOR_UNITS = 100_000_00;
 const MAX_PAGE = 500;
@@ -151,7 +151,7 @@ export const listingRoutes = new Hono<AppEnv>()
 			listingId: c.req.valid("param").id,
 			bytes: await readLimited(c.req.raw, MAX_IMAGE_BYTES),
 		});
-		return c.json({ image: { url: imagePath(image.storageKey), position: image.position } }, 201);
+		return c.json({ image: imageView(image) }, 201);
 	})
 	.delete("/:id/images/:file", primaryDatabase, requireUser, zValidator("param", imageParam), async (c) => {
 		const { id, file } = c.req.valid("param");

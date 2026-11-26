@@ -209,6 +209,8 @@ function readListingImage(value: unknown): ListingImage {
   return {
     url: imagePath(text(source, 'url'), 'url'),
     position: integer(source, 'position'),
+    width: optionalInteger(source, 'width'),
+    height: optionalInteger(source, 'height'),
   }
 }
 
@@ -245,6 +247,8 @@ function readCartItem(value: unknown): CartItem {
   return {
     listing: readListingSummary(fields(source.listing, 'listing')),
     imageUrl: imageUrl === null ? null : imagePath(imageUrl, 'imageUrl'),
+    imageWidth: optionalInteger(source, 'imageWidth'),
+    imageHeight: optionalInteger(source, 'imageHeight'),
     reserved: flag(source, 'reserved'),
     purchasable: flag(source, 'purchasable'),
   }

@@ -23,6 +23,8 @@ import type { ConversationSide } from './conversations'
 export interface ListingImage {
   url: string
   position: number
+  width: number | null
+  height: number | null
 }
 
 export interface ListingSummary {
@@ -220,6 +222,8 @@ export interface AttributeProblem {
 export interface CartItem {
   listing: ListingSummary
   imageUrl: string | null
+  imageWidth: number | null
+  imageHeight: number | null
   reserved: boolean
   purchasable: boolean
 }

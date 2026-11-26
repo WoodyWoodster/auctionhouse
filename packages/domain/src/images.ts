@@ -30,3 +30,22 @@ export function detectImageFormat(bytes: Uint8Array): ImageFormat | undefined {
 	}
 	return undefined;
 }
+
+export const MIN_IMAGE_LONG_EDGE = 800;
+
+export const IMAGE_VARIANT_WIDTHS = [160, 320, 640, 1280] as const;
+export type ImageVariantWidth = (typeof IMAGE_VARIANT_WIDTHS)[number];
+
+export function imageVariantPath(originalPath: string, width: ImageVariantWidth): string {
+	const fileStart = originalPath.lastIndexOf("/");
+	return `${originalPath.slice(0, fileStart)}/${width}${originalPath.slice(fileStart)}`;
+}
+
+export interface ImageDimensions {
+	readonly width: number;
+	readonly height: number;
+}
+
+export function meetsMinimumImageSize(dimensions: ImageDimensions): boolean {
+	return Math.max(dimensions.width, dimensions.height) >= MIN_IMAGE_LONG_EDGE;
+}

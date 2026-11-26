@@ -142,6 +142,8 @@ export const listingImage = pgTable(
 			.references(() => listing.id, { onDelete: "cascade" }),
 		storageKey: text("storage_key").notNull(),
 		position: integer("position").notNull(),
+		width: integer("width"),
+		height: integer("height"),
 		createdAt: createdAt(),
 	},
 	(table) => [uniqueIndex("listing_image_position_idx").on(table.listingId, table.position)],

@@ -21,6 +21,7 @@ export const API_ERROR = {
   ownListing: 'own_listing',
   imageTooLarge: 'image_too_large',
   imageTypeUnsupported: 'image_type_unsupported',
+  imageTooSmall: 'image_too_small',
   tooManyImages: 'too_many_images',
   imageNotFound: 'image_not_found',
   subOrderNotFound: 'sub_order_not_found',

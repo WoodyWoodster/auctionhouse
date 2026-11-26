@@ -8,7 +8,7 @@ const EXPIRED_COOKIE = /;\s*max-age=0/i;
 
 let clientCounter = 0;
 
-export type BindingOverrides = Readonly<Record<string, string>>;
+export type BindingOverrides = Readonly<Record<string, unknown>>;
 
 export interface RequestOptions {
 	readonly method?: string;
@@ -37,8 +37,13 @@ async function send(path: string, init: RequestInit, overrides: BindingOverrides
 	return response;
 }
 
-export function anonymous(path: string): Promise<Response> {
-	return send(path, {});
+export interface AnonymousOptions {
+	readonly headers?: Readonly<Record<string, string>>;
+	readonly bindings?: BindingOverrides;
+}
+
+export function anonymous(path: string, options: AnonymousOptions = {}): Promise<Response> {
+	return send(path, { headers: { ...options.headers } }, options.bindings);
 }
 
 function cookieJar() {
