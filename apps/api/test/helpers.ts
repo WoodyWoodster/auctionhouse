@@ -38,12 +38,19 @@ async function send(path: string, init: RequestInit, overrides: BindingOverrides
 }
 
 export interface AnonymousOptions {
+	readonly method?: string;
+	readonly body?: string;
 	readonly headers?: Readonly<Record<string, string>>;
 	readonly bindings?: BindingOverrides;
 }
 
 export function anonymous(path: string, options: AnonymousOptions = {}): Promise<Response> {
-	return send(path, { headers: { ...options.headers } }, options.bindings);
+	const init = {
+		method: options.method ?? "GET",
+		headers: { ...options.headers },
+		...(options.body === undefined ? {} : { body: options.body }),
+	};
+	return send(path, init, options.bindings);
 }
 
 function cookieJar() {

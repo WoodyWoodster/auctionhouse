@@ -2,7 +2,6 @@ import { attachStripeAccount, setTransfersActive, withDatabase } from "@auctionh
 import { ListingStatus, TraderStatus } from "@auctionhouse/domain";
 import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
-import { app } from "../src/app";
 import { CERAMICS_BODY, png } from "./fixtures";
 import { anonymous, signUp, type TestClient } from "./helpers";
 
@@ -45,7 +44,7 @@ describe("regions", () => {
 		expect(regions.some((region) => region.region === "EU")).toBe(false);
 
 		const visitor = async (country: string) => {
-			const reply = await app.request("/api/regions", { headers: { "cf-ipcountry": country } }, env);
+			const reply = await anonymous("/api/regions", { headers: { "cf-ipcountry": country } });
 			return reply.json<{ visitor: { country: string | null; region: string | null } }>();
 		};
 		expect((await visitor("US")).visitor).toEqual({ country: "US", region: "US" });

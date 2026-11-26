@@ -1,7 +1,8 @@
-import { beginStripeEvent, completeStripeEvent, connectDatabase } from "@auctionhouse/db";
-import { Hono } from "hono";
+import { beginStripeEvent, completeStripeEvent, type Database, withDatabase } from "@auctionhouse/db";
+import { type Context, Hono } from "hono";
 import Stripe from "stripe";
 import { createCloudflareMailer } from "../email/cloudflare-mailer";
+import { inBackground } from "../middleware/database";
 import { createStripe } from "../stripe/client";
 import { createStripeGateway } from "../stripe/gateway";
 import { closeDispute, openDispute, recordExternalRefund } from "../use-cases/disputes";
@@ -27,37 +28,18 @@ const HandledEvent = {
 	ChargeRefunded: "charge.refunded",
 } as const;
 
-export const stripeWebhook = new Hono<{ Bindings: Env }>().post("/", async (c) => {
-	const signature = c.req.header(SIGNATURE_HEADER);
-	if (!signature) {
-		return c.json({ error: "missing_signature" }, 400);
-	}
+type WebhookContext = Context<{ Bindings: Env }>;
 
-	const payload = await c.req.text();
-	const stripe = createStripe(c.env);
-	let event: Stripe.Event;
-	try {
-		event = await stripe.webhooks.constructEventAsync(payload, signature, c.env.STRIPE_WEBHOOK_SECRET);
-	} catch (error) {
-		if (error instanceof Stripe.errors.StripeSignatureVerificationError) {
-			return c.json({ error: "invalid_signature" }, 400);
-		}
-		throw error;
-	}
-
-	const db = await connectDatabase(c.env.DB.connectionString);
-	if (!(await beginStripeEvent(db, event.id, event.type))) {
-		return c.json({ received: true, id: event.id, duplicate: true });
-	}
-
+async function handleEvent(c: WebhookContext, db: Database, stripe: Stripe, event: Stripe.Event): Promise<void> {
 	switch (event.type) {
 		case HandledEvent.CheckoutCompleted:
 		case HandledEvent.CheckoutAsyncPaymentSucceeded: {
 			const session = event.data.object;
 			const outcome = await settleCheckout(db, c.env.LISTING, c.env.CART, createStripeGateway(stripe), session.id);
 			const mailer = createCloudflareMailer(c.env);
-			if (outcome === SettlementOutcome.Settled && mailer && session.client_reference_id) {
-				c.executionCtx.waitUntil(notifyOrderPaid(db, mailer, session.client_reference_id, c.env.BETTER_AUTH_URL));
+			const orderId = session.client_reference_id;
+			if (outcome === SettlementOutcome.Settled && mailer && orderId) {
+				inBackground(c, (backgroundDb) => notifyOrderPaid(backgroundDb, mailer, orderId, c.env.BETTER_AUTH_URL));
 			}
 			break;
 		}
@@ -103,7 +85,33 @@ export const stripeWebhook = new Hono<{ Bindings: Env }>().post("/", async (c) =
 			break;
 		}
 	}
+}
 
-	await completeStripeEvent(db, event.id);
-	return c.json({ received: true, id: event.id });
+export const stripeWebhook = new Hono<{ Bindings: Env }>().post("/", async (c) => {
+	const signature = c.req.header(SIGNATURE_HEADER);
+	if (!signature) {
+		return c.json({ error: "missing_signature" }, 400);
+	}
+
+	const payload = await c.req.text();
+	const stripe = createStripe(c.env);
+	let event: Stripe.Event;
+	try {
+		event = await stripe.webhooks.constructEventAsync(payload, signature, c.env.STRIPE_WEBHOOK_SECRET);
+	} catch (error) {
+		if (error instanceof Stripe.errors.StripeSignatureVerificationError) {
+			return c.json({ error: "invalid_signature" }, 400);
+		}
+		throw error;
+	}
+
+	const handled = await withDatabase(c.env.DB.connectionString, async (db) => {
+		if (!(await beginStripeEvent(db, event.id, event.type))) {
+			return false;
+		}
+		await handleEvent(c, db, stripe, event);
+		await completeStripeEvent(db, event.id);
+		return true;
+	});
+	return c.json({ received: true, id: event.id, ...(handled ? {} : { duplicate: true }) });
 });

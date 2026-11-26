@@ -1,10 +1,7 @@
 import { cloudflareTest } from "@cloudflare/vitest-plugin";
 import { defineConfig } from "vitest/config";
 
-const PARALLEL_TEST_FILES = 2;
-
 export default defineConfig({
-	test: { maxWorkers: PARALLEL_TEST_FILES },
 	plugins: [
 		cloudflareTest({
 			wrangler: { configPath: "./wrangler.jsonc" },

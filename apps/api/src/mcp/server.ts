@@ -1,4 +1,4 @@
-import { connectDatabase, ListingSort, loadCatalogue } from "@auctionhouse/db";
+import { type Database, ListingSort, loadCatalogue, withDatabase } from "@auctionhouse/db";
 import { MAX_CART_LINES } from "@auctionhouse/domain";
 import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
@@ -33,7 +33,7 @@ function failure(error: unknown) {
 
 export function createMarketplaceMcpServer(env: McpEnv): McpServer {
 	const server = new McpServer({ name: SERVER_NAME, version: SERVER_VERSION });
-	const database = () => connectDatabase(env.DB_READ.connectionString);
+	const read = <T>(work: (db: Database) => Promise<T>) => withDatabase(env.DB_READ.connectionString, work);
 	const readOnly = { readOnlyHint: true, openWorldHint: false };
 
 	server.registerTool(
@@ -45,7 +45,7 @@ export function createMarketplaceMcpServer(env: McpEnv): McpServer {
 			annotations: readOnly,
 		},
 		async () => {
-			const catalogue = await loadCatalogue(await database());
+			const catalogue = await read(loadCatalogue);
 			return result({
 				niches: catalogue.verticals.map((vertical) => ({
 					id: vertical.id,
@@ -88,29 +88,30 @@ export function createMarketplaceMcpServer(env: McpEnv): McpServer {
 		},
 		async (input) => {
 			try {
-				const db = await database();
-				const found = await browseListings(
-					db,
-					{
-						...(input.niche ? { verticalId: input.niche } : {}),
-						...(input.category ? { categoryId: input.category } : {}),
-						...(input.query ? { query: input.query } : {}),
-						...(input.min_price_minor_units === undefined ? {} : { minPriceMinorUnits: input.min_price_minor_units }),
-						...(input.max_price_minor_units === undefined ? {} : { maxPriceMinorUnits: input.max_price_minor_units }),
-						...(input.sort ? { sort: input.sort } : {}),
-						conditionGrades: input.conditions ?? [],
-						attributes: input.filters ?? {},
-						page: input.page ?? 1,
-						pageSize: SEARCH_PAGE_SIZE,
-					},
-					new Date(),
-				);
-				return result({
-					total: found.total,
-					page: found.page,
-					pageSize: found.pageSize,
-					listings: await describeListings(db, await loadCatalogue(db), found.listings, env.BETTER_AUTH_URL),
-					availableFilters: found.facets,
+				return await read(async (db) => {
+					const found = await browseListings(
+						db,
+						{
+							...(input.niche ? { verticalId: input.niche } : {}),
+							...(input.category ? { categoryId: input.category } : {}),
+							...(input.query ? { query: input.query } : {}),
+							...(input.min_price_minor_units === undefined ? {} : { minPriceMinorUnits: input.min_price_minor_units }),
+							...(input.max_price_minor_units === undefined ? {} : { maxPriceMinorUnits: input.max_price_minor_units }),
+							...(input.sort ? { sort: input.sort } : {}),
+							conditionGrades: input.conditions ?? [],
+							attributes: input.filters ?? {},
+							page: input.page ?? 1,
+							pageSize: SEARCH_PAGE_SIZE,
+						},
+						new Date(),
+					);
+					return result({
+						total: found.total,
+						page: found.page,
+						pageSize: found.pageSize,
+						listings: await describeListings(db, await loadCatalogue(db), found.listings, env.BETTER_AUTH_URL),
+						availableFilters: found.facets,
+					});
 				});
 			} catch (error) {
 				return failure(error);
@@ -127,7 +128,7 @@ export function createMarketplaceMcpServer(env: McpEnv): McpServer {
 		},
 		async ({ id }) => {
 			try {
-				return result({ listing: await describeListing(await database(), id, env.BETTER_AUTH_URL) });
+				return result({ listing: await read((db) => describeListing(db, id, env.BETTER_AUTH_URL)) });
 			} catch (error) {
 				return failure(error);
 			}
@@ -144,7 +145,7 @@ export function createMarketplaceMcpServer(env: McpEnv): McpServer {
 		},
 		async ({ listing_ids }) => {
 			try {
-				return result({ cartUrl: await buildCartLink(await database(), listing_ids, env.BETTER_AUTH_URL) });
+				return result({ cartUrl: await read((db) => buildCartLink(db, listing_ids, env.BETTER_AUTH_URL)) });
 			} catch (error) {
 				return failure(error);
 			}

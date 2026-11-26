@@ -1,10 +1,9 @@
-import { withDatabase } from "@auctionhouse/db";
 import { Hono } from "hono";
 import { createAuth } from "../auth";
+import type { AppEnv } from "../context";
+import { primaryDatabase } from "../middleware/database";
 import { limitAuthAttempts } from "../middleware/rate-limit";
 
-export const authRoutes = new Hono<{ Bindings: Env }>()
+export const authRoutes = new Hono<AppEnv>()
 	.use("/*", limitAuthAttempts)
-	.on(["GET", "POST"], "/*", (c) =>
-		withDatabase(c.env.DB.connectionString, (db) => createAuth(c.env, db).handler(c.req.raw)),
-	);
+	.on(["GET", "POST"], "/*", primaryDatabase, (c) => createAuth(c.env, c.var.db).handler(c.req.raw));
