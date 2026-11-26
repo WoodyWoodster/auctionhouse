@@ -402,6 +402,48 @@ describe("a payout taken back and later given back", () => {
 		});
 	});
 
+	it("still owes the debt a won dispute's repayment was keeping when that repayment fails and the sale is refunded first", async () => {
+		await withShop(async (shop) => {
+			const sale = await shop.sell();
+			await shop.deliver(sale);
+			await owing(shop, 1000);
+			await chargeback(shop, sale);
+			shop.payments.failNextTransfer = true;
+			await expect(settleDispute(shop, sale, true)).rejects.toThrow("payment provider unavailable");
+			expect(await shop.owed()).toBe(0);
+
+			await refundSubOrder(shop.db, shop.payments, sale.subOrderId);
+			await settleDispute(shop, sale, true);
+
+			expect(await shop.status(sale)).toBe(SubOrderStatus.Refunded);
+			expect(transfersFor(shop, sale)).toEqual([SHARE]);
+			expect((await amounts(shop, sale, LedgerEntryType.SellerDebtRecovery)).sort()).toEqual([-1000, 1000]);
+			expect(await shop.owed()).toBe(1000);
+			expect(await shop.ledgerTotal(sale)).toBe(0);
+		});
+	});
+
+	it("still owes the debt a won dispute's repayment was keeping when the sale is refunded in the payment dashboard first", async () => {
+		await withShop(async (shop) => {
+			const sale = await shop.sell();
+			await shop.deliver(sale);
+			await owing(shop, 1000);
+			await chargeback(shop, sale);
+			shop.payments.failNextTransfer = true;
+			await expect(settleDispute(shop, sale, true)).rejects.toThrow("payment provider unavailable");
+			shop.payments.dashboardRefunds = [{ id: `re_dashboard_${sale.orderId}`, amountMinorUnits: sale.totalMinorUnits }];
+			const refund = { chargeId: sale.chargeId, amountRefundedMinorUnits: sale.totalMinorUnits, fullyRefunded: true };
+
+			expect(await recordExternalRefund(shop.db, shop.payments, refund)).toBe(ExternalRefundOutcome.Recorded);
+			await recordExternalRefund(shop.db, shop.payments, refund);
+			await settleDispute(shop, sale, true);
+
+			expect(await shop.status(sale)).toBe(SubOrderStatus.Refunded);
+			expect(transfersFor(shop, sale)).toEqual([SHARE]);
+			expect(await shop.owed()).toBe(1000);
+		});
+	});
+
 	it("makes the seller owe again what a refunded sale's payout had repaid", async () => {
 		await withShop(async (shop) => {
 			await owing(shop);

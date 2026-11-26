@@ -1,5 +1,6 @@
 import {
 	type Database,
+	insertLedgerEntries,
 	listSubOrderLedgerEntries,
 	type NewLedgerEntry,
 	recordPayoutTakenBack,
@@ -7,6 +8,7 @@ import {
 } from "@auctionhouse/db";
 import {
 	debtKeptFromPayout,
+	type KeptFromPayout,
 	LedgerEntryType,
 	SELLER_DEBT_TYPES,
 	sellerDebtLedgerId,
@@ -52,6 +54,15 @@ async function reverseTransfer(
 	];
 }
 
+function givenBack(context: SubOrderContext, kept: KeptFromPayout): NewLedgerEntry {
+	return ledgerEntry(
+		context,
+		LedgerEntryType.SellerDebtRecovery,
+		kept.amountMinorUnits,
+		undoneRecoveryLedgerId(kept.ledgerId),
+	);
+}
+
 function owedAgain(entries: readonly NewLedgerEntry[]): number {
 	return entries
 		.filter((entry) => SELLER_DEBT_TYPES.includes(entry.type))
@@ -69,16 +80,7 @@ export async function takeBackPayout(db: Database, payments: PaymentsGateway, co
 		...(subOrder.stripeTransferId && transferredMinorUnits > 0
 			? await reverseTransfer(payments, context, subOrder.stripeTransferId, transferredMinorUnits)
 			: []),
-		...(kept
-			? [
-					ledgerEntry(
-						context,
-						LedgerEntryType.SellerDebtRecovery,
-						kept.amountMinorUnits,
-						undoneRecoveryLedgerId(kept.ledgerId),
-					),
-				]
-			: []),
+		...(kept ? [givenBack(context, kept)] : []),
 	];
 	const recorded = await recordPayoutTakenBack(db, subOrder.id, entries);
 	const owedMinorUnits = owedAgain(entries);
@@ -92,5 +94,12 @@ export async function takeBackPayout(db: Database, payments: PaymentsGateway, co
 				owedMinorUnits,
 			}),
 		);
+	}
+}
+
+export async function releaseDebtKeptForRefundedSale(db: Database, context: SubOrderContext): Promise<void> {
+	const kept = debtKeptFromPayout(await listSubOrderLedgerEntries(db, context.subOrder.id));
+	if (kept) {
+		await insertLedgerEntries(db, [givenBack(context, kept)]);
 	}
 }

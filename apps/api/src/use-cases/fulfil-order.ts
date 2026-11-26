@@ -22,7 +22,7 @@ import {
 } from "@auctionhouse/domain";
 import { UseCaseError, UseCaseErrorCode } from "./errors";
 import type { CarrierDelivery, CarrierTracking, PaymentsGateway, PayoutScheduler } from "./ports";
-import { takeBackPayout } from "./take-back-payout";
+import { releaseDebtKeptForRefundedSale, takeBackPayout } from "./take-back-payout";
 
 async function requireSubOrder(db: Database, subOrderId: string): Promise<SubOrderContext> {
 	const context = await findSubOrderContext(db, subOrderId);
@@ -349,6 +349,7 @@ export async function enforcePayoutBlock(db: Database, payments: PaymentsGateway
 	if (!claimed || !(await transitionSubOrder(db, subOrder.id, SubOrderStatus.Refunding, SubOrderStatus.Refunded))) {
 		return;
 	}
+	await releaseDebtKeptForRefundedSale(db, context);
 	entries.push({
 		orderId: order.id,
 		subOrderId: subOrder.id,
@@ -382,6 +383,7 @@ export async function refundSubOrder(db: Database, payments: PaymentsGateway, su
 	const entries: NewLedgerEntry[] = [];
 
 	await takeBackPayout(db, payments, refunding);
+	await releaseDebtKeptForRefundedSale(db, refunding);
 
 	const latest = await requireSubOrder(db, subOrderId);
 	if (latest.order.disputeStatus === DisputeStatus.Lost || latest.subOrder.status !== SubOrderStatus.Refunding) {
